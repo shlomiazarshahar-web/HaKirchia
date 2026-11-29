@@ -530,11 +530,28 @@ function NewReview({
 
 const STATUS_LABEL: Record<FindingStatus, string> = { open: 'פתוחות', done: 'טופלו', dismissed: 'לא רלוונטיות' }
 
+const GOOD = 'מה עובד'
+const SEEN_KEY = 'hakirchia.reviewsSeen'
+
+/** Round 17: was this review opened before (on this computer)? Marks it as seen. */
+function seenBefore(id: string): boolean {
+  try {
+    const seen: string[] = JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]')
+    if (seen.includes(id)) return true
+    localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, id].slice(-500)))
+  } catch {
+    /* no storage: show everything */
+  }
+  return false
+}
+
 function ReviewView({ review, list, target, onBack, onSave, show }: { review: Review; list: Review[]; target: ReviewTarget; onBack: () => void; onSave: (rv: Review, remove?: boolean) => Promise<void>; show: (t: string, e?: boolean) => void }) {
   const ai = useAi()
   const job = useAiJob()
   const [rv, setRv] = useState(review)
   const [kind, setKind] = useState<string | null>(null)
+  // round 17: "מה עובד" shows the first time a review is opened, and is hidden after that (a chip brings it back)
+  const [hideGood, setHideGood] = useState(() => seenBefore(review.id))
   const [status, setStatus] = useState<FindingStatus>('open')
   const [q, setQ] = useState('')
   const [missing, setMissing] = useState<Set<string>>(new Set())
@@ -554,8 +571,11 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
   useEffect(() => setRv(review), [review])
 
   const kinds = useMemo(() => [...new Set(rv.findings.map((f) => f.kind))], [rv.findings])
-  const counts = (s: FindingStatus) => rv.findings.filter((f) => f.status === s).length
-  const shown = rv.findings.filter((f) => f.status === status && (!kind || f.kind === kind))
+  const isGood = (f: Finding) => f.kind === GOOD
+  const visible = (f: Finding) => !(hideGood && isGood(f) && kind !== GOOD)
+  const counts = (s: FindingStatus) => rv.findings.filter((f) => f.status === s && visible(f)).length
+  const shown = rv.findings.filter((f) => f.status === status && (!kind || f.kind === kind) && visible(f))
+  const goodCount = rv.findings.filter((f) => isGood(f) && f.status === status).length
   const book = target.mode === 'book' ? target.book : null
   const chapterTitle = (id?: string) => (book && id ? book.chapters.find((c) => c.id === id)?.title : undefined)
 
@@ -721,11 +741,28 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
                 <button className="fchip" aria-pressed={!kind} onClick={() => setKind(null)}>
                   הכל
                 </button>
-                {kinds.map((k) => (
-                  <button key={k} className="fchip" aria-pressed={kind === k} onClick={() => setKind(kind === k ? null : k)}>
-                    {k} <span className="cnt">{rv.findings.filter((f) => f.kind === k && f.status === status).length}</span>
-                  </button>
-                ))}
+                {kinds
+                  .filter((k) => k !== GOOD || !hideGood)
+                  .map((k) => (
+                    <button key={k} className="fchip" aria-pressed={kind === k} onClick={() => setKind(kind === k ? null : k)}>
+                      {k} <span className="cnt">{rv.findings.filter((f) => f.kind === k && f.status === status).length}</span>
+                    </button>
+                  ))}
+              </div>
+            )}
+            {rv.findings.some(isGood) && (
+              <div className="fchips">
+                <button
+                  className="fchip"
+                  aria-pressed={hideGood}
+                  title="הערות 'מה עובד' מוצגות בפעם הראשונה שפותחים ביקורת, ואחר כך מוסתרות"
+                  onClick={() => {
+                    setHideGood(!hideGood)
+                    if (kind === GOOD) setKind(null)
+                  }}
+                >
+                  {hideGood ? `להציג גם "מה עובד"` : `להסתיר את "מה עובד"`} <span className="cnt">{goodCount}</span>
+                </button>
               </div>
             )}
           </>
