@@ -99,6 +99,17 @@ describe('prompts', () => {
     expect(t).toContain('"ש": ת ← ה')
     expect(t).toContain('מה הייתי עושה עכשיו: הבא')
   })
+  it('round 17: one comment can point at several places, each finds its chapter', () => {
+    const texts = [
+      { id: 'a', title: 'א', paras: ['הוא עשה את זה בכל מקרה.'] },
+      { id: 'b', title: 'ב', paras: ['היא אמרה את זה בכל מקרה, שוב.'] }
+    ]
+    const r = parseReview(JSON.stringify({ summary: '', findings: [{ kind: 'תרגום', quote: 'עשה את זה בכל מקרה', chapter: '1', more_quotes: ['אמרה את זה בכל מקרה', 'עשה את זה בכל מקרה', ''], comment: 'נשמע מתורגם (anyway)', suggestion: '' }] }), texts)
+    expect(r.findings[0].chapterId).toBe('a')
+    expect(r.findings[0].more).toEqual([{ quote: 'אמרה את זה בכל מקרה', chapterId: 'b' }])
+    expect(reviewAsText(r)).toContain('(וגם: "אמרה את זה בכל מקרה")')
+    expect(REVIEW_SCHEMA.properties.findings.items.required).toContain('more_quotes')
+  })
   it('counts findings while the answer streams', () => {
     expect(findingsSoFar('{"summary":"x","findings":[{"kind":"a","comment":"b"},{"kind":"c","comment":"')).toBe(2)
   })

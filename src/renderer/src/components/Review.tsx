@@ -615,10 +615,11 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
     return true
   }
 
-  const jump = async (f: Finding) => {
-    if (!f.quote) return
+  const jump = async (f: Finding, place?: { quote: string; chapterId?: string }) => {
+    const quote = place?.quote ?? f.quote
+    if (!quote) return
     const notFound = () => {
-      setMissing((m) => new Set(m).add(f.id))
+      setMissing((m) => new Set(m).add(place ? `${f.id}:${quote}` : f.id))
       show('המשפט הזה כבר לא נמצא בטקסט (אולי שונה מאז)', true)
     }
     if (target.mode === 'exercise') {
@@ -627,19 +628,19 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
       const blocks = textBlocks(ed.state.doc)
       const hit = findQuote(
         blocks.map((b) => b.text),
-        f.quote
+        quote
       )
       if (!hit) return notFound()
       const b = blocks[hit.para]
       return applyJump(ed, { pos: b.pos + 1 + hit.start, to: b.pos + 1 + hit.end })
     }
-    const chapterId = f.chapterId ?? rv.targetId
+    const chapterId = (place ? place.chapterId : undefined) ?? f.chapterId ?? rv.targetId
     if (!chapterId || !target.book.chapters.some((c) => c.id === chapterId)) return notFound()
     const texts = await bookTexts(target.book, true)
     const blocks = texts.blocks.get(chapterId) ?? []
     const hit = findQuote(
       blocks.map((b) => b.text),
-      f.quote
+      quote
     )
     if (!hit) return notFound()
     const b = blocks[hit.para]
@@ -780,6 +781,16 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
                 <button className={`rv-quote${missing.has(f.id) ? ' missing' : ''}`} dir="rtl" title={missing.has(f.id) ? 'לא נמצא בטקסט' : 'קפיצה למקום בטקסט'} onClick={() => void jump(f)}>
                   “{f.quote}”
                 </button>
+              )}
+              {f.quote && !!f.more?.length && (
+                <div className="rv-more" dir="rtl">
+                  <small>ועוד {f.more.length === 1 ? 'מקום אחד' : `${f.more.length} מקומות`}:</small>
+                  {f.more.map((m, i) => (
+                    <button key={i} className={`rv-quote small${missing.has(`${f.id}:${m.quote}`) ? ' missing' : ''}`} dir="rtl" title={`${m.quote}${rv.scope === 'book' && chapterTitle(m.chapterId) ? ` · ${chapterTitle(m.chapterId)}` : ''}`} onClick={() => void jump(f, m)}>
+                      “{m.quote}”
+                    </button>
+                  ))}
+                </div>
               )}
               <div className="rv-comment" dir="rtl">
                 {f.comment}

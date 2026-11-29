@@ -107,6 +107,8 @@ export interface Finding {
   suggestion?: string
   /** For a whole-book review: which chapter the quote is in */
   chapterId?: string
+  /** Round 17: the same problem in more places (other occurrences of the same phrase or habit) */
+  more?: { quote: string; chapterId?: string }[]
   status: FindingStatus
   /** The writer's conversation with Claude about this one comment */
   thread?: ChatTurn[]
@@ -303,10 +305,11 @@ export const REVIEW_SCHEMA = {
           kind: { type: 'string', description: 'סוג הביקורת שההערה שייכת אליו, אחד מהסוגים שנתבקשו, או "מה עובד" או "כללי"' },
           quote: { type: 'string', description: 'ציטוט מדויק, מילה במילה, של כמה מילים רצופות מהטקסט (עד משפט אחד) שההערה מתייחסת אליהן. ריק אם ההערה כללית' },
           chapter: { type: 'string', description: 'מספר הפרק כפי שמופיע בכותרת <פרק מספר="..."> שבו נמצא הציטוט. ריק אם יש רק טקסט אחד' },
+          more_quotes: { type: 'array', items: { type: 'string' }, description: 'כשאותה בעיה חוזרת בעוד מקומות (אותו ביטוי, אותו הרגל): ציטוטים מדויקים של שאר המופעים, כל אחד כמה מילים רצופות מהטקסט. כך הערה אחת מכסה את כולם במקום הערה לכל מופע. רשימה ריקה אם אין' },
           comment: { type: 'string', description: 'ההערה עצמה: מה עובד או מה הבעיה ולמה' },
           suggestion: { type: 'string', description: 'תיקון מוצע או כיוון (למשל: "מחככת, כשהיא חושבת"). ריק אם אין' }
         },
-        required: ['kind', 'quote', 'chapter', 'comment', 'suggestion'],
+        required: ['kind', 'quote', 'chapter', 'more_quotes', 'comment', 'suggestion'],
         additionalProperties: false
       }
     },
@@ -351,6 +354,7 @@ export function systemPrompt(instructions: string): string {
 אתה עובד בתוך "הכריכייה", מעבד תמלילים לכתיבת ספרים. הכותב מבקש ביקורת על טקסט שלו.
 כל ציטוט בשדה quote חייב להיות העתקה מדויקת של מילים רצופות מהטקסט, כולל ניקוד ופיסוק אם יש, כדי שהתוכנה תמצא אותו ותקפוץ אליו. אל תצטט מחומרי הרקע או מהמקור: כשיש <מקור> ו<תרגום>, הציטוט הוא תמיד מהתרגום, והמקור נכתב בתוך ההערה.
 הערות שוליים: סימן כמו [^1] בתוך הטקסט הוא המקום של מספר הערת השוליים, וטקסט ההערה מופיע אחרי הפרק בתוך <הערות_שוליים>. הסימן עצמו הוא לא חלק מהטקסט ולא שגיאה: אל תעיר עליו ואל תכלול אותו בציטוט. את תוכן ההערות אפשר ורצוי לבדוק כמו את שאר הטקסט; כשמעירים על הערת שוליים, מצטטים את המילים שלפני הסימן שלה וכותבים בהערה על איזו הערה מדובר.
+כשאותה בעיה חוזרת בכמה מקומות (ביטוי שנשמע מתורגם, מילה חוזרת, אותו הרגל), כתוב הערה אחת: הציטוט הראשון בשדה quote ושאר המופעים בשדה more_quotes. אל תכתוב הערה נפרדת לכל מופע.
 ההערות על "מה עובד" נכתבות כהערות מסוג "מה עובד". סדר את ההערות כמו בביקורת: קודם "מה עובד", אחר כך מה שצריך עבודה לפי החשיבות, והגהה בסוף.`
 }
 
@@ -481,7 +485,15 @@ export function parseReview(json: string, texts: ReviewText[]): { summary: strin
       if (hit) chapterId = hit.id
     }
     const suggestion = String(o.suggestion ?? '').trim()
-    findings.push({ id: newId(), kind: String(o.kind ?? 'כללי').trim() || 'כללי', quote, comment, ...(suggestion ? { suggestion } : {}), chapterId: chapterId || undefined, status: 'open' })
+    // round 17: other places with the same problem; each finds its own chapter in a whole-book review
+    const more = (Array.isArray(o.more_quotes) ? o.more_quotes : [])
+      .map((x) => String(x ?? '').trim())
+      .filter((x, i, all) => x && x !== quote && all.indexOf(x) === i)
+      .map((q) => {
+        const cid = texts.length > 1 ? (texts.find((t) => findQuote(t.paras, q))?.id ?? chapterId) : texts[0]?.id
+        return cid ? { quote: q, chapterId: cid } : { quote: q }
+      })
+    findings.push({ id: newId(), kind: String(o.kind ?? 'כללי').trim() || 'כללי', quote, comment, ...(suggestion ? { suggestion } : {}), chapterId: chapterId || undefined, ...(more.length ? { more } : {}), status: 'open' })
   }
   const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
   return { summary: str(raw.summary) ?? '', findings, lessons: str(raw.lessons), next: str(raw.next) }
@@ -578,7 +590,7 @@ export function findQuote(paras: string[], quote: string): QuoteHit | null {
 /** The review so far as text, for a follow-up question */
 export function reviewAsText(r: Pick<Review, 'summary' | 'findings' | 'lessons' | 'next'>): string {
   const lines = [`בשורה התחתונה: ${r.summary}`]
-  for (const f of r.findings) lines.push(`- [${f.kind}] ${f.quote ? `"${f.quote}": ` : ''}${f.comment}${f.suggestion ? ` ← ${f.suggestion}` : ''}`)
+  for (const f of r.findings) lines.push(`- [${f.kind}] ${f.quote ? `"${f.quote}"${f.more?.length ? ` (וגם: ${f.more.map((m) => `"${m.quote}"`).join(', ')})` : ''}: ` : ''}${f.comment}${f.suggestion ? ` ← ${f.suggestion}` : ''}`)
   if (r.lessons) lines.push(`מה זה מלמד: ${r.lessons}`)
   if (r.next) lines.push(`מה הייתי עושה עכשיו: ${r.next}`)
   return lines.join('\n')

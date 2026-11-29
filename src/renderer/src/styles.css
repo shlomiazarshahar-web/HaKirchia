@@ -1088,6 +1088,9 @@ body { background: #dde3e0; overflow: hidden; }
 .rv-quote { all: unset; cursor: pointer; font-family: var(--editor-font); font-size: 14px; line-height: 1.5; color: var(--w-ink); background: color-mix(in srgb, var(--w-hl) 70%, transparent); border-radius: 3px; padding: 1px 4px; }
 .rv-quote:hover { text-decoration: underline; }
 .rv-quote.missing { background: none; text-decoration: line-through; color: var(--w-muted); cursor: default; }
+.rv-more { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; }
+.rv-more small { color: var(--w-muted); font-size: 11.5px; }
+.rv-quote.small { font-size: 12.5px; }
 .rv-comment { font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; }
 .rv-suggest { font-size: 13px; line-height: 1.5; color: var(--w-accent); white-space: pre-wrap; }
 .rv-section { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; border-top: 1px solid var(--w-line); padding-top: 8px; }
