@@ -151,6 +151,8 @@ export interface Review {
   effort?: Effort
   /** Round 17: background pages were sent along (follow-ups send the same, so the cache matches) */
   withBackground?: boolean
+  /** Round 17: a half-price whole-book review still being written in Anthropic's queue */
+  pending?: { batchId: string; since: number; ids?: string[] }
   summary: string
   findings: Finding[]
   /** "מה זה מלמד על הכתיבה שלך" */
@@ -317,14 +319,28 @@ export const REVIEW_SCHEMA = {
 
 const esc = (s: string) => s.replace(/</g, '‹').replace(/>/g, '›')
 
-export function textBlock(texts: ReviewText[]): string {
+/**
+ * The texts to review. With inline (old layout) a translated chapter carries its original next to it;
+ * round 17 sends the originals first in their own block (sourceBlock) so they stay in Claude's cache
+ * between reviews, and here marks the translation only.
+ */
+export function textBlock(texts: ReviewText[], inline = true): string {
   return texts
     .map((t, i) => {
       const notes = t.notes?.length ? `\n<הערות_שוליים>\n${t.notes.map((n, k) => `[^${k + 1}] ${n || '(הערה ריקה)'}`).join('\n')}\n</הערות_שוליים>` : ''
-      const src = (t.source?.length ? `<מקור>\n${t.source.join('\n')}\n</מקור>\n<תרגום>\n${t.paras.join('\n')}\n</תרגום>` : t.paras.join('\n')) + notes
+      const hasSrc = !!t.source?.length
+      const body = hasSrc ? (inline ? `<מקור>\n${t.source!.join('\n')}\n</מקור>\n` : '') + `<תרגום>\n${t.paras.join('\n')}\n</תרגום>` : t.paras.join('\n')
+      const src = body + notes
       return texts.length > 1 ? `<פרק מספר="${i + 1}" כותרת="${esc(t.title)}">\n${src}\n</פרק>` : `<טקסט כותרת="${esc(t.title)}">\n${src}\n</טקסט>`
     })
     .join('\n\n')
+}
+
+/** Round 17: the originals of translated chapters, alone (they never change, so they are cached first) */
+export function sourceBlock(texts: ReviewText[]): string {
+  const parts = texts.flatMap((t, i) => (t.source?.length ? [texts.length > 1 ? `<מקור פרק="${i + 1}" כותרת="${esc(t.title)}">\n${t.source.join('\n')}\n</מקור>` : `<מקור כותרת="${esc(t.title)}">\n${t.source.join('\n')}\n</מקור>`] : []))
+  if (!parts.length) return ''
+  return `המקור (השפה המקורית) של הטקסט שמתורגם, להשוואה. התרגום עצמו מופיע בהמשך בתוך <תרגום>, ושם נמצאים הציטוטים:\n${parts.join('\n\n')}`
 }
 
 /** The system prompt: the writer's instructions plus how to answer */
@@ -338,15 +354,23 @@ export function systemPrompt(instructions: string): string {
 ההערות על "מה עובד" נכתבות כהערות מסוג "מה עובד". סדר את ההערות כמו בביקורת: קודם "מה עובד", אחר כך מה שצריך עבודה לפי החשיבות, והגהה בסוף.`
 }
 
-/** The user message: the context first (stays the same between questions, so it can be cached), then the ask */
-export function reviewMessage(req: ReviewRequest): { context: string; ask: string } {
+/**
+ * The user message, from the part that changes least to the part that changes most, so Claude's cache
+ * keeps as much as it can (round 17): the book's title and the originals (never change), the
+ * background pages (rarely), then earlier reviews and the text (every review), then the ask.
+ * context is the last three together, for code that sends it as one block.
+ */
+export function reviewMessage(req: ReviewRequest): { source: string; background: string; rest: string; context: string; ask: string } {
+  const head: string[] = []
+  if (req.bookTitle) head.push(`שם הספר: ${req.bookTitle}`)
+  const src = sourceBlock(req.texts)
+  if (src) head.push(src)
+  const background = req.background?.trim() ? `<חומרי_רקע>\n${req.background.trim()}\n</חומרי_רקע>` : ''
   const parts: string[] = []
-  if (req.bookTitle) parts.push(`שם הספר: ${req.bookTitle}`)
-  if (req.background?.trim()) parts.push(`<חומרי_רקע>\n${req.background.trim()}\n</חומרי_רקע>`)
   if (req.history?.trim()) parts.push(`<ביקורות_קודמות>\n${req.history.trim()}\n</ביקורות_קודמות>`)
   if (req.exercisePrompt?.trim()) parts.push(`<הנחיית_התרגיל>\n${req.exercisePrompt.trim()}\n</הנחיית_התרגיל>`)
   const what = req.scope === 'book' ? 'כל הספר, פרק אחרי פרק' : req.scope === 'selection' ? `קטע מסומן${req.contextTitle ? ` מתוך "${req.contextTitle}"` : ''}` : req.scope === 'exercise' ? 'תרגיל כתיבה' : 'פרק'
-  parts.push(`הטקסט לביקורת (${what}):\n${textBlock(req.texts)}`)
+  parts.push(`הטקסט לביקורת (${what}):\n${textBlock(req.texts, false)}`)
   const asks: string[] = []
   if (req.kinds.length) asks.push(`בדוק את הטקסט לפי הסוגים האלה:\n${req.kinds.map((k) => `- ${k.name}: ${k.prompt}`).join('\n')}`)
   if (req.history?.trim()) asks.push(HISTORY_ASK)
@@ -354,15 +378,17 @@ export function reviewMessage(req: ReviewRequest): { context: string; ask: strin
   if (req.question?.trim()) asks.push(`שאלה מהכותב: ${req.question.trim()}`)
   if (!asks.length) asks.push('תן ביקורת כללית על הטקסט.')
   asks.push('ענה במבנה המבוקש: סיכום קצר ורשימת הערות, כל הערה עם ציטוט מדויק מהטקסט. בביקורת עצמה השדות reply ו־decision נשארים ריקים.')
-  return { context: parts.join('\n\n'), ask: asks.join('\n\n') }
+  const source = head.join('\n\n')
+  const rest = parts.join('\n\n')
+  return { source, background, rest, context: [source, background, rest].filter(Boolean).join('\n\n'), ask: asks.join('\n\n') }
 }
 
 /** What Claude is asked to do with earlier reviews */
-export const HISTORY_ASK = `לפני הטקסט יש <ביקורות_קודמות>: ביקורות שכבר נתת על הטקסט הזה, מה הכותב עשה עם כל הערה ומה הוחלט בשיחות עליהן. בנה עליהן:
+export const HISTORY_ASK = `לפני הטקסט יש <ביקורות_קודמות>: מביקורות שכבר נתת על הטקסט הזה מופיעות רק ההערות שהכותב החליט עליהן (טופל, לא רלוונטי, או מה שהוחלט בשיחה). בנה עליהן:
 - מה שהכותב החליט לגביו (למשל להשאיר משהו כמו שהוא, כי הוא מכוון) הוא החלטה שלו. אל תעלה את זה שוב, אלא אם יש סיבה חדשה וממשית, ואז אמור במפורש שזה חוזר ולמה.
 - הערה שסומנה "לא רלוונטי" לא חוזרת באותה צורה.
 - הערה שסומנה "טופל": בדוק אם התיקון באמת עובד, ואם כן אפשר לציין שזה השתפר.
-- הערה שנשארה פתוחה ועדיין נכונה: אפשר להזכיר אותה בקצרה ולציין שהיא עדיין פתוחה.
+- הערות שלא מופיעות כאן עוד פתוחות: אם הן עדיין נכונות, כתוב אותן שוב כרגיל.
 - בשורה התחתונה, אמור גם מה השתנה מאז הביקורת הקודמת.`
 
 // ---------------------------------------------------------------------------
@@ -388,33 +414,30 @@ function dateWord(ts: number): string {
   return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`
 }
 
+const short = (t: string, n: number) => (t.length > n ? t.slice(0, n).trimEnd() + '…' : t)
+
 /**
- * Earlier reviews as text: each review's summary, every comment with what the writer did with it, what
- * was decided and the talk about it. For a chapter, comments of a whole-book review about other chapters
- * are left out. Newest first, cut at maxChars (older reviews drop off first).
+ * Earlier reviews as text. Round 17 (שלומי's idea): only what the writer decided, not the reviews
+ * themselves: each comment that was handled, dismissed or talked about, in one short line with what was
+ * decided, plus how many stayed open. For a chapter, comments of a whole-book review about other
+ * chapters are left out. Newest first, cut at maxChars (older reviews drop off first).
  */
 export function historyText(reviews: Review[], target: { scope: ReviewScope; targetId?: string }, chapterTitle: (id?: string) => string | undefined = () => undefined, maxChars = 40000): string {
   const out: string[] = []
   let used = 0
   for (const r of reviews) {
     const findings = target.scope === 'chapter' || target.scope === 'selection' ? r.findings.filter((f) => r.scope !== 'book' || f.chapterId === target.targetId) : r.findings
+    const decided = findings.filter((f) => f.status !== 'open' || f.decision?.trim() || f.thread?.length)
+    const open = findings.filter((f) => !decided.includes(f) && f.kind !== 'מה עובד').length
+    if (!decided.length && !open) continue
     const lines = [`<ביקורת תאריך="${dateWord(r.at)}" על="${esc(r.title)}">`]
-    if (r.question) lines.push(`שאלת הכותב: ${r.question}`)
-    if (r.excerpt) lines.push(`(ביקורת על קטע: "${r.excerpt.slice(0, 200)}${r.excerpt.length > 200 ? '…' : ''}")`)
-    if (r.summary) lines.push(`בשורה התחתונה: ${r.summary}`)
-    for (const f of findings) {
+    if (r.excerpt) lines.push(`(ביקורת על קטע: "${short(r.excerpt, 120)}")`)
+    for (const f of decided) {
       const where = r.scope === 'book' && target.scope === 'book' && chapterTitle(f.chapterId) ? ` (${chapterTitle(f.chapterId)})` : ''
-      lines.push(`- [${f.kind}${where}] ${f.quote ? `"${f.quote}": ` : ''}${f.comment}${f.suggestion ? ` ← ${f.suggestion}` : ''}`)
-      if (f.kind !== 'מה עובד' || f.status !== 'open') lines.push(`  מצב: ${STATUS_WORD[f.status]}`)
-      if (f.decision?.trim()) lines.push(`  הוחלט: ${f.decision.trim()}`)
-      // what was decided sums up the talk; the talk itself goes along only when nothing was decided (saves tokens)
-      else for (const t of f.thread ?? []) lines.push(`  ${t.role === 'user' ? 'הכותב' : 'אתה'}: ${t.text.replace(/\s*\n\s*/g, ' ')}`)
+      const what = f.decision?.trim() ? `הוחלט: ${f.decision.trim()}` : f.status !== 'open' ? STATUS_WORD[f.status] : `נדון: ${short((f.thread ?? []).filter((t) => t.role === 'user').map((t) => t.text).join(' / ').replace(/\s*\n\s*/g, ' '), 200)}`
+      lines.push(`- [${f.kind}${where}] ${f.quote ? `"${short(f.quote, 80)}": ` : ''}${short(f.comment, 140)} ⟵ ${what}${f.decision?.trim() && f.status !== 'open' ? ` (${STATUS_WORD[f.status]})` : ''}`)
     }
-    if (r.next) lines.push(`מה הייתי עושה עכשיו: ${r.next}`)
-    if (r.chat.length) {
-      lines.push('שיחה על הביקורת:')
-      for (const t of r.chat) lines.push(`  ${t.role === 'user' ? 'הכותב' : 'אתה'}: ${t.text.replace(/\s*\n\s*/g, ' ')}`)
-    }
+    if (open) lines.push(`(עוד ${open} הערות מהביקורת הזו לא נענו)`)
     lines.push('</ביקורת>')
     const block = lines.join('\n')
     if (used + block.length > maxChars) {

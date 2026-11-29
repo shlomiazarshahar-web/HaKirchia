@@ -71,7 +71,13 @@ describe('prompts', () => {
       bookTitle: 'ספר'
     })
     expect(context).toContain('<חומרי_רקע>')
-    expect(context).toContain('<מקור>\nline\n</מקור>')
+    // round 17: the original first, alone (cached between reviews); the text marks the translation
+    const m = reviewMessage({ scope: 'chapter', texts: [{ id: 'a', title: 'פרק <1>', paras: ['שורה'], source: ['line'] }], kinds: [], background: 'רקע', bookTitle: 'ספר' })
+    expect(m.source).toContain('<מקור כותרת="פרק ‹1›">\nline\n</מקור>')
+    expect(m.background).toContain('רקע')
+    expect(m.rest).toContain('<תרגום>\nשורה\n</תרגום>')
+    expect(m.rest).not.toContain('line')
+    expect(context.indexOf('line')).toBeLessThan(context.indexOf('<חומרי_רקע>'))
     expect(context).toContain('פרק ‹1›')
     expect(ask).toContain('- עלילה: מבנה')
     expect(ask).toContain('האם הסוף עובד?')
@@ -166,22 +172,24 @@ describe('earlier reviews and conversations about comments', () => {
     expect(relevantReviews(list, { scope: 'chapter', targetId: 'c1' }, 30).map((r) => r.at)).toEqual([10])
   })
 
-  it('writes statuses, decisions and the talk, and leaves out other chapters of a whole-book review', () => {
+  it('round 17: sends only what was decided, in one line each, and how many stayed open', () => {
     const t = historyText(relevantReviews(list, { scope: 'chapter', targetId: 'c1' }), { scope: 'chapter', targetId: 'c1' })
-    expect(t).toContain('מצב: לא רלוונטי')
-    expect(t).toContain('הוחלט: משאיר, ההסמקה מכוונת')
-    // round 17: what was decided stands for the talk about it
-    expect(t).not.toContain('הכותב: זה מכוון')
-    expect(historyText([mk({ findings: [f({ thread: [{ role: 'user', text: 'למה?' }] })] })], { scope: 'chapter' })).toContain('הכותב: למה?')
-    expect(t).toContain('על פרק 1')
+    expect(t).toContain('"היא הסמיקה": תגובת גוף גנרית ⟵ הוחלט: משאיר, ההסמקה מכוונת (לא רלוונטי)')
+    expect(t).not.toContain('פרק טוב') // the summary is not sent
+    expect(t).not.toContain('זה מכוון') // nor the talk, when something was decided
+    expect(t).toContain('(עוד 1 הערות מהביקורת הזו לא נענו)') // the whole-book comment on chapter 1
     expect(t).not.toContain('על פרק 2')
-    expect(t.indexOf('כל הספר')).toBeLessThan(t.indexOf('פרק טוב'))
+    expect(t.indexOf('כל הספר')).toBeLessThan(t.indexOf('היא הסמיקה'))
+    // talked about but nothing decided: the writer's words, short
+    expect(historyText([mk({ findings: [f({ thread: [{ role: 'user', text: 'למה?' }, { role: 'assistant', text: 'כי' }] })] })], { scope: 'chapter' })).toContain('⟵ נדון: למה?')
+    // a review with nothing decided and nothing open is left out
+    expect(historyText([mk({ findings: [f({ kind: 'מה עובד' })] })], { scope: 'chapter' })).toBe('')
   })
 
   it('drops the oldest reviews when there is too much', () => {
-    const t = historyText([book, a], { scope: 'book' }, () => undefined, 200)
-    expect(t).toContain('על פרק 1')
-    expect(t).not.toContain('פרק טוב')
+    const t = historyText([book, a], { scope: 'book' }, () => undefined, 120)
+    expect(t).toContain('כל הספר')
+    expect(t).not.toContain('היא הסמיקה')
   })
 
   it('sends the history before the text, and asks to respect decisions', () => {

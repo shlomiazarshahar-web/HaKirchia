@@ -1069,6 +1069,9 @@ body { background: #dde3e0; overflow: hidden; }
 .rv-item { all: unset; cursor: pointer; background: var(--w-paper); border: 1px solid var(--w-line); border-radius: var(--radius); padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; }
 .rv-item:hover { border-color: var(--w-accent); }
 .rv-item small { color: var(--w-muted); font-size: 11.5px; }
+.rv-item.pending { cursor: default; border-style: dashed; }
+.rv-item.pending:hover { border-color: var(--w-line); }
+.rv-item.pending .ib { align-self: flex-start; }
 .rv-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 .rv-top { display: flex; align-items: center; gap: 2px; }
 .rv-confirm { display: flex; align-items: center; gap: 6px; font-size: 13px; background: var(--w-hl); border-radius: var(--radius); padding: 6px 10px; }

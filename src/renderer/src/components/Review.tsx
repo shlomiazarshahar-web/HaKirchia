@@ -108,6 +108,42 @@ export function ReviewPanel({ target, onClose, show }: { target: ReviewTarget; o
     }
   }
 
+  // Round 17: half-price reviews still in Anthropic's queue: check now and every minute while the panel is open
+  const checking = useRef(false)
+  const pendingIds = list.filter((r) => r.pending).map((r) => r.id).join(',')
+  useEffect(() => {
+    if (!pendingIds) return
+    const check = async () => {
+      if (checking.current) return
+      checking.current = true
+      try {
+        for (const rv of list.filter((r) => r.pending)) {
+          const r = await api.checkBatch(rv.pending!.batchId)
+          if (!r.ok || !r.value || r.value.state === 'waiting') continue
+          if (r.value.state === 'failed') {
+            await save(rv, true)
+            show(`הביקורת בחצי מחיר על "${rv.title}" לא הצליחה: ${r.value.error}`, true)
+            continue
+          }
+          const texts: ReviewText[] = rv.reviewed?.length ? rv.reviewed : (rv.pending!.ids ?? []).map((id) => ({ id, title: '', paras: [] }))
+          const { pending: _p, ...rest } = rv
+          await save({ ...rest, model: r.value.model, ...parseReview(r.value.json, texts), usage: r.value.usage })
+          show(`הביקורת בחצי מחיר על "${rv.title}" מוכנה`)
+        }
+      } finally {
+        checking.current = false
+      }
+    }
+    void check()
+    const t = setInterval(() => void check(), 60_000)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingIds])
+  const cancelHalf = async (rv: Review) => {
+    if (rv.pending) await api.cancelBatch(rv.pending.batchId)
+    await save(rv, true)
+  }
+
   // What this panel would review in a book: the chapter shown, the selection in it, or the whole book
   const current = target.mode === 'book' ? target.chapter : null
   const relevant = target.mode === 'book' ? list : list
@@ -165,12 +201,42 @@ export function ReviewPanel({ target, onClose, show }: { target: ReviewTarget; o
                 await save(rv)
                 setOpenId(rv.id)
               }}
+              onRunHalf={async (req, meta) => {
+                const r = await api.startBatch(req)
+                if (!r.ok || !r.value) return show(r.error ?? 'הביקורת לא נשלחה', true)
+                const reviewed = snapshotTexts(req.texts)
+                const rv: Review = {
+                  id: newId(),
+                  at: Date.now(),
+                  ...meta,
+                  model: req.model ?? ai.model,
+                  summary: '',
+                  findings: [],
+                  chat: [],
+                  usage: { input: 0, output: 0, cost: 0 },
+                  pending: { batchId: r.value, since: Date.now(), ids: req.texts.map((t) => t.id ?? '') },
+                  ...(reviewed ? { reviewed } : {})
+                }
+                await save(rv)
+                setTab('list')
+                show('הביקורת נשלחה בחצי מחיר. היא תופיע ברשימה כשתהיה מוכנה, בדרך כלל תוך חצי שעה.')
+              }}
             />
           ) : (
             <div className="rv-list">
               {list.length === 0 && <div className="lp-note">עדיין אין ביקורות{target.mode === 'book' ? ' בספר הזה' : ' לתרגיל הזה'}.</div>}
               {list.map((r) => {
                 const left = r.findings.filter((f) => f.status === 'open').length
+                if (r.pending)
+                  return (
+                    <div key={r.id} className="rv-item pending">
+                      <b>{r.title}</b>
+                      <small>ביקורת בחצי מחיר · נשלחה {when(r.pending.since)} · Claude עוד כותב אותה (נבדק כל דקה כשחלון הביקורת פתוח)</small>
+                      <button className="ib" onClick={() => void cancelHalf(r)}>
+                        ביטול
+                      </button>
+                    </div>
+                  )
                 return (
                   <button key={r.id} className="rv-item" onClick={() => setOpenId(r.id)}>
                     <b>{r.title}</b>
@@ -259,7 +325,8 @@ function NewReview({
   running,
   partial,
   onCancel,
-  onRun
+  onRun,
+  onRunHalf
 }: {
   target: ReviewTarget
   current: Chapter | null
@@ -268,6 +335,8 @@ function NewReview({
   partial: string
   onCancel: () => void
   onRun: (req: ReviewRequest, meta: Meta) => Promise<void>
+  /** Round 17: a whole-book review at half price, in Anthropic's queue */
+  onRunHalf: (req: ReviewRequest, meta: Meta) => Promise<void>
 }) {
   const ai = useAi()
   const [scope, setScope] = useState<ReviewScope>(target.mode === 'exercise' ? 'exercise' : 'chapter')
@@ -329,7 +398,7 @@ function NewReview({
   const decided = earlier.reduce((n, r) => n + r.findings.filter((f) => f.status !== 'open' || f.decision || f.thread?.length).length, 0)
 
   const toggle = (name: string) => setPicked((p) => (p.includes(name) ? p.filter((x) => x !== name) : [...p, name]))
-  const run = async () => {
+  const run = async (half = false) => {
     setError(null)
     let meta: Meta
     if (target.mode === 'exercise') meta = { scope: 'exercise', targetId: target.exercise.id, title: target.exercise.title, kinds: picked, question: question.trim() || undefined }
@@ -351,7 +420,8 @@ function NewReview({
     const req = await buildRequest(target, meta, ai.kinds, hasBg && withBg, earlier)
     setPreparing(false)
     if (typeof req === 'string') return setError(req)
-    await onRun({ ...req, model: pickModel, effort: pickEffort }, meta)
+    if (half) await onRunHalf({ ...req, model: pickModel, effort: pickEffort }, meta)
+    else await onRun({ ...req, model: pickModel, effort: pickEffort }, meta)
   }
 
   if (running || preparing) {
@@ -442,6 +512,11 @@ function NewReview({
       <button className="btn" onClick={() => void run()}>
         <Icon name="spark" /> הרצת ביקורת
       </button>
+      {target.mode === 'book' && scope === 'book' && (
+        <button className="btn ghost" title="Anthropic כותבת את הביקורת כשיש לה זמן פנוי, וגובה חצי מחיר על הכול" onClick={() => void run(true)}>
+          ביקורת בחצי מחיר (מוכנה בדרך כלל תוך חצי שעה)
+        </button>
+      )}
       <div className="lp-note">
         {sentChars > 0 ? `הערכה: בערך ${formatCost(estimateReview(pickModel, pickEffort, sentChars))} לביקורת. תגובות ושאלות אחריה: כמה סנטים כל אחת. ` : ''}הטקסט נשלח ל־Anthropic לצורך הביקורת בלבד.
       </div>
