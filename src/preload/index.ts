@@ -71,6 +71,9 @@ const api = {
   /** value: the model's name, when the key works */
   testAiKey: (): Promise<OpResult<string>> => ipcRenderer.invoke('ai:testKey'),
   review: (jobId: string, req: ReviewRequest): Promise<OpResult<{ json: string; usage: Usage; model: string }>> => ipcRenderer.invoke('ai:review', jobId, req),
+  startBatch: (req: ReviewRequest): Promise<OpResult<string>> => ipcRenderer.invoke('ai:startBatch', req),
+  checkBatch: (id: string): Promise<OpResult<{ state: 'waiting' } | { state: 'done'; json: string; usage: Usage; model: string } | { state: 'failed'; error: string }>> => ipcRenderer.invoke('ai:checkBatch', id),
+  cancelBatch: (id: string): Promise<OpResult<void>> => ipcRenderer.invoke('ai:cancelBatch', id),
   followUp: (jobId: string, req: ReviewRequest, rv: Review, chat: ChatTurn[], q: string): Promise<OpResult<{ text: string; usage: Usage }>> => ipcRenderer.invoke('ai:followUp', jobId, req, rv, chat, q),
   findingReply: (jobId: string, req: ReviewRequest, rv: Review, f: Finding, msg: string): Promise<OpResult<{ reply: string; decision: string; usage: Usage }>> => ipcRenderer.invoke('ai:findingReply', jobId, req, rv, f, msg),
   promptIdeas: (jobId: string, theme: string, count: number, avoid: string[]): Promise<OpResult<{ prompts: string[]; usage: Usage }>> => ipcRenderer.invoke('ai:promptIdeas', jobId, theme, count, avoid),

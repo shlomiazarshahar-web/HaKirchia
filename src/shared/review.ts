@@ -4,9 +4,10 @@ import { diffTexts } from './diff'
 
 /** Models offered for reviews. Haiku is deliberately not offered. */
 export const MODELS = [
-  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', note: 'מומלץ: איכות גבוהה במחיר סביר', input: 4, output: 20 },
-  { id: 'claude-fable-5-2', label: 'Claude Fable 5.2', note: 'המודל החזק ביותר, יקר פי שניים', input: 8, output: 40 },
-  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', note: 'מהיר וזול יותר', input: 2, output: 10 }
+  // prices in dollars per million tokens; cacheRead: reading the cached text, as a share of the input price
+  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', note: 'מומלץ: איכות גבוהה במחיר סביר', input: 4, output: 20, cacheRead: 0.05 },
+  { id: 'claude-fable-5-2', label: 'Claude Fable 5.2', note: 'המודל החזק ביותר, יקר פי שניים', input: 8, output: 40, cacheRead: 0.025 },
+  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', note: 'מהיר וחצי מחיר', input: 2, output: 10, cacheRead: 0.05 }
 ] as const
 export type ModelId = (typeof MODELS)[number]['id']
 export const DEFAULT_MODEL: ModelId = 'claude-opus-5-5'
@@ -34,6 +35,8 @@ export interface AiSettings {
   /** General instructions, like a claude.ai project's instructions ("ביקורת כתיבה") */
   instructions: string
   kinds: ReviewKind[]
+  /** Round 17: the depth was moved once from "יסודי" to the new default "רגיל"; after that the writer's choice stands */
+  r17?: boolean
 }
 
 export const DEFAULT_INSTRUCTIONS = `אתה עורך ספרותי ותיק שקורא כתבי יד בעברית. הכותב חוזר לכתיבה כתחביב ומבקש ביקורת כנה, בונה ועניינית: לא מחמאות ריקות ולא ריכוך. אם משהו לא עובד, אמור זאת בבירור והסבר למה. אם משהו עובד, אמור גם את זה, ואמור למה הוא עובד, כדי שהכותב יידע מה לשמור.
@@ -69,14 +72,17 @@ export const DEFAULT_KINDS: ReviewKind[] = [
   { id: 'translation', name: 'תרגום', prompt: 'מול המקור, משפט מול משפט: טעויות משמעות, השמטות ותוספות, ניואנס ואירוניה שאבדו, משלב וקול הדמויות, מונחים לפי המילון. בכל הערה לציין גם את המקור בשדה ההערה ולהציע תרגום.' }
 ]
 
-export const DEFAULT_AI: AiSettings = { model: DEFAULT_MODEL, effort: 'high', instructions: DEFAULT_INSTRUCTIONS, kinds: DEFAULT_KINDS }
+// round 17: "רגיל" by default (שלומי's choice): much less quiet thinking, so cheaper and faster, with about the same comments
+export const DEFAULT_AI: AiSettings = { model: DEFAULT_MODEL, effort: 'medium', instructions: DEFAULT_INSTRUCTIONS, kinds: DEFAULT_KINDS, r17: true }
 
 export function normalizeAi(raw: Partial<AiSettings> | undefined): AiSettings {
   const r = raw ?? {}
   const model = MODELS.some((m) => m.id === r.model) ? (r.model as ModelId) : DEFAULT_MODEL
-  const effort = EFFORTS.some((e) => e.id === r.effort) ? (r.effort as Effort) : DEFAULT_AI.effort
+  let effort = EFFORTS.some((e) => e.id === r.effort) ? (r.effort as Effort) : DEFAULT_AI.effort
+  // round 17: the old default "יסודי" becomes the new default "רגיל", once
+  if (!r.r17 && effort === 'high') effort = DEFAULT_AI.effort
   const kinds = Array.isArray(r.kinds) ? r.kinds.filter((k) => k && typeof k.name === 'string' && k.name.trim()).map((k) => ({ id: String(k.id || newId()), name: k.name, prompt: String(k.prompt ?? ''), on: !!k.on })) : DEFAULT_KINDS
-  return { model, effort, instructions: typeof r.instructions === 'string' ? r.instructions : DEFAULT_INSTRUCTIONS, kinds }
+  return { model, effort, instructions: typeof r.instructions === 'string' ? r.instructions : DEFAULT_INSTRUCTIONS, kinds, r17: true }
 }
 
 export function newId(): string {
@@ -101,6 +107,8 @@ export interface Finding {
   suggestion?: string
   /** For a whole-book review: which chapter the quote is in */
   chapterId?: string
+  /** Round 17: the same problem in more places (other occurrences of the same phrase or habit) */
+  more?: { quote: string; chapterId?: string }[]
   status: FindingStatus
   /** The writer's conversation with Claude about this one comment */
   thread?: ChatTurn[]
@@ -111,6 +119,8 @@ export interface Finding {
 export interface ChatTurn {
   role: 'user' | 'assistant'
   text: string
+  /** What this answer cost, in dollars (answers only) */
+  cost?: number
 }
 
 export interface Usage {
@@ -139,6 +149,12 @@ export interface Review {
   /** Earlier reviews (with their decisions) were sent along, so this one builds on them */
   withHistory?: boolean
   model: string
+  /** Round 17: the depth the review was made with */
+  effort?: Effort
+  /** Round 17: background pages were sent along (follow-ups send the same, so the cache matches) */
+  withBackground?: boolean
+  /** Round 17: a half-price whole-book review still being written in Anthropic's queue */
+  pending?: { batchId: string; since: number; ids?: string[] }
   summary: string
   findings: Finding[]
   /** "מה זה מלמד על הכתיבה שלך" */
@@ -159,9 +175,33 @@ export interface ReviewedText {
   notes?: string[]
 }
 
-export function costOf(model: string, input: number, output: number, cacheRead = 0, cacheWrite = 0): number {
+/** The model a review was made with, as one of MODELS (a fallback model on the server is priced as the default) */
+export function modelOf(id: string | undefined): ModelId {
+  return MODELS.some((m) => m.id === id) ? (id as ModelId) : DEFAULT_MODEL
+}
+
+/**
+ * The price of one call, in dollars. Writing to the cache costs 1.25 times the input price when it is
+ * kept 5 minutes, and twice when kept an hour; reading from it costs a small share (cacheRead).
+ */
+export function costOf(model: string, input: number, output: number, cacheRead = 0, cacheWrite = 0, cacheWrite1h = 0): number {
   const m = MODELS.find((x) => x.id === model) ?? MODELS[0]
-  return (input * m.input + cacheWrite * m.input * 1.25 + cacheRead * m.input * 0.1 + output * m.output) / 1_000_000
+  return (input * m.input + cacheWrite * m.input * 1.25 + cacheWrite1h * m.input * 2 + cacheRead * m.input * m.cacheRead + output * m.output) / 1_000_000
+}
+
+/**
+ * What Claude writes in a review (its quiet thinking plus the comments), in tokens, by depth. From
+ * real chapter reviews: at "יסודי" about 25-33 thousand. A short excerpt gets a shorter answer.
+ */
+const OUTPUT_BY_EFFORT: Record<Effort, number> = { low: 9000, medium: 17000, high: 29000, xhigh: 40000 }
+
+/** Rough price of a review before sending it. chars: everything sent (text, original, history, background). */
+export function estimateReview(model: string, effort: Effort, chars: number): number {
+  // Hebrew is about 2.5 characters a token; the instructions add about 3000
+  const text = Math.round(chars / 2.5)
+  const output = Math.min(OUTPUT_BY_EFFORT[effort], 4000 + Math.round(text * 2.5))
+  const input = text + 3000
+  return costOf(model, input, output)
 }
 
 export function addUsage(a: Usage, b: Usage): Usage {
@@ -247,6 +287,9 @@ export interface ReviewRequest {
   changes?: string
   /** Round 16, follow-ups only: the text sent is today's (an older review kept no copy), so it may already include fixes */
   textIsCurrent?: boolean
+  /** Round 17: the model and depth picked for this review in the panel (default: the settings) */
+  model?: ModelId
+  effort?: Effort
 }
 
 /** The JSON shape Claude answers in (structured outputs) */
@@ -262,10 +305,11 @@ export const REVIEW_SCHEMA = {
           kind: { type: 'string', description: 'סוג הביקורת שההערה שייכת אליו, אחד מהסוגים שנתבקשו, או "מה עובד" או "כללי"' },
           quote: { type: 'string', description: 'ציטוט מדויק, מילה במילה, של כמה מילים רצופות מהטקסט (עד משפט אחד) שההערה מתייחסת אליהן. ריק אם ההערה כללית' },
           chapter: { type: 'string', description: 'מספר הפרק כפי שמופיע בכותרת <פרק מספר="..."> שבו נמצא הציטוט. ריק אם יש רק טקסט אחד' },
+          more_quotes: { type: 'array', items: { type: 'string' }, description: 'כשאותה בעיה חוזרת בעוד מקומות (אותו ביטוי, אותו הרגל): ציטוטים מדויקים של שאר המופעים, כל אחד כמה מילים רצופות מהטקסט. כך הערה אחת מכסה את כולם במקום הערה לכל מופע. רשימה ריקה אם אין' },
           comment: { type: 'string', description: 'ההערה עצמה: מה עובד או מה הבעיה ולמה' },
           suggestion: { type: 'string', description: 'תיקון מוצע או כיוון (למשל: "מחככת, כשהיא חושבת"). ריק אם אין' }
         },
-        required: ['kind', 'quote', 'chapter', 'comment', 'suggestion'],
+        required: ['kind', 'quote', 'chapter', 'more_quotes', 'comment', 'suggestion'],
         additionalProperties: false
       }
     },
@@ -278,14 +322,28 @@ export const REVIEW_SCHEMA = {
 
 const esc = (s: string) => s.replace(/</g, '‹').replace(/>/g, '›')
 
-export function textBlock(texts: ReviewText[]): string {
+/**
+ * The texts to review. With inline (old layout) a translated chapter carries its original next to it;
+ * round 17 sends the originals first in their own block (sourceBlock) so they stay in Claude's cache
+ * between reviews, and here marks the translation only.
+ */
+export function textBlock(texts: ReviewText[], inline = true): string {
   return texts
     .map((t, i) => {
       const notes = t.notes?.length ? `\n<הערות_שוליים>\n${t.notes.map((n, k) => `[^${k + 1}] ${n || '(הערה ריקה)'}`).join('\n')}\n</הערות_שוליים>` : ''
-      const src = (t.source?.length ? `<מקור>\n${t.source.join('\n')}\n</מקור>\n<תרגום>\n${t.paras.join('\n')}\n</תרגום>` : t.paras.join('\n')) + notes
+      const hasSrc = !!t.source?.length
+      const body = hasSrc ? (inline ? `<מקור>\n${t.source!.join('\n')}\n</מקור>\n` : '') + `<תרגום>\n${t.paras.join('\n')}\n</תרגום>` : t.paras.join('\n')
+      const src = body + notes
       return texts.length > 1 ? `<פרק מספר="${i + 1}" כותרת="${esc(t.title)}">\n${src}\n</פרק>` : `<טקסט כותרת="${esc(t.title)}">\n${src}\n</טקסט>`
     })
     .join('\n\n')
+}
+
+/** Round 17: the originals of translated chapters, alone (they never change, so they are cached first) */
+export function sourceBlock(texts: ReviewText[]): string {
+  const parts = texts.flatMap((t, i) => (t.source?.length ? [texts.length > 1 ? `<מקור פרק="${i + 1}" כותרת="${esc(t.title)}">\n${t.source.join('\n')}\n</מקור>` : `<מקור כותרת="${esc(t.title)}">\n${t.source.join('\n')}\n</מקור>`] : []))
+  if (!parts.length) return ''
+  return `המקור (השפה המקורית) של הטקסט שמתורגם, להשוואה. התרגום עצמו מופיע בהמשך בתוך <תרגום>, ושם נמצאים הציטוטים:\n${parts.join('\n\n')}`
 }
 
 /** The system prompt: the writer's instructions plus how to answer */
@@ -296,34 +354,45 @@ export function systemPrompt(instructions: string): string {
 אתה עובד בתוך "הכריכייה", מעבד תמלילים לכתיבת ספרים. הכותב מבקש ביקורת על טקסט שלו.
 כל ציטוט בשדה quote חייב להיות העתקה מדויקת של מילים רצופות מהטקסט, כולל ניקוד ופיסוק אם יש, כדי שהתוכנה תמצא אותו ותקפוץ אליו. אל תצטט מחומרי הרקע או מהמקור: כשיש <מקור> ו<תרגום>, הציטוט הוא תמיד מהתרגום, והמקור נכתב בתוך ההערה.
 הערות שוליים: סימן כמו [^1] בתוך הטקסט הוא המקום של מספר הערת השוליים, וטקסט ההערה מופיע אחרי הפרק בתוך <הערות_שוליים>. הסימן עצמו הוא לא חלק מהטקסט ולא שגיאה: אל תעיר עליו ואל תכלול אותו בציטוט. את תוכן ההערות אפשר ורצוי לבדוק כמו את שאר הטקסט; כשמעירים על הערת שוליים, מצטטים את המילים שלפני הסימן שלה וכותבים בהערה על איזו הערה מדובר.
+כשאותה בעיה חוזרת בכמה מקומות (ביטוי שנשמע מתורגם, מילה חוזרת, אותו הרגל), כתוב הערה אחת: הציטוט הראשון בשדה quote ושאר המופעים בשדה more_quotes. אל תכתוב הערה נפרדת לכל מופע.
 ההערות על "מה עובד" נכתבות כהערות מסוג "מה עובד". סדר את ההערות כמו בביקורת: קודם "מה עובד", אחר כך מה שצריך עבודה לפי החשיבות, והגהה בסוף.`
 }
 
-/** The user message: the context first (stays the same between questions, so it can be cached), then the ask */
-export function reviewMessage(req: ReviewRequest): { context: string; ask: string } {
+/**
+ * The user message, from the part that changes least to the part that changes most, so Claude's cache
+ * keeps as much as it can (round 17): the book's title and the originals (never change), the
+ * background pages (rarely), then earlier reviews and the text (every review), then the ask.
+ * context is the last three together, for code that sends it as one block.
+ */
+export function reviewMessage(req: ReviewRequest): { source: string; background: string; rest: string; context: string; ask: string } {
+  const head: string[] = []
+  if (req.bookTitle) head.push(`שם הספר: ${req.bookTitle}`)
+  const src = sourceBlock(req.texts)
+  if (src) head.push(src)
+  const background = req.background?.trim() ? `<חומרי_רקע>\n${req.background.trim()}\n</חומרי_רקע>` : ''
   const parts: string[] = []
-  if (req.bookTitle) parts.push(`שם הספר: ${req.bookTitle}`)
-  if (req.background?.trim()) parts.push(`<חומרי_רקע>\n${req.background.trim()}\n</חומרי_רקע>`)
   if (req.history?.trim()) parts.push(`<ביקורות_קודמות>\n${req.history.trim()}\n</ביקורות_קודמות>`)
   if (req.exercisePrompt?.trim()) parts.push(`<הנחיית_התרגיל>\n${req.exercisePrompt.trim()}\n</הנחיית_התרגיל>`)
   const what = req.scope === 'book' ? 'כל הספר, פרק אחרי פרק' : req.scope === 'selection' ? `קטע מסומן${req.contextTitle ? ` מתוך "${req.contextTitle}"` : ''}` : req.scope === 'exercise' ? 'תרגיל כתיבה' : 'פרק'
-  parts.push(`הטקסט לביקורת (${what}):\n${textBlock(req.texts)}`)
+  parts.push(`הטקסט לביקורת (${what}):\n${textBlock(req.texts, false)}`)
   const asks: string[] = []
   if (req.kinds.length) asks.push(`בדוק את הטקסט לפי הסוגים האלה:\n${req.kinds.map((k) => `- ${k.name}: ${k.prompt}`).join('\n')}`)
   if (req.history?.trim()) asks.push(HISTORY_ASK)
   if (req.exercisePrompt?.trim()) asks.push('התייחס גם לשאלה עד כמה הטקסט עונה על הנחיית התרגיל.')
   if (req.question?.trim()) asks.push(`שאלה מהכותב: ${req.question.trim()}`)
   if (!asks.length) asks.push('תן ביקורת כללית על הטקסט.')
-  asks.push('ענה במבנה המבוקש: סיכום קצר ורשימת הערות, כל הערה עם ציטוט מדויק מהטקסט.')
-  return { context: parts.join('\n\n'), ask: asks.join('\n\n') }
+  asks.push('ענה במבנה המבוקש: סיכום קצר ורשימת הערות, כל הערה עם ציטוט מדויק מהטקסט. בביקורת עצמה השדות reply ו־decision נשארים ריקים.')
+  const source = head.join('\n\n')
+  const rest = parts.join('\n\n')
+  return { source, background, rest, context: [source, background, rest].filter(Boolean).join('\n\n'), ask: asks.join('\n\n') }
 }
 
 /** What Claude is asked to do with earlier reviews */
-export const HISTORY_ASK = `לפני הטקסט יש <ביקורות_קודמות>: ביקורות שכבר נתת על הטקסט הזה, מה הכותב עשה עם כל הערה ומה הוחלט בשיחות עליהן. בנה עליהן:
+export const HISTORY_ASK = `לפני הטקסט יש <ביקורות_קודמות>: מביקורות שכבר נתת על הטקסט הזה מופיעות רק ההערות שהכותב החליט עליהן (טופל, לא רלוונטי, או מה שהוחלט בשיחה). בנה עליהן:
 - מה שהכותב החליט לגביו (למשל להשאיר משהו כמו שהוא, כי הוא מכוון) הוא החלטה שלו. אל תעלה את זה שוב, אלא אם יש סיבה חדשה וממשית, ואז אמור במפורש שזה חוזר ולמה.
 - הערה שסומנה "לא רלוונטי" לא חוזרת באותה צורה.
 - הערה שסומנה "טופל": בדוק אם התיקון באמת עובד, ואם כן אפשר לציין שזה השתפר.
-- הערה שנשארה פתוחה ועדיין נכונה: אפשר להזכיר אותה בקצרה ולציין שהיא עדיין פתוחה.
+- הערות שלא מופיעות כאן עוד פתוחות: אם הן עדיין נכונות, כתוב אותן שוב כרגיל.
 - בשורה התחתונה, אמור גם מה השתנה מאז הביקורת הקודמת.`
 
 // ---------------------------------------------------------------------------
@@ -349,32 +418,30 @@ function dateWord(ts: number): string {
   return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`
 }
 
+const short = (t: string, n: number) => (t.length > n ? t.slice(0, n).trimEnd() + '…' : t)
+
 /**
- * Earlier reviews as text: each review's summary, every comment with what the writer did with it, what
- * was decided and the talk about it. For a chapter, comments of a whole-book review about other chapters
- * are left out. Newest first, cut at maxChars (older reviews drop off first).
+ * Earlier reviews as text. Round 17 (שלומי's idea): only what the writer decided, not the reviews
+ * themselves: each comment that was handled, dismissed or talked about, in one short line with what was
+ * decided, plus how many stayed open. For a chapter, comments of a whole-book review about other
+ * chapters are left out. Newest first, cut at maxChars (older reviews drop off first).
  */
 export function historyText(reviews: Review[], target: { scope: ReviewScope; targetId?: string }, chapterTitle: (id?: string) => string | undefined = () => undefined, maxChars = 40000): string {
   const out: string[] = []
   let used = 0
   for (const r of reviews) {
     const findings = target.scope === 'chapter' || target.scope === 'selection' ? r.findings.filter((f) => r.scope !== 'book' || f.chapterId === target.targetId) : r.findings
+    const decided = findings.filter((f) => f.status !== 'open' || f.decision?.trim() || f.thread?.length)
+    const open = findings.filter((f) => !decided.includes(f) && f.kind !== 'מה עובד').length
+    if (!decided.length && !open) continue
     const lines = [`<ביקורת תאריך="${dateWord(r.at)}" על="${esc(r.title)}">`]
-    if (r.question) lines.push(`שאלת הכותב: ${r.question}`)
-    if (r.excerpt) lines.push(`(ביקורת על קטע: "${r.excerpt.slice(0, 200)}${r.excerpt.length > 200 ? '…' : ''}")`)
-    if (r.summary) lines.push(`בשורה התחתונה: ${r.summary}`)
-    for (const f of findings) {
+    if (r.excerpt) lines.push(`(ביקורת על קטע: "${short(r.excerpt, 120)}")`)
+    for (const f of decided) {
       const where = r.scope === 'book' && target.scope === 'book' && chapterTitle(f.chapterId) ? ` (${chapterTitle(f.chapterId)})` : ''
-      lines.push(`- [${f.kind}${where}] ${f.quote ? `"${f.quote}": ` : ''}${f.comment}${f.suggestion ? ` ← ${f.suggestion}` : ''}`)
-      if (f.kind !== 'מה עובד' || f.status !== 'open') lines.push(`  מצב: ${STATUS_WORD[f.status]}`)
-      if (f.decision?.trim()) lines.push(`  הוחלט: ${f.decision.trim()}`)
-      for (const t of f.thread ?? []) lines.push(`  ${t.role === 'user' ? 'הכותב' : 'אתה'}: ${t.text.replace(/\s*\n\s*/g, ' ')}`)
+      const what = f.decision?.trim() ? `הוחלט: ${f.decision.trim()}` : f.status !== 'open' ? STATUS_WORD[f.status] : `נדון: ${short((f.thread ?? []).filter((t) => t.role === 'user').map((t) => t.text).join(' / ').replace(/\s*\n\s*/g, ' '), 200)}`
+      lines.push(`- [${f.kind}${where}] ${f.quote ? `"${short(f.quote, 80)}": ` : ''}${short(f.comment, 140)} ⟵ ${what}${f.decision?.trim() && f.status !== 'open' ? ` (${STATUS_WORD[f.status]})` : ''}`)
     }
-    if (r.next) lines.push(`מה הייתי עושה עכשיו: ${r.next}`)
-    if (r.chat.length) {
-      lines.push('שיחה על הביקורת:')
-      for (const t of r.chat) lines.push(`  ${t.role === 'user' ? 'הכותב' : 'אתה'}: ${t.text.replace(/\s*\n\s*/g, ' ')}`)
-    }
+    if (open) lines.push(`(עוד ${open} הערות מהביקורת הזו לא נענו)`)
     lines.push('</ביקורת>')
     const block = lines.join('\n')
     if (used + block.length > maxChars) {
@@ -418,7 +485,15 @@ export function parseReview(json: string, texts: ReviewText[]): { summary: strin
       if (hit) chapterId = hit.id
     }
     const suggestion = String(o.suggestion ?? '').trim()
-    findings.push({ id: newId(), kind: String(o.kind ?? 'כללי').trim() || 'כללי', quote, comment, ...(suggestion ? { suggestion } : {}), chapterId: chapterId || undefined, status: 'open' })
+    // round 17: other places with the same problem; each finds its own chapter in a whole-book review
+    const more = (Array.isArray(o.more_quotes) ? o.more_quotes : [])
+      .map((x) => String(x ?? '').trim())
+      .filter((x, i, all) => x && x !== quote && all.indexOf(x) === i)
+      .map((q) => {
+        const cid = texts.length > 1 ? (texts.find((t) => findQuote(t.paras, q))?.id ?? chapterId) : texts[0]?.id
+        return cid ? { quote: q, chapterId: cid } : { quote: q }
+      })
+    findings.push({ id: newId(), kind: String(o.kind ?? 'כללי').trim() || 'כללי', quote, comment, ...(suggestion ? { suggestion } : {}), chapterId: chapterId || undefined, ...(more.length ? { more } : {}), status: 'open' })
   }
   const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
   return { summary: str(raw.summary) ?? '', findings, lessons: str(raw.lessons), next: str(raw.next) }
@@ -515,7 +590,7 @@ export function findQuote(paras: string[], quote: string): QuoteHit | null {
 /** The review so far as text, for a follow-up question */
 export function reviewAsText(r: Pick<Review, 'summary' | 'findings' | 'lessons' | 'next'>): string {
   const lines = [`בשורה התחתונה: ${r.summary}`]
-  for (const f of r.findings) lines.push(`- [${f.kind}] ${f.quote ? `"${f.quote}": ` : ''}${f.comment}${f.suggestion ? ` ← ${f.suggestion}` : ''}`)
+  for (const f of r.findings) lines.push(`- [${f.kind}] ${f.quote ? `"${f.quote}"${f.more?.length ? ` (וגם: ${f.more.map((m) => `"${m.quote}"`).join(', ')})` : ''}: ` : ''}${f.comment}${f.suggestion ? ` ← ${f.suggestion}` : ''}`)
   if (r.lessons) lines.push(`מה זה מלמד: ${r.lessons}`)
   if (r.next) lines.push(`מה הייתי עושה עכשיו: ${r.next}`)
   return lines.join('\n')
@@ -539,6 +614,26 @@ export const REPLY_SCHEMA = {
   required: ['reply', 'decision'],
   additionalProperties: false
 } as const
+
+/**
+ * Round 17: one answer shape for a review and for everything after it. A change of shape starts
+ * Claude's cache over, so with one shape the review itself stores the text for an hour and even the
+ * first reply on a comment reads it at 5% of the price. A review leaves reply and decision empty; a
+ * reply leaves the review's fields empty.
+ */
+export const ANSWER_SCHEMA = {
+  type: 'object',
+  properties: {
+    ...REVIEW_SCHEMA.properties,
+    reply: { type: 'string', description: 'רק בתשובה לכותב אחרי הביקורת (תגובה על הערה או שאלת המשך): התשובה, בטקסט רגיל, בקצרה ולעניין. בביקורת עצמה: ריק' },
+    decision: { type: 'string', description: REPLY_SCHEMA.properties.decision.description + '. בביקורת עצמה ובשאלת המשך: ריק' }
+  },
+  required: ['summary', 'findings', 'lessons', 'next', 'reply', 'decision'],
+  additionalProperties: false
+} as const
+
+/** Added to every message after the review, so Claude fills only the answer's fields */
+export const REPLY_FIELDS = '(בתשובה הזו השאר את summary, lessons ו־next ריקים ואת findings רשימה ריקה. כתוב רק את reply ו־decision.)'
 
 /** One comment as text, to open a conversation about it */
 export function findingAsText(f: Pick<Finding, 'kind' | 'quote' | 'comment' | 'suggestion'>): string {

@@ -4,9 +4,9 @@ import { app, safeStorage, type WebContents } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
 import Anthropic from '@anthropic-ai/sdk'
-import type { BetaMessageParam, BetaTextBlockParam } from '@anthropic-ai/sdk/resources/beta/messages/messages'
+import type { BetaMessage, BetaMessageParam, BetaTextBlockParam } from '@anthropic-ai/sdk/resources/beta/messages/messages'
 import { getSettings } from './settings'
-import { changesNote, costOf, findingThreadMessages, normalizeAi, parseReply, REPLY_SCHEMA, promptIdeasMessage, REVIEW_SCHEMA, reviewAsText, reviewMessage, systemPrompt, type AiSettings, type ChatTurn, type Finding, type Review, type ReviewRequest, type Usage } from '../shared/review'
+import { changesNote, costOf, modelOf, findingThreadMessages, normalizeAi, ANSWER_SCHEMA, parseReply, REPLY_FIELDS, promptIdeasMessage, reviewAsText, reviewMessage, systemPrompt, type AiSettings, type ChatTurn, type Finding, type Review, type ReviewRequest, type Usage } from '../shared/review'
 
 const keyFile = () => join(app.getPath('userData'), 'claude-key.bin')
 let keyCache: string | null | undefined
@@ -90,6 +90,16 @@ export function cancel(jobId: string): void {
 
 type Body = Parameters<Anthropic['beta']['messages']['stream']>[0]
 
+/** What a call used and cost. share: 0.5 for a batch (half price) */
+function usageOf(msg: BetaMessage, share = 1): Usage {
+  const u = msg.usage
+  const cacheRead = u.cache_read_input_tokens ?? 0
+  const cacheWrite = u.cache_creation_input_tokens ?? 0
+  // round 17: writes kept an hour cost more than writes kept 5 minutes
+  const write1h = Math.min(cacheWrite, u.cache_creation?.ephemeral_1h_input_tokens ?? 0)
+  return { input: u.input_tokens + cacheRead + cacheWrite, output: u.output_tokens, cost: share * costOf(msg.model, u.input_tokens, u.output_tokens, cacheRead, cacheWrite - write1h, write1h) }
+}
+
 /**
  * Sends one request and streams it. Refusals go to another model on the server ("fallbacks");
  * if the account or model does not accept that, the same request is sent again without it.
@@ -123,11 +133,7 @@ async function streamOnce(body: Body, jobId: string, onText: (snapshot: string) 
     if (msg.stop_reason === 'refusal') throw new Error('Claude סירב להתייחס לטקסט הזה. אפשר לנסות קטע קצר יותר או ניסוח אחר של השאלה.')
     const text = msg.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('')
     if (msg.stop_reason === 'max_tokens' && !text) throw new Error('התשובה נקטעה. אפשר לנסות שוב עם טקסט קצר יותר.')
-    const u = msg.usage
-    const cacheRead = u.cache_read_input_tokens ?? 0
-    const cacheWrite = u.cache_creation_input_tokens ?? 0
-    const usage: Usage = { input: u.input_tokens + cacheRead + cacheWrite, output: u.output_tokens, cost: costOf(msg.model, u.input_tokens, u.output_tokens, cacheRead, cacheWrite) }
-    return { text, usage, model: msg.model }
+    return { text, usage: usageOf(msg), model: msg.model }
   } catch (e) {
     throw new Error(errorText(e))
   } finally {
@@ -135,74 +141,137 @@ async function streamOnce(body: Body, jobId: string, onText: (snapshot: string) 
   }
 }
 
-function contextBlocks(req: ReviewRequest, ask: string): BetaTextBlockParam[] {
-  const { context } = reviewMessage(req)
-  // The long text first and marked for caching: follow-up questions reuse it at a tenth of the price
-  return [
-    { type: 'text', text: context, cache_control: { type: 'ephemeral' } },
-    { type: 'text', text: ask }
-  ]
-}
-
-export async function review(wc: WebContents, jobId: string, req: ReviewRequest): Promise<{ json: string; usage: Usage; model: string }> {
+function reviewBody(req: ReviewRequest): Body {
   const s = aiSettings()
-  const { ask } = reviewMessage(req)
+  // Round 17: the review stores the text in Claude's cache for an hour (same shape as the replies after
+  // it, ANSWER_SCHEMA), so even the first reply on a comment reads it at 5% of the price
   const body: Body = {
-    model: s.model,
+    model: req.model ?? s.model,
     max_tokens: 64000,
     system: systemPrompt(s.instructions),
     thinking: { type: 'adaptive' },
-    output_config: { effort: s.effort, format: { type: 'json_schema', schema: REVIEW_SCHEMA as unknown as Record<string, unknown> } },
-    messages: [{ role: 'user', content: contextBlocks(req, ask) }]
+    output_config: { effort: req.effort ?? s.effort, format: { type: 'json_schema', schema: ANSWER_SCHEMA as unknown as Record<string, unknown> } },
+    messages: [{ role: 'user', content: userBlocks(req) }]
   }
+  return body
+}
+
+export async function review(wc: WebContents, jobId: string, req: ReviewRequest): Promise<{ json: string; usage: Usage; model: string }> {
+  const body = reviewBody(req)
   const r = await streamOnce(body, jobId, (snap) => !wc.isDestroyed() && wc.send('ai:progress', jobId, snap))
   return { json: r.text, usage: r.usage, model: r.model }
 }
 
-/** A follow-up question about a review: the same text (cached), the review, the talk so far, and the question */
-export async function followUp(wc: WebContents, jobId: string, req: ReviewRequest, rv: Pick<Review, 'summary' | 'findings'>, chat: ChatTurn[], question: string): Promise<{ text: string; usage: Usage }> {
+/**
+ * Round 17: a whole-book review at half price. Anthropic's batch queue answers later (usually within
+ * minutes to half an hour, at most a day) and charges half for everything. Same request as a review;
+ * the queue does not take the server-side fallbacks.
+ */
+export async function startBatchReview(req: ReviewRequest): Promise<string> {
+  try {
+    const c = await client()
+    const params = { ...reviewBody(req), stream: false } as unknown as Parameters<Anthropic['beta']['messages']['batches']['create']>[0]['requests'][number]['params']
+    const batch = await c.beta.messages.batches.create({ requests: [{ custom_id: 'review', params }] })
+    return batch.id
+  } catch (e) {
+    throw new Error(errorText(e))
+  }
+}
+
+export type BatchState = { state: 'waiting' } | { state: 'done'; json: string; usage: Usage; model: string } | { state: 'failed'; error: string }
+
+/** Is the half-price review ready? */
+export async function checkBatchReview(batchId: string): Promise<BatchState> {
+  try {
+    const c = await client()
+    const b = await c.beta.messages.batches.retrieve(batchId)
+    if (b.processing_status !== 'ended') return { state: 'waiting' }
+    for await (const r of await c.beta.messages.batches.results(batchId)) {
+      if (r.result.type === 'succeeded') {
+        const msg = r.result.message
+        if (msg.stop_reason === 'refusal') return { state: 'failed', error: 'Claude סירב לבקר את הטקסט הזה.' }
+        const json = msg.content.flatMap((x) => (x.type === 'text' ? [x.text] : [])).join('')
+        if (!json) return { state: 'failed', error: 'התשובה נקטעה. אפשר לנסות שוב.' }
+        return { state: 'done', json, usage: usageOf(msg, 0.5), model: msg.model }
+      }
+      if (r.result.type === 'errored') return { state: 'failed', error: `שגיאה מ־Claude: ${r.result.error.error?.message ?? ''}` }
+      return { state: 'failed', error: r.result.type === 'expired' ? 'הביקורת לא הספיקה להיכתב בתוך יממה. אפשר לנסות שוב.' : 'הביקורת בוטלה.' }
+    }
+    return { state: 'failed', error: 'לא התקבלה תשובה' }
+  } catch (e) {
+    if (e instanceof Anthropic.NotFoundError) return { state: 'failed', error: 'הביקורת כבר לא שמורה אצל Anthropic (עברו יותר מ־29 ימים).' }
+    if (e instanceof Anthropic.APIConnectionError) return { state: 'waiting' }
+    throw new Error(errorText(e))
+  }
+}
+
+/** Cancels a half-price review that has not been written yet */
+export async function cancelBatchReview(batchId: string): Promise<void> {
+  const c = await client()
+  await c.beta.messages.batches.cancel(batchId).catch(() => undefined)
+}
+
+const HOUR = { type: 'ephemeral', ttl: '1h' } as const
+
+/**
+ * The review's message as blocks, each stable part marked for the cache (round 17): the originals
+ * (never change, so a second review of the same chapter within the hour reads them back), the
+ * background pages, then the text and the ask. At most 3 marks here; follow-ups add one (limit 4).
+ */
+function userBlocks(req: ReviewRequest): BetaTextBlockParam[] {
+  const { source, background, rest, ask } = reviewMessage(req)
+  const blocks: BetaTextBlockParam[] = []
+  if (source) blocks.push({ type: 'text', text: source, cache_control: HOUR })
+  if (background) blocks.push({ type: 'text', text: background, cache_control: HOUR })
+  blocks.push({ type: 'text', text: rest }, { type: 'text', text: ask, cache_control: HOUR })
+  return blocks
+}
+
+/**
+ * Round 17: a review, the questions about it and the replies on its comments share one prefix, kept in
+ * Claude's cache for an hour: the same system prompt, model, depth and answer shape, then the text and
+ * the ask (stored by the review itself) and the review (stored by the first reply). The writer usually
+ * fixes the text between replies, which takes more than the default 5 minutes, so before this almost
+ * every reply paid full price for the whole text again. Reading it back costs 5% of the price.
+ */
+function followUpBase(req: ReviewRequest, rv: Pick<Review, 'summary' | 'findings' | 'model' | 'effort'>): { body: Omit<Body, 'messages'>; head: BetaMessageParam[] } {
   const s = aiSettings()
-  const { ask } = reviewMessage(req)
-  const messages: BetaMessageParam[] = [
-    { role: 'user', content: contextBlocks(req, ask) },
-    { role: 'assistant', content: reviewAsText(rv) || '(אין הערות)' }
+  const head: BetaMessageParam[] = [
+    { role: 'user', content: userBlocks(req) },
+    { role: 'assistant', content: [{ type: 'text', text: reviewAsText(rv) || '(אין הערות)', cache_control: HOUR }] }
   ]
-  for (const t of chat) messages.push({ role: t.role, content: t.text })
-  messages.push({ role: 'user', content: `${changesNote(req)}${question}\n\n(ענה בטקסט רגיל, בקצרה ולעניין.)` })
-  const body: Body = {
-    model: s.model,
+  const body: Omit<Body, 'messages'> = {
+    model: modelOf(rv.model),
     max_tokens: 32000,
     system: systemPrompt(s.instructions),
     thinking: { type: 'adaptive' },
-    output_config: { effort: s.effort === 'xhigh' ? 'high' : s.effort },
-    messages
+    // the review's own depth: another depth would start the cache over
+    output_config: { effort: rv.effort ?? s.effort, format: { type: 'json_schema', schema: ANSWER_SCHEMA as unknown as Record<string, unknown> } }
   }
-  const r = await streamOnce(body, jobId, (snap) => !wc.isDestroyed() && wc.send('ai:progress', jobId, snap))
-  return { text: r.text.trim(), usage: r.usage }
+  return { body, head }
+}
+
+/** A follow-up question about a review: the same text (cached), the review, the talk so far, and the question */
+export async function followUp(wc: WebContents, jobId: string, req: ReviewRequest, rv: Pick<Review, 'summary' | 'findings' | 'model' | 'effort'>, chat: ChatTurn[], question: string): Promise<{ text: string; usage: Usage }> {
+  const { body, head } = followUpBase(req, rv)
+  const messages: BetaMessageParam[] = [...head]
+  for (const t of chat) messages.push({ role: t.role, content: t.text })
+  messages.push({ role: 'user', content: `${changesNote(req)}${question}\n\n(ענה בשדה reply, בטקסט רגיל, בקצרה ולעניין. השאר את decision ריק.)\n${REPLY_FIELDS}` })
+  const r = await streamOnce({ ...body, messages } as Body, jobId, (snap) => !wc.isDestroyed() && wc.send('ai:progress', jobId, snap))
+  return { text: parseReply(r.text).reply, usage: r.usage }
 }
 
 /** The writer's reply on one comment: the same text (cached), the review, the talk about this comment, and the reply */
-export async function findingReply(wc: WebContents, jobId: string, req: ReviewRequest, rv: Pick<Review, 'summary' | 'findings'>, finding: Finding, message: string): Promise<{ reply: string; decision: string; usage: Usage }> {
-  const s = aiSettings()
-  const { ask } = reviewMessage(req)
-  const messages: BetaMessageParam[] = [
-    { role: 'user', content: contextBlocks(req, ask) },
-    { role: 'assistant', content: reviewAsText(rv) || '(אין הערות)' }
-  ]
+export async function findingReply(wc: WebContents, jobId: string, req: ReviewRequest, rv: Pick<Review, 'summary' | 'findings' | 'model' | 'effort'>, finding: Finding, message: string): Promise<{ reply: string; decision: string; usage: Usage }> {
+  const { body, head } = followUpBase(req, rv)
+  const messages: BetaMessageParam[] = [...head]
   const turns = findingThreadMessages(finding, finding.thread ?? [], message)
   // round 16: what changed in the text since the review goes with the writer's latest reply
   const note = changesNote(req)
-  if (note) turns[turns.length - 1] = { ...turns[turns.length - 1], text: note + turns[turns.length - 1].text }
+  const last = turns[turns.length - 1]
+  turns[turns.length - 1] = { ...last, text: `${note}${last.text}\n${REPLY_FIELDS}` }
   for (const t of turns) messages.push({ role: t.role, content: t.text })
-  const body: Body = {
-    model: s.model,
-    max_tokens: 32000,
-    system: systemPrompt(s.instructions),
-    thinking: { type: 'adaptive' },
-    output_config: { effort: s.effort === 'xhigh' ? 'high' : s.effort, format: { type: 'json_schema', schema: REPLY_SCHEMA as unknown as Record<string, unknown> } },
-    messages
-  }
-  const r = await streamOnce(body, jobId, (snap) => !wc.isDestroyed() && wc.send('ai:progress', jobId, snap))
+  const r = await streamOnce({ ...body, messages } as Body, jobId, (snap) => !wc.isDestroyed() && wc.send('ai:progress', jobId, snap))
   return { ...parseReply(r.text), usage: r.usage }
 }
 

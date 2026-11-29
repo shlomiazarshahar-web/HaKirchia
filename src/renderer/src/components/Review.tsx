@@ -5,7 +5,7 @@ import type { Editor } from '@tiptap/react'
 import type { Book, Chapter } from '@shared/types'
 import {
   addUsage,
-  costOf,
+  estimateReview,
   DEFAULT_INSTRUCTIONS,
   DEFAULT_KINDS,
   EFFORTS,
@@ -18,9 +18,12 @@ import {
   partialReply,
   historyText,
   relevantReviews,
+  type ChatTurn,
+  type Effort,
   type Exercise,
   type Finding,
   type FindingStatus,
+  type ModelId,
   type Review,
   type ReviewKind,
   type ReviewRequest,
@@ -64,10 +67,6 @@ function selectionOf(editor: Editor | null): { text: string; notes: string[]; ch
   return { text, notes, chapterId: editorChapter(editor)?.chapterId }
 }
 
-/** Rough price before sending: Hebrew is about 2.5 characters a token; the answer is guessed */
-function estimate(model: string, chars: number): number {
-  return costOf(model, Math.round(chars / 2.5) + 1500, 3000)
-}
 
 // ---------------------------------------------------------------------------
 // The panel
@@ -107,6 +106,42 @@ export function ReviewPanel({ target, onClose, show }: { target: ReviewTarget; o
       setList(ex?.reviews ?? [])
       target.onSaved(ex?.reviews ?? [])
     }
+  }
+
+  // Round 17: half-price reviews still in Anthropic's queue: check now and every minute while the panel is open
+  const checking = useRef(false)
+  const pendingIds = list.filter((r) => r.pending).map((r) => r.id).join(',')
+  useEffect(() => {
+    if (!pendingIds) return
+    const check = async () => {
+      if (checking.current) return
+      checking.current = true
+      try {
+        for (const rv of list.filter((r) => r.pending)) {
+          const r = await api.checkBatch(rv.pending!.batchId)
+          if (!r.ok || !r.value || r.value.state === 'waiting') continue
+          if (r.value.state === 'failed') {
+            await save(rv, true)
+            show(`הביקורת בחצי מחיר על "${rv.title}" לא הצליחה: ${r.value.error}`, true)
+            continue
+          }
+          const texts: ReviewText[] = rv.reviewed?.length ? rv.reviewed : (rv.pending!.ids ?? []).map((id) => ({ id, title: '', paras: [] }))
+          const { pending: _p, ...rest } = rv
+          await save({ ...rest, model: r.value.model, ...parseReview(r.value.json, texts), usage: r.value.usage })
+          show(`הביקורת בחצי מחיר על "${rv.title}" מוכנה`)
+        }
+      } finally {
+        checking.current = false
+      }
+    }
+    void check()
+    const t = setInterval(() => void check(), 60_000)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingIds])
+  const cancelHalf = async (rv: Review) => {
+    if (rv.pending) await api.cancelBatch(rv.pending.batchId)
+    await save(rv, true)
   }
 
   // What this panel would review in a book: the chapter shown, the selection in it, or the whole book
@@ -166,13 +201,42 @@ export function ReviewPanel({ target, onClose, show }: { target: ReviewTarget; o
                 await save(rv)
                 setOpenId(rv.id)
               }}
-              model={ai.model}
+              onRunHalf={async (req, meta) => {
+                const r = await api.startBatch(req)
+                if (!r.ok || !r.value) return show(r.error ?? 'הביקורת לא נשלחה', true)
+                const reviewed = snapshotTexts(req.texts)
+                const rv: Review = {
+                  id: newId(),
+                  at: Date.now(),
+                  ...meta,
+                  model: req.model ?? ai.model,
+                  summary: '',
+                  findings: [],
+                  chat: [],
+                  usage: { input: 0, output: 0, cost: 0 },
+                  pending: { batchId: r.value, since: Date.now(), ids: req.texts.map((t) => t.id ?? '') },
+                  ...(reviewed ? { reviewed } : {})
+                }
+                await save(rv)
+                setTab('list')
+                show('הביקורת נשלחה בחצי מחיר. היא תופיע ברשימה כשתהיה מוכנה, בדרך כלל תוך חצי שעה.')
+              }}
             />
           ) : (
             <div className="rv-list">
               {list.length === 0 && <div className="lp-note">עדיין אין ביקורות{target.mode === 'book' ? ' בספר הזה' : ' לתרגיל הזה'}.</div>}
               {list.map((r) => {
                 const left = r.findings.filter((f) => f.status === 'open').length
+                if (r.pending)
+                  return (
+                    <div key={r.id} className="rv-item pending">
+                      <b>{r.title}</b>
+                      <small>ביקורת בחצי מחיר · נשלחה {when(r.pending.since)} · Claude עוד כותב אותה (נבדק כל דקה כשחלון הביקורת פתוח)</small>
+                      <button className="ib" onClick={() => void cancelHalf(r)}>
+                        ביטול
+                      </button>
+                    </div>
+                  )
                 return (
                   <button key={r.id} className="rv-item" onClick={() => setOpenId(r.id)}>
                     <b>{r.title}</b>
@@ -196,7 +260,7 @@ export function ReviewPanel({ target, onClose, show }: { target: ReviewTarget; o
 // A new review
 // ---------------------------------------------------------------------------
 
-type Meta = Pick<Review, 'scope' | 'targetId' | 'title' | 'kinds' | 'question' | 'excerpt' | 'excerptNotes' | 'withSource' | 'withHistory'>
+type Meta = Pick<Review, 'scope' | 'targetId' | 'title' | 'kinds' | 'question' | 'excerpt' | 'excerptNotes' | 'withSource' | 'withHistory' | 'effort' | 'withBackground'>
 
 /** Builds the request: the texts are read now (open editors win over the files) */
 export async function buildRequest(target: ReviewTarget, meta: Meta, kinds: ReviewKind[], withBackground: boolean, earlier: Review[] = []): Promise<ReviewRequest | string> {
@@ -251,6 +315,9 @@ export async function buildRequest(target: ReviewTarget, meta: Meta, kinds: Revi
   return { scope: meta.scope, texts, contextTitle, kinds: k, question: meta.question, background, bookTitle: book.title, history }
 }
 
+/** Round 17: how long a chapter review takes, by depth (from real reviews: most of it is quiet thinking) */
+const WAIT_BY_EFFORT: Record<Effort, string> = { low: 'דקה עד שתיים', medium: 'שתיים עד ארבע דקות', high: 'שלוש עד שש דקות', xhigh: 'חמש עד עשר דקות' }
+
 function NewReview({
   target,
   current,
@@ -259,7 +326,7 @@ function NewReview({
   partial,
   onCancel,
   onRun,
-  model
+  onRunHalf
 }: {
   target: ReviewTarget
   current: Chapter | null
@@ -268,7 +335,8 @@ function NewReview({
   partial: string
   onCancel: () => void
   onRun: (req: ReviewRequest, meta: Meta) => Promise<void>
-  model: string
+  /** Round 17: a whole-book review at half price, in Anthropic's queue */
+  onRunHalf: (req: ReviewRequest, meta: Meta) => Promise<void>
 }) {
   const ai = useAi()
   const [scope, setScope] = useState<ReviewScope>(target.mode === 'exercise' ? 'exercise' : 'chapter')
@@ -277,6 +345,11 @@ function NewReview({
   const [withBg, setWithBg] = useState(true)
   const [withSrc, setWithSrc] = useState(true)
   const [withHist, setWithHist] = useState(true)
+  // round 17: model and depth for this review (start from the settings)
+  const [pickModel, setPickModel] = useState<ModelId>(ai.model)
+  const [pickEffort, setPickEffort] = useState<Effort>(ai.effort)
+  useEffect(() => setPickModel(ai.model), [ai.model])
+  useEffect(() => setPickEffort(ai.effort), [ai.effort])
   const [error, setError] = useState<string | null>(null)
   const [preparing, setPreparing] = useState(false)
   const [sel, setSel] = useState(() => selectionOf(target.editor))
@@ -325,7 +398,7 @@ function NewReview({
   const decided = earlier.reduce((n, r) => n + r.findings.filter((f) => f.status !== 'open' || f.decision || f.thread?.length).length, 0)
 
   const toggle = (name: string) => setPicked((p) => (p.includes(name) ? p.filter((x) => x !== name) : [...p, name]))
-  const run = async () => {
+  const run = async (half = false) => {
     setError(null)
     let meta: Meta
     if (target.mode === 'exercise') meta = { scope: 'exercise', targetId: target.exercise.id, title: target.exercise.title, kinds: picked, question: question.trim() || undefined }
@@ -341,11 +414,14 @@ function NewReview({
     if (!picked.length && !meta.question) return setError('בוחרים לפחות סוג ביקורת אחד, או כותבים שאלה')
     if (hasSrc && withSrc) meta.withSource = true
     if (earlier.length && withHist) meta.withHistory = true
+    meta.effort = pickEffort
+    if (hasBg && withBg) meta.withBackground = true
     setPreparing(true)
     const req = await buildRequest(target, meta, ai.kinds, hasBg && withBg, earlier)
     setPreparing(false)
     if (typeof req === 'string') return setError(req)
-    await onRun(req, meta)
+    if (half) await onRunHalf({ ...req, model: pickModel, effort: pickEffort }, meta)
+    else await onRun({ ...req, model: pickModel, effort: pickEffort }, meta)
   }
 
   if (running || preparing) {
@@ -354,7 +430,7 @@ function NewReview({
       <div className="rv-running">
         <div className="rv-spin" aria-hidden />
         <b>{preparing ? 'אוסף את הטקסט…' : partial ? `Claude כותב את הביקורת · ${n} הערות עד עכשיו` : 'Claude קורא וחושב…'}</b>
-        <small className="lp-note">{scope === 'book' ? 'ביקורת על כל הספר יכולה לקחת כמה דקות.' : 'זה לוקח בדרך כלל חצי דקה עד שתי דקות.'}</small>
+        <small className="lp-note">{scope === 'book' ? 'ביקורת על כל הספר יכולה לקחת רבע שעה ויותר.' : scope === 'selection' ? 'על קטע קצר זה לוקח בדרך כלל דקה או שתיים.' : `על פרק זה לוקח בדרך כלל ${WAIT_BY_EFFORT[pickEffort]}. רוב הזמן Claude חושב בשקט, ורק בסוף ההערות מתחילות להופיע.`}</small>
         {!preparing && (
           <button className="btn ghost" onClick={onCancel}>
             ביטול
@@ -364,7 +440,8 @@ function NewReview({
     )
   }
 
-  const modelLabel = MODELS.find((m) => m.id === model)?.label ?? model
+  // what would be sent, in characters: the text, the original (about as long), and earlier reviews
+  const sentChars = size ? size * (hasSrc && withSrc ? 2 : 1) + (withHist && earlier.length ? Math.min(40000, historyText(earlier, histTarget).length) : 0) : 0
   return (
     <div className="rv-new">
       {target.mode === 'book' && (
@@ -414,13 +491,34 @@ function NewReview({
         שאלה או בקשה (לא חובה)
         <textarea dir="auto" rows={3} value={question} placeholder="למשל: האם הסוף של הפרק מרגיש מוקדם מדי?" onChange={(e) => setQuestion(e.target.value)} />
       </label>
+      <div className="rv-row rv-pick">
+        <span className="rv-lbl">מודל ועומק</span>
+        <select value={pickModel} aria-label="מודל" onChange={(e) => setPickModel(e.target.value as ModelId)}>
+          {MODELS.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label.replace('Claude ', '')}
+            </option>
+          ))}
+        </select>
+        <select value={pickEffort} aria-label="עומק" onChange={(e) => setPickEffort(e.target.value as Effort)}>
+          {EFFORTS.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.label}
+            </option>
+          ))}
+        </select>
+      </div>
       {error && <div className="rv-err">{error}</div>}
       <button className="btn" onClick={() => void run()}>
         <Icon name="spark" /> הרצת ביקורת
       </button>
+      {target.mode === 'book' && scope === 'book' && (
+        <button className="btn ghost" title="Anthropic כותבת את הביקורת כשיש לה זמן פנוי, וגובה חצי מחיר על הכול" onClick={() => void run(true)}>
+          ביקורת בחצי מחיר (מוכנה בדרך כלל תוך חצי שעה)
+        </button>
+      )}
       <div className="lp-note">
-        {modelLabel}
-        {size !== null && size > 0 ? ` · בערך ${formatCost(estimate(model, size + (withHist && earlier.length ? Math.min(40000, historyText(earlier, histTarget).length) : 0)))}` : ''}. הטקסט נשלח ל־Anthropic לצורך הביקורת בלבד.
+        {sentChars > 0 ? `הערכה: בערך ${formatCost(estimateReview(pickModel, pickEffort, sentChars))} לביקורת. תגובות ושאלות אחריה: כמה סנטים כל אחת. ` : ''}הטקסט נשלח ל־Anthropic לצורך הביקורת בלבד.
       </div>
     </div>
   )
@@ -432,11 +530,28 @@ function NewReview({
 
 const STATUS_LABEL: Record<FindingStatus, string> = { open: 'פתוחות', done: 'טופלו', dismissed: 'לא רלוונטיות' }
 
+const GOOD = 'מה עובד'
+const SEEN_KEY = 'hakirchia.reviewsSeen'
+
+/** Round 17: was this review opened before (on this computer)? Marks it as seen. */
+function seenBefore(id: string): boolean {
+  try {
+    const seen: string[] = JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]')
+    if (seen.includes(id)) return true
+    localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, id].slice(-500)))
+  } catch {
+    /* no storage: show everything */
+  }
+  return false
+}
+
 function ReviewView({ review, list, target, onBack, onSave, show }: { review: Review; list: Review[]; target: ReviewTarget; onBack: () => void; onSave: (rv: Review, remove?: boolean) => Promise<void>; show: (t: string, e?: boolean) => void }) {
   const ai = useAi()
   const job = useAiJob()
   const [rv, setRv] = useState(review)
   const [kind, setKind] = useState<string | null>(null)
+  // round 17: "מה עובד" shows the first time a review is opened, and is hidden after that (a chip brings it back)
+  const [hideGood, setHideGood] = useState(() => seenBefore(review.id))
   const [status, setStatus] = useState<FindingStatus>('open')
   const [q, setQ] = useState('')
   const [missing, setMissing] = useState<Set<string>>(new Set())
@@ -456,8 +571,11 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
   useEffect(() => setRv(review), [review])
 
   const kinds = useMemo(() => [...new Set(rv.findings.map((f) => f.kind))], [rv.findings])
-  const counts = (s: FindingStatus) => rv.findings.filter((f) => f.status === s).length
-  const shown = rv.findings.filter((f) => f.status === status && (!kind || f.kind === kind))
+  const isGood = (f: Finding) => f.kind === GOOD
+  const visible = (f: Finding) => !(hideGood && isGood(f) && kind !== GOOD)
+  const counts = (s: FindingStatus) => rv.findings.filter((f) => f.status === s && visible(f)).length
+  const shown = rv.findings.filter((f) => f.status === status && (!kind || f.kind === kind) && visible(f))
+  const goodCount = rv.findings.filter((f) => isGood(f) && f.status === status).length
   const book = target.mode === 'book' ? target.book : null
   const chapterTitle = (id?: string) => (book && id ? book.chapters.find((c) => c.id === id)?.title : undefined)
 
@@ -471,7 +589,7 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
 
   /** The same request the review was made with: the text as reviewed, plus what changed since (round 16), for follow-ups */
   const request = async () => {
-    const req = await buildRequest(target, rv, ai.kinds, target.mode === 'book' && rv.scope !== 'selection', rv.withHistory ? relevantReviews(list, rv, rv.at) : [])
+    const req = await buildRequest(target, rv, ai.kinds, rv.effort ? !!rv.withBackground : target.mode === 'book' && rv.scope !== 'selection', rv.withHistory ? relevantReviews(list, rv, rv.at) : [])
     return typeof req === 'string' && !rv.reviewed?.length ? req : followUpRequest(typeof req === 'string' ? { scope: rv.scope, texts: [], kinds: [] } : req, rv)
   }
 
@@ -492,15 +610,16 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
       show(r.error ?? 'התגובה לא נשלחה', true)
       return false
     }
-    const thread = [...(f.thread ?? []), { role: 'user' as const, text: message }, { role: 'assistant' as const, text: r.value.reply }]
+    const thread = [...(f.thread ?? []), { role: 'user' as const, text: message }, { role: 'assistant' as const, text: r.value.reply, cost: r.value.usage.cost }]
     update({ ...patchFinding(rv, f.id, { thread, ...(r.value.decision ? { decision: r.value.decision } : {}) }), usage: addUsage(rv.usage, r.value.usage) })
     return true
   }
 
-  const jump = async (f: Finding) => {
-    if (!f.quote) return
+  const jump = async (f: Finding, place?: { quote: string; chapterId?: string }) => {
+    const quote = place?.quote ?? f.quote
+    if (!quote) return
     const notFound = () => {
-      setMissing((m) => new Set(m).add(f.id))
+      setMissing((m) => new Set(m).add(place ? `${f.id}:${quote}` : f.id))
       show('המשפט הזה כבר לא נמצא בטקסט (אולי שונה מאז)', true)
     }
     if (target.mode === 'exercise') {
@@ -509,19 +628,19 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
       const blocks = textBlocks(ed.state.doc)
       const hit = findQuote(
         blocks.map((b) => b.text),
-        f.quote
+        quote
       )
       if (!hit) return notFound()
       const b = blocks[hit.para]
       return applyJump(ed, { pos: b.pos + 1 + hit.start, to: b.pos + 1 + hit.end })
     }
-    const chapterId = f.chapterId ?? rv.targetId
+    const chapterId = (place ? place.chapterId : undefined) ?? f.chapterId ?? rv.targetId
     if (!chapterId || !target.book.chapters.some((c) => c.id === chapterId)) return notFound()
     const texts = await bookTexts(target.book, true)
     const blocks = texts.blocks.get(chapterId) ?? []
     const hit = findQuote(
       blocks.map((b) => b.text),
-      f.quote
+      quote
     )
     if (!hit) return notFound()
     const b = blocks[hit.para]
@@ -545,7 +664,7 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
       setQ(question)
       return show(r.error ?? 'השאלה לא נשלחה', true)
     }
-    const next: Review = { ...asked, chat: [...asked.chat, { role: 'assistant', text: r.value.text }], usage: addUsage(rv.usage, r.value.usage) }
+    const next: Review = { ...asked, chat: [...asked.chat, { role: 'assistant', text: r.value.text, cost: r.value.usage.cost }], usage: addUsage(rv.usage, r.value.usage) }
     update(next)
     requestAnimationFrame(() => chatEnd.current?.scrollIntoView({ block: 'end' }))
   }
@@ -603,7 +722,7 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
           </small>
         </div>
         {rv.summary && (
-          <div className="rv-summary" dir="auto">
+          <div className="rv-summary" dir="rtl">
             {rv.summary}
           </div>
         )}
@@ -623,11 +742,28 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
                 <button className="fchip" aria-pressed={!kind} onClick={() => setKind(null)}>
                   הכל
                 </button>
-                {kinds.map((k) => (
-                  <button key={k} className="fchip" aria-pressed={kind === k} onClick={() => setKind(kind === k ? null : k)}>
-                    {k} <span className="cnt">{rv.findings.filter((f) => f.kind === k && f.status === status).length}</span>
-                  </button>
-                ))}
+                {kinds
+                  .filter((k) => k !== GOOD || !hideGood)
+                  .map((k) => (
+                    <button key={k} className="fchip" aria-pressed={kind === k} onClick={() => setKind(kind === k ? null : k)}>
+                      {k} <span className="cnt">{rv.findings.filter((f) => f.kind === k && f.status === status).length}</span>
+                    </button>
+                  ))}
+              </div>
+            )}
+            {rv.findings.some(isGood) && (
+              <div className="fchips">
+                <button
+                  className="fchip"
+                  aria-pressed={hideGood}
+                  title="הערות 'מה עובד' מוצגות בפעם הראשונה שפותחים ביקורת, ואחר כך מוסתרות"
+                  onClick={() => {
+                    setHideGood(!hideGood)
+                    if (kind === GOOD) setKind(null)
+                  }}
+                >
+                  {hideGood ? `להציג גם "מה עובד"` : `להסתיר את "מה עובד"`} <span className="cnt">{goodCount}</span>
+                </button>
               </div>
             )}
           </>
@@ -642,20 +778,30 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
                 {rv.scope === 'book' && chapterTitle(f.chapterId) && <small>{chapterTitle(f.chapterId)}</small>}
               </div>
               {f.quote && (
-                <button className={`rv-quote${missing.has(f.id) ? ' missing' : ''}`} dir="auto" title={missing.has(f.id) ? 'לא נמצא בטקסט' : 'קפיצה למקום בטקסט'} onClick={() => void jump(f)}>
+                <button className={`rv-quote${missing.has(f.id) ? ' missing' : ''}`} dir="rtl" title={missing.has(f.id) ? 'לא נמצא בטקסט' : 'קפיצה למקום בטקסט'} onClick={() => void jump(f)}>
                   “{f.quote}”
                 </button>
               )}
-              <div className="rv-comment" dir="auto">
+              {f.quote && !!f.more?.length && (
+                <div className="rv-more" dir="rtl">
+                  <small>ועוד {f.more.length === 1 ? 'מקום אחד' : `${f.more.length} מקומות`}:</small>
+                  {f.more.map((m, i) => (
+                    <button key={i} className={`rv-quote small${missing.has(`${f.id}:${m.quote}`) ? ' missing' : ''}`} dir="rtl" title={`${m.quote}${rv.scope === 'book' && chapterTitle(m.chapterId) ? ` · ${chapterTitle(m.chapterId)}` : ''}`} onClick={() => void jump(f, m)}>
+                      “{m.quote}”
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="rv-comment" dir="rtl">
                 {f.comment}
               </div>
               {f.suggestion && (
-                <div className="rv-suggest" dir="auto">
+                <div className="rv-suggest" dir="rtl">
                   ← {f.suggestion}
                 </div>
               )}
               {f.decision && !openThreads.has(f.id) && (
-                <div className="rv-decision" dir="auto">
+                <div className="rv-decision" dir="rtl">
                   <b>הוחלט:</b> {f.decision}
                 </div>
               )}
@@ -695,25 +841,26 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
         {rv.lessons && (
           <div className="rv-section">
             <b>מה זה מלמד על הכתיבה שלך</b>
-            <div dir="auto">{rv.lessons}</div>
+            <div dir="rtl">{rv.lessons}</div>
           </div>
         )}
         {rv.next && (
           <div className="rv-section">
             <b>מה הייתי עושה עכשיו</b>
-            <div dir="auto">{rv.next}</div>
+            <div dir="rtl">{rv.next}</div>
           </div>
         )}
         {(rv.chat.length > 0 || job.jobId) && (
           <div className="rv-chat">
             {rv.chat.map((t, i) => (
-              <div key={i} className={`rv-msg ${t.role}`} dir="auto">
+              <div key={i} className={`rv-msg ${t.role}`} dir="rtl">
                 {t.text}
+                <MsgCost t={t} />
               </div>
             ))}
-            {job.jobId && (
-              <div className="rv-msg assistant pending" dir="auto">
-                {job.partial || 'Claude חושב…'}
+            {job.jobId && !replyFor && (
+              <div className="rv-msg assistant pending" dir="rtl">
+                {partialReply(job.partial) || 'Claude חושב…'}
               </div>
             )}
           </div>
@@ -722,7 +869,7 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
       </div>
       <div className="rv-ask">
         <textarea
-          dir="auto"
+          dir="rtl"
           rows={2}
           value={q}
           disabled={!!job.jobId}
@@ -746,10 +893,17 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
         )}
       </div>
       <div className="lp-note rv-foot">
-        {MODELS.find((m) => m.id === rv.model)?.label ?? rv.model} · עלות עד עכשיו {formatCost(rv.usage.cost)}
+        {MODELS.find((m) => m.id === rv.model)?.label ?? rv.model}
+        {rv.effort ? ` · ${EFFORTS.find((x) => x.id === rv.effort)?.label ?? ''}` : ''} · עלות עד עכשיו, כולל תגובות ושאלות: {formatCost(rv.usage.cost)}
       </div>
     </div>
   )
+}
+
+/** Round 17: what one answer cost, small, under it */
+function MsgCost({ t }: { t: ChatTurn }) {
+  if (t.role !== 'assistant' || t.cost === undefined) return null
+  return <small className="rv-cost">{formatCost(t.cost)}</small>
 }
 
 // ---------------------------------------------------------------------------
@@ -789,19 +943,20 @@ function FindingThread({
   return (
     <div className="rv-thread">
       {thread.map((t, i) => (
-        <div key={i} className={`rv-msg ${t.role}`} dir="auto">
+        <div key={i} className={`rv-msg ${t.role}`} dir="rtl">
           {t.text}
+          <MsgCost t={t} />
         </div>
       ))}
       {busy && (
-        <div className="rv-msg assistant pending" dir="auto">
+        <div className="rv-msg assistant pending" dir="rtl">
           {partial || 'Claude חושב…'}
         </div>
       )}
       <div className="rv-ask">
         <textarea
           ref={box}
-          dir="auto"
+          dir="rtl"
           rows={2}
           value={draft}
           disabled={locked}
@@ -827,7 +982,7 @@ function FindingThread({
       <label className="rv-decision-edit">
         <span>מה הוחלט</span>
         <input
-          dir="auto"
+          dir="rtl"
           value={decision}
           placeholder="Claude ימלא אחרי השיחה, ואפשר לכתוב בעצמך"
           title="ביקורות הבאות יתחשבו בהחלטה הזו"
@@ -933,7 +1088,7 @@ export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
           ))}
           <label className="set-row">
             <span>יסודיות</span>
-            <select value={ai.effort} onChange={(e) => setAi({ effort: e.target.value as typeof ai.effort })}>
+            <select value={ai.effort} onChange={(e) => setAi({ effort: e.target.value as typeof ai.effort, r17: true })}>
               {EFFORTS.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.label}
@@ -942,7 +1097,9 @@ export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
             </select>
             <span className="set-ex">יותר יסודי = לוקח יותר זמן ועולה קצת יותר</span>
           </label>
-          <p className="lp-note">פרק של 3,000 מילים עולה בערך 5 עד 15 סנט ב־Opus 5.5. שאלות המשך זולות יותר, כי הפרק נשמר אצל Claude לכמה דקות.</p>
+          <p className="lp-note">
+            רוב המחיר והזמן של ביקורת הם מה ש־Claude כותב: החשיבה השקטה וההערות. ביקורת על פרק ב־Opus 5.5 עולה בערך 60 סנט ב"יסודי" ובערך 35 ב"רגיל", ו־Sonnet בחצי מזה. תגובות ושאלות אחרי הביקורת עולות כמה סנטים, כי הפרק נשמר אצל Claude לשעה. אפשר לבחור מודל ועומק גם לכל ביקורת בנפרד, בחלון הביקורת.
+          </p>
         </section>
 
         <section>
