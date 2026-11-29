@@ -249,6 +249,9 @@ export async function buildRequest(target: ReviewTarget, meta: Meta, kinds: Revi
   return { scope: meta.scope, texts, contextTitle, kinds: k, question: meta.question, background, bookTitle: book.title, history }
 }
 
+/** Round 17: how long a chapter review takes, by depth (from real reviews: most of it is quiet thinking) */
+const WAIT_BY_EFFORT: Record<Effort, string> = { low: 'דקה עד שתיים', medium: 'שתיים עד ארבע דקות', high: 'שלוש עד שש דקות', xhigh: 'חמש עד עשר דקות' }
+
 function NewReview({
   target,
   current,
@@ -357,7 +360,7 @@ function NewReview({
       <div className="rv-running">
         <div className="rv-spin" aria-hidden />
         <b>{preparing ? 'אוסף את הטקסט…' : partial ? `Claude כותב את הביקורת · ${n} הערות עד עכשיו` : 'Claude קורא וחושב…'}</b>
-        <small className="lp-note">{scope === 'book' ? 'ביקורת על כל הספר יכולה לקחת כמה דקות.' : 'זה לוקח בדרך כלל חצי דקה עד שתי דקות.'}</small>
+        <small className="lp-note">{scope === 'book' ? 'ביקורת על כל הספר יכולה לקחת רבע שעה ויותר.' : scope === 'selection' ? 'על קטע קצר זה לוקח בדרך כלל דקה או שתיים.' : `על פרק זה לוקח בדרך כלל ${WAIT_BY_EFFORT[pickEffort]}. רוב הזמן Claude חושב בשקט, ורק בסוף ההערות מתחילות להופיע.`}</small>
         {!preparing && (
           <button className="btn ghost" onClick={onCancel}>
             ביטול
