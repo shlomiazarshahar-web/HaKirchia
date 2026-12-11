@@ -1,4 +1,5 @@
 import { diffTexts } from './diff'
+import { plainOf } from './emphasis'
 // Writing review with Claude (feature 19) and the workshop (feature 22): settings, prompts, and the
 // shape of a review. Pure logic, shared by the main process (which calls Claude) and the window.
 
@@ -173,6 +174,8 @@ export interface ReviewedText {
   title: string
   paras: string[]
   notes?: string[]
+  /** 1: the paragraphs carry *italic* and **bold** marks (reviews from before v2.5 have none) */
+  fmt?: 1
 }
 
 /** The model a review was made with, as one of MODELS (a fallback model on the server is priced as the default) */
@@ -353,6 +356,7 @@ export function systemPrompt(instructions: string): string {
 ---
 אתה עובד בתוך "הכריכייה", מעבד תמלילים לכתיבת ספרים. הכותב מבקש ביקורת על טקסט שלו.
 כל ציטוט בשדה quote חייב להיות העתקה מדויקת של מילים רצופות מהטקסט, כולל ניקוד ופיסוק אם יש, כדי שהתוכנה תמצא אותו ותקפוץ אליו. אל תצטט מחומרי הרקע או מהמקור: כשיש <מקור> ו<תרגום>, הציטוט הוא תמיד מהתרגום, והמקור נכתב בתוך ההערה.
+הדגשות: מילים בהטיה (איטליק) מסומנות *כך*, מילים מודגשות **כך**, ושתיהן ***כך***. אלה ההדגשות שהכותב שם בטקסט (גם במקור, כשאפשר לזהות אותן בו), ואפשר להתייחס אליהן; לדוגמה, אם הטיה במקור לא עברה לתרגום. הכוכביות עצמן הן לא חלק מהטקסט ולא שגיאה: אל תעיר עליהן ואל תכלול אותן בציטוט.
 הערות שוליים: סימן כמו [^1] בתוך הטקסט הוא המקום של מספר הערת השוליים, וטקסט ההערה מופיע אחרי הפרק בתוך <הערות_שוליים>. הסימן עצמו הוא לא חלק מהטקסט ולא שגיאה: אל תעיר עליו ואל תכלול אותו בציטוט. את תוכן ההערות אפשר ורצוי לבדוק כמו את שאר הטקסט; כשמעירים על הערת שוליים, מצטטים את המילים שלפני הסימן שלה וכותבים בהערה על איזו הערה מדובר.
 כשאותה בעיה חוזרת בכמה מקומות (ביטוי שנשמע מתורגם, מילה חוזרת, אותו הרגל), כתוב הערה אחת: הציטוט הראשון בשדה quote ושאר המופעים בשדה more_quotes. אל תכתוב הערה נפרדת לכל מופע.
 ההערות על "מה עובד" נכתבות כהערות מסוג "מה עובד". סדר את ההערות כמו בביקורת: קודם "מה עובד", אחר כך מה שצריך עבודה לפי החשיבות, והגהה בסוף.`
@@ -520,6 +524,8 @@ export function foldText(s: string): { text: string; map: number[] } {
     const ch = s[i]
     // a footnote's number in the editor's text (an object placeholder) is skipped, so quotes run over it
     if (ch === '\uFFFC') continue
+    // emphasis marks (*italic*, **bold**) are in the text Claude saw but not in the editor's
+    if (ch === '*') continue
     if (NIQQUD.test(ch)) {
       NIQQUD.lastIndex = 0
       continue
@@ -758,7 +764,7 @@ const SNAPSHOT_MAX = 600_000
 export function snapshotTexts(texts: ReviewText[]): ReviewedText[] | undefined {
   const size = texts.reduce((n, t) => n + t.paras.reduce((m, p) => m + p.length, 0) + (t.notes ?? []).reduce((m, p) => m + p.length, 0), 0)
   if (size > SNAPSHOT_MAX) return undefined
-  return texts.map((t) => ({ ...(t.id ? { id: t.id } : {}), title: t.title, paras: t.paras, ...(t.notes?.length ? { notes: t.notes } : {}) }))
+  return texts.map((t) => ({ ...(t.id ? { id: t.id } : {}), title: t.title, paras: t.paras, ...(t.notes?.length ? { notes: t.notes } : {}), fmt: 1 as const }))
 }
 
 const CHANGES_MAX = 40_000
@@ -775,7 +781,8 @@ export function changesText(before: ReviewedText[], after: ReviewText[]): string
     }
     const lines: string[] = []
     const oldParas = [...b.paras, ...(b.notes ?? []).map((n, k) => `[^${k + 1}] ${n}`)]
-    const newParas = [...a.paras, ...(a.notes ?? []).map((n, k) => `[^${k + 1}] ${n}`)]
+    // a review from before the emphasis marks: today's text is compared without them, so they do not show as changes
+    const newParas = [...(b.fmt ? a.paras : a.paras.map(plainOf)), ...(a.notes ?? []).map((n, k) => `[^${k + 1}] ${n}`)]
     for (const p of diffTexts(oldParas, newParas).paragraphs) {
       if (p.kind === 'same') continue
       const was = p.pieces.filter((x) => x.kind !== 'added').map((x) => x.text).join('')
