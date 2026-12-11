@@ -5,7 +5,8 @@ import * as pdfjs from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import type { Node as PMDoc } from '@tiptap/pm/model'
-import { countsAsParagraph, imagesFromOperators, linkPages, pageBlocks, sourceStructure, type PageBlock, type PdfImage, type SourceStructure, type TextPiece } from '@shared/translation'
+import { countsAsParagraph, imagesFromOperators, linkPages, pageBlocks, sourceStructure, type PageBlock, type PdfImage, type SourcePara, type SourceStructure, type TextPiece } from '@shared/translation'
+import { fontEmphasis, styledParagraph, type StyledPiece } from '@shared/emphasis'
 import { api } from './api'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
@@ -32,7 +33,7 @@ export function loadPdf(bookPath: string, name: string): Promise<LoadedPdf> {
       const r = await api.readSourcePdf(bookPath, name)
       if (!r.ok || !r.value) throw new Error(r.error ?? 'לא ניתן לקרוא את הקובץ')
       const base = (d: string) => new URL(`./pdfjs/${d}/`, document.baseURI).href
-      const doc = await pdfjs.getDocument({ data: r.value, cMapUrl: base('cmaps'), standardFontDataUrl: base('standard_fonts'), wasmUrl: base('wasm') }).promise
+      const doc = await pdfjs.getDocument({ data: r.value, cMapUrl: base('cmaps'), standardFontDataUrl: base('standard_fonts'), wasmUrl: base('wasm'), fontExtraProperties: true }).promise
       const sizes: LoadedPdf['sizes'] = []
       for (let i = 1; i <= doc.numPages; i++) {
         const vp = (await doc.getPage(i)).getViewport({ scale: 1 })
@@ -83,6 +84,47 @@ export function pdfParagraphs(bookPath: string, name: string): Promise<SourceStr
     analyses.set(key, p)
   }
   return p
+}
+
+/**
+ * The paragraphs' text with the original's italic and bold as *…* and **…** (for Claude's review).
+ * The font of each piece is known only after the page's drawing instructions are read, so this is
+ * done for the chapter's pages only, when a review asks. Without emphasis a paragraph stays as it was.
+ */
+export async function pdfStyledTexts(bookPath: string, name: string, paras: SourcePara[]): Promise<string[]> {
+  const { doc } = await loadPdf(bookPath, name)
+  const pages = [...new Set(paras.flatMap((p) => p.boxes.map((b) => b.page)))]
+  const pieces = new Map<number, StyledPiece[]>()
+  for (const n of pages) {
+    try {
+      const page = await doc.getPage(n)
+      await page.getOperatorList()
+      const tc = await page.getTextContent()
+      const vp = page.getViewport({ scale: 1 })
+      const [x0, y0] = page.view
+      const fonts = new Map<string, { b: boolean; i: boolean }>()
+      const out: StyledPiece[] = []
+      for (const it of tc.items) {
+        if (!('str' in it) || !it.str.trim()) continue
+        let em = fonts.get(it.fontName)
+        if (!em) {
+          const f = (page.commonObjs.has(it.fontName) ? page.commonObjs.get(it.fontName) : null) as { name?: string; bold?: boolean; italic?: boolean } | null
+          em = fontEmphasis(f?.name ?? '', { bold: f?.bold, italic: f?.italic })
+          fonts.set(it.fontName, em)
+        }
+        const t = it.transform as number[]
+        const h = it.height || Math.hypot(t[2], t[3])
+        // a slanted upright font is italic too (some PDFs draw italic that way)
+        const slanted = Math.abs(t[1]) < Math.abs(t[0]) * 0.01 && Math.abs(t[2]) > Math.abs(t[3]) * 0.1
+        out.push({ str: it.str, cx: t[4] - x0 + it.width / 2, cy: vp.height - (t[5] - y0) - h * 0.35, b: em.b, i: em.i || slanted })
+      }
+      pieces.set(n, out)
+      page.cleanup()
+    } catch {
+      /* this page without emphasis */
+    }
+  }
+  return paras.map((p) => styledParagraph(p.text, p.boxes, pieces))
 }
 
 /**
