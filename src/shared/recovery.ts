@@ -3,6 +3,7 @@
 // network or Google Drive). A successful save removes it. Whatever is left there when the app
 // starts again was never saved, and the app offers to bring it back.
 
+import { tx } from './i18n'
 import type { PMNode } from './types'
 
 export type RecoveryKind = 'chapter' | 'alt' | 'material' | 'exercise'
@@ -56,8 +57,8 @@ export function tailPreview(text: string, n = 110): string {
 }
 
 export const KIND_LABEL: Record<RecoveryKind, string> = {
-  chapter: 'פרק',
-  alt: 'טיוטה חלופית',
-  material: 'דף רקע',
-  exercise: 'תרגיל בסדנה'
+  chapter: tx('פרק'),
+  alt: tx('טיוטה חלופית'),
+  material: tx('דף רקע'),
+  exercise: tx('תרגיל בסדנה')
 }

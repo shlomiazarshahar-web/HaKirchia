@@ -1,5 +1,6 @@
 // Saving and drafts round in the window: the drawer of cut text (feature 27) and private notes
 // (feature 15), shared by every editor on screen.
+import { tx } from '@shared/i18n'
 import { useSyncExternalStore } from 'react'
 import { Extension, type Editor } from '@tiptap/core'
 import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state'
@@ -324,7 +325,7 @@ export function privateNotes(bookPath: string, chapterId: string) {
               for (const [id, p] of m) {
                 const n = notes.get().list.find((x) => x.id === id)
                 if (!n) continue
-                decos.push(Decoration.inline(p.from, p.to, { class: id === activeNote ? 'pnote on' : 'pnote', title: `הערה פרטית: ${n.text || '(ריקה)'}` }))
+                decos.push(Decoration.inline(p.from, p.to, { class: id === activeNote ? 'pnote on' : 'pnote', title: tx('הערה פרטית: {0}', n.text || tx('(ריקה)')) }))
               }
               return DecorationSet.create(state.doc, decos)
             }

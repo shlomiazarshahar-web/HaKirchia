@@ -4,6 +4,7 @@
 // same. This module builds the HTML that is printed: the book's text with its own simple, book-like
 // look (first-line indents and headings, which the paragraph finder in translation.ts relies on).
 
+import { tx } from './i18n'
 import JSZip from 'jszip'
 import { DOMParser } from '@xmldom/xmldom'
 import type { PMNode } from './types'
@@ -224,7 +225,7 @@ export async function epubToHtml(data: Uint8Array | ArrayBuffer): Promise<ReadSo
   const zip = await JSZip.loadAsync(data)
   const read = async (p: string) => {
     const f = zip.file(p)
-    if (!f) throw new Error(`חסר בקובץ: ${p}`)
+    if (!f) throw new Error(tx('חסר בקובץ: {0}', p))
     return f.async('string')
   }
   const parse = (xml: string) => new DOMParser({ onError: () => {} }).parseFromString(xml, 'application/xml') as unknown as { getElementsByTagName(n: string): ArrayLike<El & { getAttribute(n: string): string | null; textContent: string | null }> }
@@ -232,10 +233,10 @@ export async function epubToHtml(data: Uint8Array | ArrayBuffer): Promise<ReadSo
   try {
     container = await read('META-INF/container.xml')
   } catch {
-    throw new Error('הקובץ לא נראה כמו ePub תקין (חסר בו META-INF/container.xml)')
+    throw new Error(tx('הקובץ לא נראה כמו ePub תקין (חסר בו META-INF/container.xml)'))
   }
   const rootfile = parse(container).getElementsByTagName('rootfile')[0]?.getAttribute('full-path')
-  if (!rootfile) throw new Error('הקובץ לא נראה כמו ePub תקין')
+  if (!rootfile) throw new Error(tx('הקובץ לא נראה כמו ePub תקין'))
   const opf = parse(await read(rootfile))
   const byTag = (t: string) => {
     const a = opf.getElementsByTagName(t)
@@ -257,7 +258,7 @@ export async function epubToHtml(data: Uint8Array | ArrayBuffer): Promise<ReadSo
     const m = manifest.get(r.getAttribute('idref') ?? '')
     if (m && /x?html/.test(m.type) && !m.props.includes('nav')) spine.push(m.href)
   }
-  if (!spine.length) throw new Error('לא נמצא טקסט בקובץ ה־ePub')
+  if (!spine.length) throw new Error(tx('לא נמצא טקסט בקובץ ה־ePub'))
   const langEl = opf.getElementsByTagName('dc:language')[0] ?? opf.getElementsByTagName('language')[0]
   const titleEl = opf.getElementsByTagName('dc:title')[0] ?? opf.getElementsByTagName('title')[0]
   const lang = (langEl?.textContent ?? '').trim()

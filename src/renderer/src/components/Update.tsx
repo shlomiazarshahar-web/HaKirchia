@@ -1,3 +1,4 @@
+import { tx } from '@shared/i18n'
 import { useEffect, useState } from 'react'
 import type { UpdateState } from '@shared/update'
 import { api } from '../api'
@@ -20,7 +21,7 @@ export function TestUpdatesToggle() {
   }, [])
   if (on === null) return null
   return (
-    <label className="set-row" title="גרסאות בדיקה הן גרסאות לפני מיזוג, כדי לנסות שינויים חדשים. הן עלולות להכיל תקלות.">
+    <label className="set-row" title={tx('גרסאות בדיקה הן גרסאות לפני מיזוג, כדי לנסות שינויים חדשים. הן עלולות להכיל תקלות.')}>
       <input
         type="checkbox"
         checked={on}
@@ -28,8 +29,7 @@ export function TestUpdatesToggle() {
           setOn(e.target.checked)
           void api.setTestUpdates(e.target.checked)
         }}
-      />{' '}
-      לקבל גם גרסאות בדיקה
+      />{tx('{0}לקבל גם גרסאות בדיקה', ' ')}
     </label>
   )
 }
@@ -46,31 +46,31 @@ export function UpdateStatus() {
 function UpdateLine({ s }: { s: UpdateState }) {
   const check = (
     <button className="linkbtn" onClick={() => void api.checkForUpdates()}>
-      בדיקת עדכונים
+      {tx('בדיקת עדכונים')}
     </button>
   )
   switch (s.kind) {
     case 'checking':
-      return <div className="update-line">בודקת אם יש גרסה חדשה…</div>
+      return <div className="update-line">{tx('בודקת אם יש גרסה חדשה…')}</div>
     case 'latest':
-      return <div className="update-line">זו הגרסה העדכנית ביותר. {check}</div>
+      return <div className="update-line">{tx('זו הגרסה העדכנית ביותר.')} {check}</div>
     case 'downloading':
-      return <div className="update-line">מורידה את גרסה {s.version} ברקע ({s.percent}%)…</div>
+      return <div className="update-line">{tx('מורידה את גרסה {0} ברקע ({1}%)…', s.version, s.percent)}</div>
     case 'ready':
       return (
         <div className="update-line">
-          גרסה {s.version} מוכנה ותותקן כשהאפליקציה תיסגר.{' '}
+          {tx('גרסה {0} מוכנה ותותקן כשהאפליקציה תיסגר.{1}', s.version, ' ')}
           <button className="linkbtn" onClick={() => void api.installUpdate()}>
-            להפעיל מחדש עכשיו
+            {tx('להפעיל מחדש עכשיו')}
           </button>
         </div>
       )
     case 'available-portable':
       return (
         <div className="update-line">
-          יש גרסה חדשה ({s.version}).{' '}
+          {tx('יש גרסה חדשה ({0}).{1}', s.version, ' ')}
           <a href={s.url} target="_blank" rel="noreferrer">
-            להורדה
+            {tx('להורדה')}
           </a>
         </div>
       )
@@ -96,28 +96,28 @@ export function UpdateBanner() {
       {s.kind === 'ready' ? (
         <>
           <div>
-            <b>גרסה {s.version} של הכריכייה מוכנה.</b> היא תותקן מעצמה כשהאפליקציה תיסגר, ואפשר גם עכשיו. הספרים וההגדרות נשארים.
+            <b>{tx('גרסה {0} של הכריכייה מוכנה.', s.version)}</b> {tx('היא תותקן מעצמה כשהאפליקציה תיסגר, ואפשר גם עכשיו. הספרים וההגדרות נשארים.')}
           </div>
           <div className="ub-actions">
             <button className="btn" onClick={() => void api.installUpdate()}>
-              להפעיל מחדש עכשיו
+              {tx('להפעיל מחדש עכשיו')}
             </button>
             <button className="btn ghost" onClick={() => setHidden(s.version)}>
-              אחר כך
+              {tx('אחר כך')}
             </button>
           </div>
         </>
       ) : (
         <>
           <div>
-            <b>יש גרסה חדשה של הכריכייה ({s.version}).</b> הגרסה הניידת לא מתעדכנת מעצמה, אז צריך להוריד אותה מחדש.
+            <b>{tx('יש גרסה חדשה של הכריכייה ({0}).', s.version)}</b> {tx('הגרסה הניידת לא מתעדכנת מעצמה, אז צריך להוריד אותה מחדש.')}
           </div>
           <div className="ub-actions">
             <a className="btn" href={s.url} target="_blank" rel="noreferrer">
-              להורדה
+              {tx('להורדה')}
             </a>
             <button className="btn ghost" onClick={() => setHidden(s.version)}>
-              אחר כך
+              {tx('אחר כך')}
             </button>
           </div>
         </>

@@ -1,3 +1,4 @@
+import { tx, intlLocale, getLocale } from '@shared/i18n'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Editor } from '@tiptap/react'
 import type { Book, Bookmark, Chapter, ChapterStatus, OpResult, OutlineNode, PartNode, RecentBook, Theme } from '@shared/types'
@@ -34,7 +35,11 @@ import { SearchPanel } from './components/SearchPanel'
 import { QuickOpen, type QuickEntry } from './components/QuickOpen'
 import { BookmarkList, BookmarkNamer } from './components/Bookmarks'
 import type { StopPoint } from '@shared/stoppoint'
-import appIcon from './assets/icon.png'
+import iconHe from './assets/icon.png'
+import iconEn from './assets/icon-en.png'
+import iconRu from './assets/icon-ru.png'
+// feature 39: the logo follows the interface language
+const appIcon = { he: iconHe, en: iconEn, ru: iconRu }[getLocale()]
 import { addNote, loadDrawer, loadNotes, moveSelectionToDrawer } from './drafts'
 import { CompareDialog, DrawerPanel, type CompareRequest } from './components/Drafts'
 import { ReadingView, ElementStyleFields, ElementsSection, TEXT_KEYS } from './components/ReadingView'
@@ -80,7 +85,7 @@ type Dialog =
 type Menu = { chapter: Chapter; x: number; y: number } | { part: PartNode; x: number; y: number } | { material: Material; x: number; y: number } | null
 type View = 'write' | 'master' | 'board' | 'read'
 
-const SAVE_LABEL: Record<SaveState, string> = { saved: 'נשמר', dirty: 'יש שינויים…', saving: 'שומר…', error: 'השמירה נכשלה' }
+const SAVE_LABEL: Record<SaveState, string> = { saved: tx('נשמר'), dirty: tx('יש שינויים…'), saving: tx('שומר…'), error: tx('השמירה נכשלה') }
 const ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6]
 
 /** The book's chapter-title look, for the title above the text in the editor */
@@ -292,7 +297,7 @@ export default function App() {
   /** Applies a result that returns the updated book; shows errors and notices. */
   const applyBook = (r: OpResult<Book>): Book | null => {
     if (!r.ok || !r.value) {
-      show(r.error ?? 'משהו השתבש', true)
+      show(r.error ?? tx('משהו השתבש'), true)
       return null
     }
     setBook(r.value)
@@ -379,7 +384,7 @@ export default function App() {
   const openBook = async (path: string) => {
     await flushAll()
     const r = await api.openBook(path)
-    if (!r.ok || !r.value) return show(r.error ?? 'לא הצלחתי לפתוח את הספר', true)
+    if (!r.ok || !r.value) return show(r.error ?? tx('לא הצלחתי לפתוח את הספר'), true)
     enterBook(r.value)
   }
 
@@ -457,7 +462,7 @@ export default function App() {
       let pdf: string | null = files.length === 1 ? files[0] : null
       if (!files.length) {
         const r = await api.addSourcePdf(b.path)
-        if (!r.ok) return show(r.error ?? 'לא הצלחתי להוסיף את הקובץ', true)
+        if (!r.ok) return show(r.error ?? tx('לא הצלחתי להוסיף את הקובץ'), true)
         pdf = r.value ?? null
       }
       if (pdf && !Object.values(b.sources ?? {}).some((s) => s.pdf === pdf)) {
@@ -501,13 +506,13 @@ export default function App() {
       const at = [...split.panes.keys()].reverse().find((i) => split.panes[i].key !== focusKey && split.panes[i].content.kind !== 'pdf') ?? split.panes.length - 1
       updateSplit(setPaneContent(split, at, { kind: 'web' }))
     }
-    show('נפתח חלון של גוגל תרגום')
+    show(tx('נפתח חלון של גוגל תרגום'))
   }
 
   /** Ctrl+Shift+T: the selected text (in the PDF or in a chapter) goes to Google Translate */
   const sendSelection = () => {
     const text = window.getSelection()?.toString() ?? ''
-    if (!text.trim()) return show('סמנו קודם את הטקסט שרוצים לתרגם')
+    if (!text.trim()) return show(tx('סמנו קודם את הטקסט שרוצים לתרגם'))
     if (!sendToTranslate(text)) needTranslatePane()
   }
 
@@ -624,7 +629,7 @@ export default function App() {
     const here = bookmarkAt(editor)
     if (here) {
       removeBookmark(here.id)
-      return show(`הסימנייה "${bookmarkText(here)}" הוסרה`)
+      return show(tx('הסימנייה "{0}" הוסרה', bookmarkText(here)))
     }
     const b = addBookmark(editor)
     if (b) setNamer(b)
@@ -655,7 +660,7 @@ export default function App() {
     const partTitle = new Map<string, string>()
     for (const p of parts(book.outline)) for (const id of p.children) partTitle.set(id, p.title)
     book.chapters.forEach((c, i) =>
-      out.push({ kind: 'chapter', id: c.id, label: c.title, extra: `פרק ${i + 1}${partTitle.has(c.id) ? ` · ${partTitle.get(c.id)}` : ''}`, run: () => void goTo(c.id) })
+      out.push({ kind: 'chapter', id: c.id, label: c.title, extra: tx('פרק {0}{1}', i + 1, partTitle.has(c.id) ? ` · ${partTitle.get(c.id)}` : ''), run: () => void goTo(c.id) })
     )
     for (const p of parts(book.outline)) {
       if (!p.children.length) continue
@@ -663,7 +668,7 @@ export default function App() {
         kind: 'part',
         id: p.id,
         label: p.title,
-        extra: `${p.children.length} פרקים`,
+        extra: tx('{0} פרקים', p.children.length),
         run: () => {
           if (view === 'master') document.getElementById(`m-${p.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
           else void goTo(p.children[0])
@@ -678,14 +683,14 @@ export default function App() {
     if (scenes && scenes.items.length > 1) {
       const ed = sceneEditor
       scenes.items.forEach((sc, i) =>
-        out.push({ kind: 'scene', id: `${scenes.chapterId}-${i}`, label: sc.label, extra: `סצנה ${i + 1} · ${titles.get(scenes.chapterId) ?? ''}`, run: () => ed && !ed.isDestroyed && applyJump(ed, { pos: sc.pos }) })
+        out.push({ kind: 'scene', id: `${scenes.chapterId}-${i}`, label: sc.label, extra: tx('סצנה {0} · {1}', i + 1, titles.get(scenes.chapterId) ?? ''), run: () => ed && !ed.isDestroyed && applyJump(ed, { pos: sc.pos }) })
       )
     }
     for (const m of book.materials) out.push({ kind: 'material', id: m.id, label: m.name, extra: `${KIND_ONE[m.kind]}${m.aliases.length ? ` · ${m.aliases.join(', ')}` : ''}`, run: () => void openBeside({ kind: 'material', id: m.id }) })
-    out.push({ kind: 'view', id: 'glossary', label: 'מילון מונחים ושמות', extra: 'חומרי רקע', run: () => void openBeside({ kind: 'glossary' }) })
-    out.push({ kind: 'view', id: 'master', label: MASTER_LABEL, extra: 'כל הפרקים ברצף', run: () => void switchView('master') })
-    out.push({ kind: 'view', id: 'board', label: 'תכנון', extra: 'כרטיסים, ציר זמן והשראה', run: () => void switchView('board') })
-    out.push({ kind: 'view', id: 'planpane', label: 'תכנון בצד', extra: 'הכרטיסים או ציר הזמן בחלון ליד הכתיבה', run: () => void openBeside({ kind: 'plan' }) })
+    out.push({ kind: 'view', id: 'glossary', label: tx('מילון מונחים ושמות'), extra: tx('חומרי רקע'), run: () => void openBeside({ kind: 'glossary' }) })
+    out.push({ kind: 'view', id: 'master', label: MASTER_LABEL, extra: tx('כל הפרקים ברצף'), run: () => void switchView('master') })
+    out.push({ kind: 'view', id: 'board', label: tx('תכנון'), extra: tx('כרטיסים, ציר זמן והשראה'), run: () => void switchView('board') })
+    out.push({ kind: 'view', id: 'planpane', label: tx('תכנון בצד'), extra: tx('הכרטיסים או ציר הזמן בחלון ליד הכתיבה'), run: () => void openBeside({ kind: 'plan' }) })
     return out
   }
 
@@ -742,7 +747,7 @@ export default function App() {
     }
     setFocusNote(n.id)
     setTimeout(() => setFocusNote(null), 800)
-    show(n.anchor ? 'הערה פרטית חדשה על המילים המסומנות' : 'הערה פרטית חדשה לפרק')
+    show(n.anchor ? tx('הערה פרטית חדשה על המילים המסומנות') : tx('הערה פרטית חדשה לפרק'))
   }
 
   const toggleDrawer = () => {
@@ -797,7 +802,7 @@ export default function App() {
     if (editor && !editor.isDestroyed && !editor.state.selection.empty) {
       const ch = editorChapter(editor)
       const title = book.chapters.find((c) => c.id === ch?.chapterId)?.title ?? ''
-      if (moveSelectionToDrawer(editor, title)) return show('הטקסט הועבר למגירה (בצד שמאל של המסך: מגירה)')
+      if (moveSelectionToDrawer(editor, title)) return show(tx('הטקסט הועבר למגירה (בצד שמאל של המסך: מגירה)'))
     }
     toggleDrawer()
   }
@@ -838,7 +843,7 @@ export default function App() {
     }
     if (e.code === 'F3' && find && !e.ctrlKey && !e.altKey) {
       e.preventDefault()
-      document.querySelector<HTMLButtonElement>(e.shiftKey ? '.findpanel [aria-label="המופע הקודם"]' : '.findpanel [aria-label="המופע הבא"]')?.click()
+      document.querySelector<HTMLButtonElement>(`.findpanel [aria-label="${e.shiftKey ? tx('המופע הקודם') : tx('המופע הבא')}"]`)?.click()
       return
     }
     if (!e.ctrlKey || e.altKey || e.metaKey) return
@@ -934,7 +939,7 @@ export default function App() {
       at = l.panes.findIndex((p) => !split.panes.some((q) => q.key === p.key))
     } else {
       at = [...split.panes.keys()].reverse().find((j) => j !== i && !kept(split.panes[j].content.kind) && split.panes[j].content.kind !== 'chapter') ?? [...split.panes.keys()].reverse().find((j) => j !== i && !kept(split.panes[j].content.kind)) ?? -1
-      if (at < 0) return show('אין מקום לחלון נוסף. סגרו אחד החלונות ונסו שוב', true)
+      if (at < 0) return show(tx('אין מקום לחלון נוסף. סגרו אחד החלונות ונסו שוב'), true)
       l = setPaneContent(split, at, content)
     }
     updateSplit(l)
@@ -944,7 +949,7 @@ export default function App() {
   const newMaterial = async (kind: MaterialKind) => {
     if (!book) return
     const r = await api.createMaterial(book.path, kind)
-    if (!r.ok || !r.value) return show(r.error ?? 'לא הצלחתי ליצור את הדף', true)
+    if (!r.ok || !r.value) return show(r.error ?? tx('לא הצלחתי ליצור את הדף'), true)
     setBook(r.value.book)
     setFreshMaterial(r.value.value.id)
     setTimeout(() => setFreshMaterial(null), 1500)
@@ -958,10 +963,10 @@ export default function App() {
     if (kind === 'setup' || kind === 'payoff') return markSetup(kind, text)
     if (kind === 'character' || kind === 'place' || kind === 'research') {
       const r = await api.createMaterial(book.path, kind, text)
-      if (!r.ok || !r.value) return show(r.error ?? 'לא הצלחתי ליצור את הדף', true)
+      if (!r.ok || !r.value) return show(r.error ?? tx('לא הצלחתי ליצור את הדף'), true)
       setBook(r.value.book)
       void openBeside({ kind: 'material', id: r.value.value.id })
-      return show(`נוצר דף ל"${text}" בחומרי הרקע`)
+      return show(tx('נוצר דף ל"{0}" בחומרי הרקע', text))
     }
     const known = book.glossary.find((g) => (kind === 'term' ? g.term : g.original).trim() === text)
     let id = known?.id
@@ -969,13 +974,13 @@ export default function App() {
       id = crypto.randomUUID()
       const list = [...book.glossary, { id, term: kind === 'term' ? text : '', original: kind === 'original' ? text : '', variants: [], accepted: [], note: '' }]
       const r = await api.setGlossary(book.path, list)
-      if (!r.ok || !r.value) return show(r.error ?? 'השמירה נכשלה', true)
+      if (!r.ok || !r.value) return show(r.error ?? tx('השמירה נכשלה'), true)
       setBook(r.value.book)
     }
     setFreshTerm(id!)
     setTimeout(() => setFreshTerm(null), 1500)
     void openBeside({ kind: 'glossary' })
-    if (known) show(`"${text}" כבר במילון המונחים`)
+    if (known) show(tx('"{0}" כבר במילון המונחים', text))
   }
   /** Feature 65: the marked words are where a hint is planted, or where one pays off */
   const placeOfSelection = (text: string): StoryPlace | null => {
@@ -988,25 +993,25 @@ export default function App() {
   const saveSetups = async (list: Setup[]) => {
     if (!book) return false
     const r = await api.setPlan(book.path, { setups: list })
-    if (!r.ok || !r.value) return (show(r.error ?? 'השמירה נכשלה', true), false)
+    if (!r.ok || !r.value) return (show(r.error ?? tx('השמירה נכשלה'), true), false)
     setBook(r.value)
     return true
   }
   const markSetup = async (kind: 'setup' | 'payoff', text: string) => {
     if (!book) return
     const place = placeOfSelection(text)
-    if (!place) return show('צריך לסמן מילים בתוך פרק', true)
+    if (!place) return show(tx('צריך לסמן מילים בתוך פרק'), true)
     if (kind === 'payoff' && (book.setups ?? []).length) return setDialog({ kind: 'payoff', place })
     const s: Setup = { id: crypto.randomUUID(), title: titleFromQuote(place.quote ?? ''), note: '', at: Date.now(), ...(kind === 'setup' ? { plant: place } : { payoff: place }) }
     if (await saveSetups([s, ...(book.setups ?? [])]))
-      show(kind === 'setup' ? 'הרמז נשתל. הוא מחכה לתשלום ברשימת הרמזים (תכנון ← רמזים)' : 'נשמר כתשלום של רמז חדש. אפשר לבחור איפה הוא נשתל ברשימת הרמזים (תכנון ← רמזים)')
+      show(kind === 'setup' ? tx('הרמז נשתל. הוא מחכה לתשלום ברשימת הרמזים (תכנון ← רמזים)') : tx('נשמר כתשלום של רמז חדש. אפשר לבחור איפה הוא נשתל ברשימת הרמזים (תכנון ← רמזים)'))
   }
   const pickPayoff = async (place: StoryPlace, id: string | null) => {
     if (!book) return
     setDialog(null)
     const list = book.setups ?? []
     const next = id ? list.map((s) => (s.id === id ? { ...s, payoff: place } : s)) : [{ id: crypto.randomUUID(), title: titleFromQuote(place.quote ?? ''), note: '', at: Date.now(), payoff: place }, ...list]
-    if (await saveSetups(next)) show(id ? 'התשלום נשמר. הרמז סומן ששולם' : 'נשמר כתשלום של רמז חדש. אפשר לבחור איפה הוא נשתל ברשימת הרמזים')
+    if (await saveSetups(next)) show(id ? tx('התשלום נשמר. הרמז סומן ששולם') : tx('נשמר כתשלום של רמז חדש. אפשר לבחור איפה הוא נשתל ברשימת הרמזים'))
   }
   const fromSelectionRef = useRef(fromSelection)
   fromSelectionRef.current = fromSelection
@@ -1024,13 +1029,13 @@ export default function App() {
     await flushAll()
     const old = book.path
     const r = await api.renameBook(old, title)
-    if (!r.ok || !r.value) return show(r.error ?? 'לא הצלחתי לשנות את השם', true)
+    if (!r.ok || !r.value) return show(r.error ?? tx('לא הצלחתי לשנות את השם'), true)
     const nb = r.value.book
     if (nb.path !== old) {
       for (const rec of [savedLayouts.current, savedTr.current, lastChapter.current]) if (old in rec) (rec as Record<string, unknown>)[nb.path] = (rec as Record<string, unknown>)[old]
       enterBook(nb)
     } else setBook(nb)
-    show(r.value.notice ?? `שם הספר שונה ל"${nb.title}"${nb.path !== old ? ', וגם שם התיקייה' : ''}`, !!r.value.notice)
+    show(r.value.notice ?? tx('שם הספר שונה ל"{0}"{1}', nb.title, nb.path !== old ? tx(', וגם שם התיקייה') : ''), !!r.value.notice)
   }
 
   const deleteMaterial = async (m: Material) => {
@@ -1038,9 +1043,9 @@ export default function App() {
     setDialog(null)
     await flushAll()
     const r = await api.deleteMaterial(book.path, m.id)
-    if (!r.ok || !r.value) return show(r.error ?? 'המחיקה נכשלה', true)
+    if (!r.ok || !r.value) return show(r.error ?? tx('המחיקה נכשלה'), true)
     setBook(r.value.book)
-    show(`הדף "${m.name}" נמחק. קובץ ה-Word שלו עבר לסל המחזור`)
+    show(tx('הדף "{0}" נמחק. קובץ ה-Word שלו עבר לסל המחזור', m.name))
   }
 
   const bgActions: BgActions | null = book
@@ -1082,7 +1087,7 @@ export default function App() {
     if (!book) return
     setBook({ ...book, publish: p })
     const r = await api.setPublish(book.path, p)
-    if (!r.ok || !r.value) return show(r.error ?? 'השמירה נכשלה', true)
+    if (!r.ok || !r.value) return show(r.error ?? tx('השמירה נכשלה'), true)
     setBook(r.value)
   }
 
@@ -1097,9 +1102,9 @@ export default function App() {
     setExporting(label)
     try {
       const r = await api.exportBook(book.path, book.title, format)
-      if (!r.ok) return show(`הייצוא ל־${label} נכשל: ${r.error ?? ''}`, true)
+      if (!r.ok) return show(tx('הייצוא ל־{0} נכשל: {1}', label, r.error ?? ''), true)
       if (!r.value) return
-      show(`הספר יוצא ל־${label}. הקובץ נשמר בתיקייה "${r.value.split(/[\\/]/).slice(-2, -1)[0]}"`)
+      show(tx('הספר יוצא ל־{0}. הקובץ נשמר בתיקייה "{1}"', label, r.value.split(/[\\/]/).slice(-2, -1)[0]))
       void api.showFile(r.value)
     } finally {
       setExporting(null)
@@ -1112,12 +1117,12 @@ export default function App() {
     setDialog(null)
     await savePublish(p)
     await flushAll()
-    setExporting('כתב יד')
+    setExporting(tx('כתב יד'))
     try {
       const r = await api.exportManuscript(book.path, book.title)
-      if (!r.ok) return show(`ייצוא כתב היד נכשל: ${r.error ?? ''}`, true)
+      if (!r.ok) return show(tx('ייצוא כתב היד נכשל: {0}', r.error ?? ''), true)
       if (!r.value) return
-      show(`כתב היד נשמר בתיקייה "${r.value.split(/[\\/]/).slice(-2, -1)[0]}"`)
+      show(tx('כתב היד נשמר בתיקייה "{0}"', r.value.split(/[\\/]/).slice(-2, -1)[0]))
       void api.showFile(r.value)
     } finally {
       setExporting(null)
@@ -1129,12 +1134,12 @@ export default function App() {
     if (!book || exporting) return
     setExportMenu(false)
     await flushAll()
-    setExporting('לקורא בטא')
+    setExporting(tx('לקורא בטא'))
     try {
       const r = await api.exportBeta(book.path, ch.id, ch.title)
-      if (!r.ok) return show(`הייצוא לקורא בטא נכשל: ${r.error ?? ''}`, true)
+      if (!r.ok) return show(tx('הייצוא לקורא בטא נכשל: {0}', r.error ?? ''), true)
       if (!r.value) return
-      show(`"${ch.title}" יוצא לקורא בטא, עם מספרי שורות`)
+      show(tx('"{0}" יוצא לקורא בטא, עם מספרי שורות', ch.title))
       void api.showFile(r.value)
     } finally {
       setExporting(null)
@@ -1169,8 +1174,8 @@ export default function App() {
     if (!book) return
     await flushAll()
     const inPart = partId ?? (view === 'write' && activeId ? partOf(book.outline, activeId)?.id : undefined)
-    const r = await api.addChapter(book.path, `פרק ${book.chapters.length + 1}`, inPart)
-    if (!r.ok || !r.value) return show(r.error ?? 'לא הצלחתי להוסיף פרק', true)
+    const r = await api.addChapter(book.path, tx('פרק {0}', book.chapters.length + 1), inPart)
+    if (!r.ok || !r.value) return show(r.error ?? tx('לא הצלחתי להוסיף פרק'), true)
     if (r.notice) show(r.notice, true)
     if (inPart) r.value.book = withOutline(r.value.book, r.value.book.outline.map((n) => (n.type === 'part' && n.id === inPart ? { ...n, collapsed: false } : n)))
     setBook(r.value.book)
@@ -1230,7 +1235,7 @@ export default function App() {
     if (!book) return
     setDialog(null)
     void saveOutline(ungroupPart(book.outline, p.id))
-    show(`החלק "${p.title}" הוסר. הפרקים שהיו בו נשארו במקומם.`)
+    show(tx('החלק "{0}" הוסר. הפרקים שהיו בו נשארו במקומם.', p.title))
   }
 
   const deleteChapter = async (ch: Chapter) => {
@@ -1241,7 +1246,7 @@ export default function App() {
     const nb = applyBook(await api.deleteChapter(book.path, ch.id))
     if (!nb) return
     if (activeId === ch.id) setActiveId(nb.chapters[Math.min(idx, nb.chapters.length - 1)]?.id ?? null)
-    show(`הפרק "${ch.title}" הועבר לסל המחזור`)
+    show(tx('הפרק "{0}" הועבר לסל המחזור', ch.title))
   }
 
   /** Feature 44: puts a color label on a chapter, or takes it off */
@@ -1252,7 +1257,7 @@ export default function App() {
   const saveLabels = async (labels: ChapterLabel[]) => {
     if (!book) return
     const r = await api.setLabels(book.path, labels)
-    if (!r.ok || !r.value) return show(r.error ?? 'לא הצלחתי לשמור את התוויות', true)
+    if (!r.ok || !r.value) return show(r.error ?? tx('לא הצלחתי לשמור את התוויות'), true)
     setBook(r.value)
   }
 
@@ -1261,12 +1266,12 @@ export default function App() {
     // optimistic, so the status dot changes immediately
     setBook((b) => (b ? { ...b, chapters: b.chapters.map((c) => (c.id === id ? { ...c, ...meta } : c)) } : b))
     const r = await api.updateChapterMeta(book.path, id, meta)
-    if (!r.ok) show(r.error ?? 'לא הצלחתי לשמור את פרטי הפרק', true)
+    if (!r.ok) show(r.error ?? tx('לא הצלחתי לשמור את פרטי הפרק'), true)
   }
 
   const createBook = async (parent: string, title: string): Promise<string | null> => {
     const r = await api.createBook(parent, title)
-    if (!r.ok || !r.value) return r.error ?? 'לא הצלחתי ליצור את הספר'
+    if (!r.ok || !r.value) return r.error ?? tx('לא הצלחתי ליצור את הספר')
     setDialog(null)
     enterBook(r.value)
     return null
@@ -1278,11 +1283,11 @@ export default function App() {
     if (book && b.path === book.path) {
       setBook(b)
       void refreshWords(b.path)
-      show(notice ?? 'הפרקים נוספו בסוף הספר', !!notice)
+      show(notice ?? tx('הפרקים נוספו בסוף הספר'), !!notice)
     } else {
       enterBook(b)
       if (notice) show(notice, true)
-      else show(`הספר "${b.title}" נוצר עם ${b.chapters.length} פרקים`)
+      else show(tx('הספר "{0}" נוצר עם {1} פרקים', b.title, b.chapters.length))
     }
   }
 
@@ -1318,7 +1323,7 @@ export default function App() {
   const totalWords = book ? book.chapters.reduce((sum, c) => sum + (bookWords[c.id] ?? 0), 0) : 0
   const focusOn = focusMode && inWrite && !empty
   const stopChapter = stopCard ? book?.chapters.find((c) => c.id === stopCard.chapterId) : undefined
-  const themeLabel = theme === 'light' ? 'מצב כהה' : 'מצב בהיר'
+  const themeLabel = theme === 'light' ? tx('מצב כהה') : tx('מצב בהיר')
   const bookTr = book ? bookProgress(book.chapters.filter((c) => book.sources?.[c.id]).map((c) => ({ chapterParas: paraCounts[c.id] ?? 1, sourceParas: book.sources[c.id].paras }))) : null
 
   return (
@@ -1333,20 +1338,20 @@ export default function App() {
       {book && <style>{editorStyleCss(book.publish.layout)}</style>}
       <div className="titlebar">
         <img className="logo" src={appIcon} alt="" />
-        <b>הַכְּרִיכִיָּה</b>
+        <b>{tx('הַכְּרִיכִיָּה')}</b>
         {book && (
           <span className="crumb">
             {book.title}
-            {inWrite && trMode ? ' · תרגום' : ''}
-            {inMaster ? ` · ${MASTER_LABEL}` : inBoard ? ' · תכנון' : inRead ? ' · קריאה' : writeChapter ? ` · ${writeChapter.title}` : writeMaster ? ` · ${MASTER_LABEL}` : ''}
+            {inWrite && trMode ? tx(' · תרגום') : ''}
+            {inMaster ? ` · ${MASTER_LABEL}` : inBoard ? tx(' · תכנון') : inRead ? tx(' · קריאה') : writeChapter ? ` · ${writeChapter.title}` : writeMaster ? ` · ${MASTER_LABEL}` : ''}
           </span>
         )}
       </div>
 
       <div className="topbar">
-        <button className="ib" title="כל הספרים" aria-pressed={!book} onClick={goHome}>
+        <button className="ib" title={tx('כל הספרים')} aria-pressed={!book} onClick={goHome}>
           <Icon name="shelf" />
-          ספרייה
+          {tx('ספרייה')}
         </button>
         {!book && (
           <>
@@ -1354,11 +1359,11 @@ export default function App() {
             <div className="tabs" role="tablist">
               <button className="tab" role="tab" aria-selected={homeTab === 'books'} onClick={() => setHomeTab('books')}>
                 <Icon name="book" />
-                הספרים שלי
+                {tx('הספרים שלי')}
               </button>
-              <button className="tab" role="tab" aria-selected={homeTab === 'workshop'} title="תרגילי כתיבה קצרים, בלי לפתוח ספר" onClick={() => setHomeTab('workshop')}>
+              <button className="tab" role="tab" aria-selected={homeTab === 'workshop'} title={tx('תרגילי כתיבה קצרים, בלי לפתוח ספר')} onClick={() => setHomeTab('workshop')}>
                 <Icon name="workshop" />
-                סדנה
+                {tx('סדנה')}
               </button>
             </div>
           </>
@@ -1369,19 +1374,19 @@ export default function App() {
             <div className="tabs" role="tablist">
               <button className="tab" role="tab" aria-selected={view === 'write' && !trMode} onClick={() => switchView('write')}>
                 <Icon name="pen" />
-                כתיבה
+                {tx('כתיבה')}
               </button>
-              <button className="tab" role="tab" aria-selected={view === 'master'} title="כל הפרקים ברצף" onClick={() => switchView('master')}>
+              <button className="tab" role="tab" aria-selected={view === 'master'} title={tx('כל הפרקים ברצף')} onClick={() => switchView('master')}>
                 <Icon name="master" />
                 {MASTER_LABEL}
               </button>
-              <button className="tab" role="tab" aria-selected={view === 'board'} title="תכנון הספר: כרטיס לכל פרק, ציר הזמן של הסיפור ולוח השראה" onClick={() => switchView('board')}>
+              <button className="tab" role="tab" aria-selected={view === 'board'} title={tx('תכנון הספר: כרטיס לכל פרק, ציר הזמן של הסיפור ולוח השראה')} onClick={() => switchView('board')}>
                 <Icon name="grid" />
-                תכנון
+                {tx('תכנון')}
               </button>
-              <button className="tab" role="tab" aria-selected={view === 'read'} disabled={empty} title="מצב קריאה: הספר כמו ספר מודפס, עמוד מול עמוד, בלי כלי עריכה" onClick={() => switchView('read')}>
+              <button className="tab" role="tab" aria-selected={view === 'read'} disabled={empty} title={tx('מצב קריאה: הספר כמו ספר מודפס, עמוד מול עמוד, בלי כלי עריכה')} onClick={() => switchView('read')}>
                 <Icon name="book" />
-                קריאה
+                {tx('קריאה')}
               </button>
             </div>
           </>
@@ -1389,106 +1394,106 @@ export default function App() {
         <span className="grow" />
         {book && !empty && (
           <>
-            <button className="searchbox" title="חיפוש והחלפה בכל הספר (Ctrl+F, החלפה: Ctrl+H)" aria-pressed={!!find} onClick={() => (find ? closeFind() : openFind(false))}>
+            <button className="searchbox" title={tx('חיפוש והחלפה בכל הספר (Ctrl+F, החלפה: Ctrl+H)')} aria-pressed={!!find} onClick={() => (find ? closeFind() : openFind(false))}>
               <Icon name="search" />
-              <span>חיפוש<span className="lbl"> בכל הספר</span></span>
+              <span>{tx('חיפוש')}<span className="lbl"> {tx('בכל הספר')}</span></span>
               <kbd>Ctrl+F</kbd>
             </button>
-            <button className="ib" title="מעבר מהיר לפרק, חלק או סימנייה (Ctrl+P)" onClick={() => setQuick(true)}>
+            <button className="ib" title={tx('מעבר מהיר לפרק, חלק או סימנייה (Ctrl+P)')} onClick={() => setQuick(true)}>
               <Icon name="jump" />
-              <span className="lbl">מעבר מהיר</span>
+              <span className="lbl">{tx('מעבר מהיר')}</span>
             </button>
             <button
               className="ib"
-              title="התחלת תרגום: המקור (PDF, ePub או Word) וגוגל תרגום נפתחים בחלונות ליד הפרק. בספר בלי מקור, בוחרים קודם את הקובץ"
+              title={tx('התחלת תרגום: המקור (PDF, ePub או Word) וגוגל תרגום נפתחים בחלונות ליד הפרק. בספר בלי מקור, בוחרים קודם את הקובץ')}
               aria-pressed={inWrite && !!split?.panes.some((p) => p.content.kind === 'pdf')}
               onClick={() => void startTranslation()}
             >
               <Icon name="translate" />
-              <span className="lbl">התחלת תרגום</span>
+              <span className="lbl">{tx('התחלת תרגום')}</span>
             </button>
-            <button className="ib" title="תכנון בחלון ליד הכתיבה: הכרטיסים בטור צר או ציר הזמן, הפרק שכותבים מודגש" aria-pressed={inWrite && !!split?.panes.some((p) => p.content.kind === 'plan')} onClick={togglePlanPane}>
+            <button className="ib" title={tx('תכנון בחלון ליד הכתיבה: הכרטיסים בטור צר או ציר הזמן, הפרק שכותבים מודגש')} aria-pressed={inWrite && !!split?.panes.some((p) => p.content.kind === 'plan')} onClick={togglePlanPane}>
               <Icon name="cards" />
-              <span className="lbl">תכנון בצד</span>
+              <span className="lbl">{tx('תכנון בצד')}</span>
             </button>
-            <button className="ib" title="ביקורת כתיבה עם Claude: על קטע מסומן, על הפרק או על כל הספר" aria-pressed={reviewOpen || (inWrite && !!split?.panes.some((p) => p.content.kind === 'review'))} onClick={toggleReview}>
+            <button className="ib" title={tx('ביקורת כתיבה עם Claude: על קטע מסומן, על הפרק או על כל הספר')} aria-pressed={reviewOpen || (inWrite && !!split?.panes.some((p) => p.content.kind === 'review'))} onClick={toggleReview}>
               <Icon name="review" />
-              <span className="lbl">ביקורת</span>
+              <span className="lbl">{tx('ביקורת')}</span>
             </button>
-            <button className="ib" title="מגירה: טקסט שנחתך או נמחק, ואפשר להחזיר אותו (Ctrl+Shift+M מעביר את הטקסט המסומן)" aria-pressed={drawerOpen} onClick={toggleDrawer}>
+            <button className="ib" title={tx('מגירה: טקסט שנחתך או נמחק, ואפשר להחזיר אותו (Ctrl+Shift+M מעביר את הטקסט המסומן)')} aria-pressed={drawerOpen} onClick={toggleDrawer}>
               <Icon name="drawer" />
-              <span className="lbl">מגירה</span>
+              <span className="lbl">{tx('מגירה')}</span>
             </button>
           </>
         )}
         {book && !empty && (
           <span className="export-wrap">
-            <button className="ib" title="ייצוא הספר כולו: PDF להדפסה, Word או ePub" aria-expanded={exportMenu} disabled={!!exporting} onClick={(e) => (e.stopPropagation(), setExportMenu(!exportMenu))}>
+            <button className="ib" title={tx('ייצוא הספר כולו: PDF להדפסה, Word או ePub')} aria-expanded={exportMenu} disabled={!!exporting} onClick={(e) => (e.stopPropagation(), setExportMenu(!exportMenu))}>
               <Icon name="export" />
-              <span className="lbl">{exporting ? `מייצא ${exporting}…` : 'ייצוא'}</span>
+              <span className="lbl">{exporting ? tx('מייצא {0}…', exporting) : tx('ייצוא')}</span>
             </button>
             {exportMenu && (
               <div className="menu export-menu" role="menu" onClick={(e) => e.stopPropagation()}>
                 <button role="menuitem" onClick={() => void exportBook('pdf')}>
-                  <span>PDF להדפסה</span>
-                  <small>עימוד ספר, כותרות רצות, מספרי עמודים</small>
+                  <span>{tx('PDF להדפסה')}</span>
+                  <small>{tx('עימוד ספר, כותרות רצות, מספרי עמודים')}</small>
                 </button>
                 <button role="menuitem" onClick={() => void exportBook('docx')}>
-                  <span>קובץ Word אחד</span>
-                  <small>כל הספר מאוחד ל־docx</small>
+                  <span>{tx('קובץ Word אחד')}</span>
+                  <small>{tx('כל הספר מאוחד ל־docx')}</small>
                 </button>
                 <button role="menuitem" onClick={() => void exportBook('epub')}>
                   <span>ePub</span>
-                  <small>לקוראים אלקטרוניים</small>
+                  <small>{tx('לקוראים אלקטרוניים')}</small>
                 </button>
                 <div className="msep" />
                 <button role="menuitem" onClick={() => (setExportMenu(false), setDialog({ kind: 'manuscript' }))}>
-                  <span>כתב יד להוצאה…</span>
-                  <small>Word בפורמט שהוצאות מבקשות: רווח כפול, מספרי עמודים</small>
+                  <span>{tx('כתב יד להוצאה…')}</span>
+                  <small>{tx('Word בפורמט שהוצאות מבקשות: רווח כפול, מספרי עמודים')}</small>
                 </button>
                 {exportChapter && (
                   <button role="menuitem" onClick={() => void exportBeta(exportChapter)}>
-                    <span>הפרק הזה לקורא בטא</span>
-                    <small>PDF נוח עם מספרי שורות: {exportChapter.title}</small>
+                    <span>{tx('הפרק הזה לקורא בטא')}</span>
+                    <small>{tx('PDF נוח עם מספרי שורות: {0}', exportChapter.title)}</small>
                   </button>
                 )}
                 <div className="msep" />
                 <button role="menuitem" onClick={() => (setExportMenu(false), setDialog({ kind: 'matter' }))}>
-                  <span>עמודי פתיחה וסיום…</span>
-                  <small>שער, הקדשה, מוטו, תוכן עניינים, תודות</small>
+                  <span>{tx('עמודי פתיחה וסיום…')}</span>
+                  <small>{tx('שער, הקדשה, מוטו, תוכן עניינים, תודות')}</small>
                 </button>
                 <button role="menuitem" onClick={() => (setExportMenu(false), void switchView('read'))}>
-                  <span>עימוד ותצוגה מקדימה</span>
-                  <small>מצב קריאה, עמוד מול עמוד</small>
+                  <span>{tx('עימוד ותצוגה מקדימה')}</span>
+                  <small>{tx('מצב קריאה, עמוד מול עמוד')}</small>
                 </button>
               </div>
             )}
           </span>
         )}
         {inWrite && !empty && (
-          <button className="ib" title="מצב כתיבה ממוקדת: רק הטקסט, על כל המסך (F11 או Ctrl+Shift+כ)" onClick={toggleFocus}>
+          <button className="ib" title={tx('מצב כתיבה ממוקדת: רק הטקסט, על כל המסך (F11 או Ctrl+Shift+כ)')} onClick={toggleFocus}>
             <Icon name="focus" />
-            <span className="lbl">כתיבה ממוקדת</span>
+            <span className="lbl">{tx('כתיבה ממוקדת')}</span>
           </button>
         )}
-        <button className="ib theme-btn" title={`${themeLabel} (Ctrl+Shift+ג)`} aria-label={themeLabel} onClick={toggleTheme}>
+        <button className="ib theme-btn" title={tx('{0} (Ctrl+Shift+ג)', themeLabel)} aria-label={themeLabel} onClick={toggleTheme}>
           <Icon name={theme === 'light' ? 'moon' : 'sun'} />
-          {theme === 'light' ? 'כהה' : 'בהיר'}
+          {theme === 'light' ? tx('כהה') : tx('בהיר')}
         </button>
-        <button className="ib" title="הגדרות: מראה, כתיבה, סנכרון בין מחשבים, גיבוי ועדכונים, Claude" onClick={() => setDialog({ kind: 'settings' })}>
+        <button className="ib" title={tx('הגדרות: מראה, כתיבה, סנכרון בין מחשבים, גיבוי ועדכונים, Claude')} onClick={() => setDialog({ kind: 'settings' })}>
           <Icon name="gear" />
-          <span className="lbl">הגדרות</span>
+          <span className="lbl">{tx('הגדרות')}</span>
         </button>
         {inWrite && !empty && (
           <>
             <button
               className="ib"
-              title={split!.panes.length >= MAX_PANES ? 'אפשר עד שלושה חלונות' : 'עוד חלון לצד החלון הפעיל (Ctrl+Shift+N)'}
+              title={split!.panes.length >= MAX_PANES ? tx('אפשר עד שלושה חלונות') : tx('עוד חלון לצד החלון הפעיל (Ctrl+Shift+N)')}
               disabled={split!.panes.length >= MAX_PANES}
               onClick={addPaneNow}
             >
               <Icon name="pane-plus" />
-              <span className="lbl">חלון נוסף</span>
+              <span className="lbl">{tx('חלון נוסף')}</span>
             </button>
           </>
         )}
@@ -1509,20 +1514,20 @@ export default function App() {
             onForget={(p) => api.forgetBook(p).then(refreshLibrary)}
             onRename={(p, t) =>
               void api.renameBook(p, t, true).then((r) => {
-                if (!r.ok || !r.value) return show(r.error ?? 'לא הצלחתי לשנות את השם', true)
+                if (!r.ok || !r.value) return show(r.error ?? tx('לא הצלחתי לשנות את השם'), true)
                 const np = r.value.book.path
                 if (np !== p) for (const rec of [savedLayouts.current, savedTr.current, lastChapter.current]) if (p in rec) (rec as Record<string, unknown>)[np] = (rec as Record<string, unknown>)[p]
-                show(r.value.notice ?? `שם הספר שונה ל"${r.value.book.title}"`, !!r.value.notice)
+                show(r.value.notice ?? tx('שם הספר שונה ל"{0}"', r.value.book.title), !!r.value.notice)
                 refreshLibrary()
               })
             }
-            onArchive={(p, a) => void api.archiveBook(p, a).then(() => (refreshLibrary(), show(a ? 'הספר הועבר לארכיון שבתחתית הספרייה' : 'הספר חזר למדף')))}
+            onArchive={(p, a) => void api.archiveBook(p, a).then(() => (refreshLibrary(), show(a ? tx('הספר הועבר לארכיון שבתחתית הספרייה') : tx('הספר חזר למדף'))))}
             onRelocate={(p) =>
               void api.relocateBook(p).then((r) => {
-                if (!r.ok) return show(r.error ?? 'לא הצלחתי לבחור את התיקייה', true)
+                if (!r.ok) return show(r.error ?? tx('לא הצלחתי לבחור את התיקייה'), true)
                 if (!r.value) return
                 void reloadBookState()
-                show('הספר נמצא. המקום החדש נשמר למחשב הזה בלבד')
+                show(tx('הספר נמצא. המקום החדש נשמר למחשב הזה בלבד'))
               })
             }
           />
@@ -1599,7 +1604,7 @@ export default function App() {
               onRenameBook={(t) => void renameBook(t)}
               onMatter={(pageId) => setDialog({ kind: 'matter', pageId })}
             />
-            <SideResizer cssVar="--binder-w" storageKey="hakirchia.binderWidth" min={180} max={520} side="start" label="גבול סרגל הפרקים, גרירה משנה את הרוחב" />
+            <SideResizer cssVar="--binder-w" storageKey="hakirchia.binderWidth" min={180} max={520} side="start" label={tx('גבול סרגל הפרקים, גרירה משנה את הרוחב')} />
             {inMaster ? (
               <MasterView
                 key={book.path}
@@ -1647,9 +1652,9 @@ export default function App() {
               <main className="desk">
                 <article className="paper">
                   <div className="paper-state">
-                    אין עדיין פרקים בספר הזה.
+                    {tx('אין עדיין פרקים בספר הזה.')}
                     <button className="btn" onClick={() => addChapter()}>
-                      פרק חדש
+                      {tx('פרק חדש')}
                     </button>
                   </div>
                 </article>
@@ -1661,7 +1666,7 @@ export default function App() {
             )}
           </>
         )}
-        {book && reviewOpen && inMaster && !find && !focusOn && <SideResizer cssVar="--side-w" storageKey="hakirchia.sideWidth" min={260} max={720} side="end" label="גבול החלונית, גרירה משנה את הרוחב" />}
+        {book && reviewOpen && inMaster && !find && !focusOn && <SideResizer cssVar="--side-w" storageKey="hakirchia.sideWidth" min={260} max={720} side="end" label={tx('גבול החלונית, גרירה משנה את הרוחב')} />}
         {book && reviewOpen && inMaster && !find && !focusOn && (
           <ReviewPanel
             key={book.path}
@@ -1670,9 +1675,9 @@ export default function App() {
             show={show}
           />
         )}
-        {book && drawerOpen && !find && !focusOn && !inBoard && !inRead && <SideResizer cssVar="--side-w" storageKey="hakirchia.sideWidth" min={260} max={720} side="end" label="גבול החלונית, גרירה משנה את הרוחב" />}
+        {book && drawerOpen && !find && !focusOn && !inBoard && !inRead && <SideResizer cssVar="--side-w" storageKey="hakirchia.sideWidth" min={260} max={720} side="end" label={tx('גבול החלונית, גרירה משנה את הרוחב')} />}
         {book && drawerOpen && !find && !focusOn && !inBoard && !inRead && <DrawerPanel book={book} editor={editor} onClose={() => setDrawerOpen(false)} show={show} />}
-        {book && find && !focusOn && !inRead && <SideResizer cssVar="--side-w" storageKey="hakirchia.sideWidth" min={260} max={720} side="end" label="גבול החלונית, גרירה משנה את הרוחב" />}
+        {book && find && !focusOn && !inRead && <SideResizer cssVar="--side-w" storageKey="hakirchia.sideWidth" min={260} max={720} side="end" label={tx('גבול החלונית, גרירה משנה את הרוחב')} />}
         {book && find && !focusOn && !inRead && (
           <SearchPanel
             key={book.path}
@@ -1702,64 +1707,64 @@ export default function App() {
         {(inMaster || writeMaster) && !empty ? (
           masterFocus ? (
             <span>
-              עורך את <span className="fname">{masterFocus.file}</span>
+              {tx('עורך את')} <span className="fname">{masterFocus.file}</span>
             </span>
           ) : (
             <span>
-              {MASTER_LABEL} · {book!.chapters.length} קבצים מקושרים
+              {tx('{0} · {1} קבצים מקושרים', MASTER_LABEL, book!.chapters.length)}
             </span>
           )
         ) : inBoard ? (
           <span>
             {planMode === 'cards'
-              ? 'תכנון · לחיצה כפולה על כרטיס פותחת את הפרק, לחיצה על השם משנה אותו'
+              ? tx('תכנון · לחיצה כפולה על כרטיס פותחת את הפרק, לחיצה על השם משנה אותו')
               : planMode === 'table'
-                ? 'טבלה · כותבים ישר בתאים. לחיצה על כותרת ממיינת, העיפרון פותח את הפרק'
+                ? tx('טבלה · כותבים ישר בתאים. לחיצה על כותרת ממיינת, העיפרון פותח את הפרק')
                 : planMode === 'timeline'
-                ? 'ציר זמן · אירועי הסיפור לפי סדר הזמן. גרירת הנקודה משנה את המקום'
+                ? tx('ציר זמן · אירועי הסיפור לפי סדר הזמן. גרירת הנקודה משנה את המקום')
                 : planMode === 'lines'
-                ? 'קווי עלילה · לחיצה על משבצת כותבת בה, Enter שומר, Esc מבטל'
+                ? tx('קווי עלילה · לחיצה על משבצת כותבת בה, Enter שומר, Esc מבטל')
                 : planMode === 'appear'
-                ? 'הופעות · נספר לבד מהטקסט. לחיצה על משבצת קופצת להופעה הראשונה בפרק'
+                ? tx('הופעות · נספר לבד מהטקסט. לחיצה על משבצת קופצת להופעה הראשונה בפרק')
                 : planMode === 'pace'
-                ? 'קצב · אורך כל פרק במילים. סטטיסטיקה בלבד'
+                ? tx('קצב · אורך כל פרק במילים. סטטיסטיקה בלבד')
                 : planMode === 'setups'
-                ? 'רמזים · מסמנים מילים בפרק ולוחצים לחיצה ימנית כדי לשתול רמז או לסמן את התשלום שלו'
-                : 'לוח השראה · אפשר לגרור לכאן תמונות מהמחשב'}
+                ? tx('רמזים · מסמנים מילים בפרק ולוחצים לחיצה ימנית כדי לשתול רמז או לסמן את התשלום שלו')
+                : tx('לוח השראה · אפשר לגרור לכאן תמונות מהמחשב')}
           </span>
         ) : inRead ? (
-          <span>מצב קריאה · חיצים או גלגלת להפוך דף · לחיצה כפולה על הטקסט פותחת את הפרק לכתיבה</span>
+          <span>{tx('מצב קריאה · חיצים או גלגלת להפוך דף · לחיצה כפולה על הטקסט פותחת את הפרק לכתיבה')}</span>
         ) : (
           writeChapter && <span className="fname">{writeChapter.file}</span>
         )}
         <span className="grow" />
-        {selWords > 0 && <span className="wc sel">{selWords.toLocaleString('he-IL')} מילים מסומנות</span>}
-        {writeChapter && <span className="wc">{words.toLocaleString('he-IL')} מילים בפרק</span>}
-        {inBoard && !empty && (planMode === 'cards' || planMode === 'table') && <span className="wc">{words.toLocaleString('he-IL')} מילים בספר</span>}
+        {selWords > 0 && <span className="wc sel">{tx('{0} מילים מסומנות', selWords.toLocaleString(intlLocale()))}</span>}
+        {writeChapter && <span className="wc">{tx('{0} מילים בפרק', words.toLocaleString(intlLocale()))}</span>}
+        {inBoard && !empty && (planMode === 'cards' || planMode === 'table') && <span className="wc">{tx('{0} מילים בספר', words.toLocaleString(intlLocale()))}</span>}
         {book && !inBoard && !empty && (
-          <span className="wc" title="סטטיסטיקה בלבד">
-            {totalWords.toLocaleString('he-IL')} מילים בספר
+          <span className="wc" title={tx('סטטיסטיקה בלבד')}>
+            {tx('{0} מילים בספר', totalWords.toLocaleString(intlLocale()))}
           </span>
         )}
         {bookTr && (
-          <span className="wc" title={`בפרקים שיש להם מקור: ${bookTr.done} מתוך ${bookTr.total} פסקאות של המקור כבר מתורגמות (נתון בלבד)`}>
-            תורגם {bookTr.percent}% מהספר
+          <span className="wc" title={tx('בפרקים שיש להם מקור: {0} מתוך {1} פסקאות של המקור כבר מתורגמות (נתון בלבד)', bookTr.done, bookTr.total)}>
+            {tx('תורגם {0}% מהספר', bookTr.percent)}
           </span>
         )}
         {book && (
           <span>
-            {book.chapters.length} פרקים
-            {parts(book.outline).length > 0 && ` · ${parts(book.outline).length} חלקים`}
+            {tx('{0} פרקים', book.chapters.length)}
+            {parts(book.outline).length > 0 && tx(' · {0} חלקים', parts(book.outline).length)}
           </span>
         )}
-        <span className="zoom" role="group" aria-label="גודל התצוגה">
-          <button className="ib icon" title="הקטנה (Ctrl+מינוס)" aria-label="הקטנת התצוגה" disabled={zoom <= ZOOMS[0]} onClick={() => stepZoom(-1)}>
+        <span className="zoom" role="group" aria-label={tx('גודל התצוגה')}>
+          <button className="ib icon" title={tx('הקטנה (Ctrl+מינוס)')} aria-label={tx('הקטנת התצוגה')} disabled={zoom <= ZOOMS[0]} onClick={() => stepZoom(-1)}>
             <Icon name="minus" />
           </button>
-          <button className="ib zval" title="חזרה ל-100% (Ctrl+0)" onClick={() => setZoom(1)}>
+          <button className="ib zval" title={tx('חזרה ל-100% (Ctrl+0)')} onClick={() => setZoom(1)}>
             {Math.round(zoom * 100)}%
           </button>
-          <button className="ib icon" title="הגדלה (Ctrl+פלוס)" aria-label="הגדלת התצוגה" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => stepZoom(1)}>
+          <button className="ib icon" title={tx('הגדלה (Ctrl+פלוס)')} aria-label={tx('הגדלת התצוגה')} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => stepZoom(1)}>
             <Icon name="plus" />
           </button>
         </span>
@@ -1788,22 +1793,22 @@ export default function App() {
         <div className="menu" role="menu" style={{ top: Math.min(menu.y, window.innerHeight - 320), left: Math.max(8, menu.x - 200) }} onClick={(e) => e.stopPropagation()}>
           <button role="menuitem" onClick={() => (setRenamingId(menu.chapter.id), setMenu(null))}>
             <Icon name="rename" />
-            שינוי שם
+            {tx('שינוי שם')}
           </button>
           <button role="menuitem" onClick={() => (api.showFile(chapterPath(menu.chapter)), setMenu(null))}>
             <Icon name="folder" />
-            הצגה בתיקייה
+            {tx('הצגה בתיקייה')}
           </button>
           <div className="msep" />
           {/* feature 57: right-click > status > the list of statuses */}
           <div className={`msub${menu.x < 420 ? ' to-right' : ''}`}>
-            <button role="menuitem" aria-haspopup="menu" title="שינוי הסטטוס של הפרק">
+            <button role="menuitem" aria-haspopup="menu" title={tx('שינוי הסטטוס של הפרק')}>
               <i className={`dot st-${menu.chapter.status}`} />
-              סטטוס: {STATUS_LABELS[menu.chapter.status]}
+              {tx('סטטוס: {0}', STATUS_LABELS[menu.chapter.status])}
               <span className="grow" />
               <Icon name="chev" size={12} />
             </button>
-            <div className="submenu" role="menu" aria-label="סטטוס">
+            <div className="submenu" role="menu" aria-label={tx('סטטוס')}>
               {(Object.keys(STATUS_LABELS) as ChapterStatus[]).map((s) => (
                 <button key={s} role="menuitemradio" aria-checked={s === menu.chapter.status} onClick={() => (s !== menu.chapter.status && void updateMeta(menu.chapter.id, { status: s }), setMenu(null))}>
                   <i className={`dot st-${s}`} />
@@ -1823,24 +1828,24 @@ export default function App() {
           <button
             role="menuitemcheckbox"
             aria-checked={!!menu.chapter.noExport}
-            title="הפרק נשאר בעץ ובמאסטר, אבל לא נכנס למצב קריאה ולשום ייצוא (PDF, Word, ePub, כתב יד)"
+            title={tx('הפרק נשאר בעץ ובמאסטר, אבל לא נכנס למצב קריאה ולשום ייצוא (PDF, Word, ePub, כתב יד)')}
             onClick={() => (void updateMeta(menu.chapter.id, { noExport: !menu.chapter.noExport }), setMenu(null))}
           >
             <Icon name="export" />
-            {menu.chapter.noExport ? 'להחזיר לספר המיוצא' : 'לא בייצוא'}
+            {menu.chapter.noExport ? tx('להחזיר לספר המיוצא') : tx('לא בייצוא')}
           </button>
-          <button role="menuitem" disabled={!!exporting} title="PDF נוח לקריאה, עם מספר לכל שורה, כדי שהקורא יוכל להפנות למקום מדויק" onClick={() => (void exportBeta(menu.chapter), setMenu(null))}>
+          <button role="menuitem" disabled={!!exporting} title={tx('PDF נוח לקריאה, עם מספר לכל שורה, כדי שהקורא יוכל להפנות למקום מדויק')} onClick={() => (void exportBeta(menu.chapter), setMenu(null))}>
             <Icon name="pdf" />
-            ייצוא לקורא בטא (PDF)
+            {tx('ייצוא לקורא בטא (PDF)')}
           </button>
           <div className="msep" />
-          <button role="menuitem" title="חלק חדש שמתחיל בפרק הזה וכולל את הפרקים שאחריו" onClick={() => (partFromChapter(menu.chapter), setMenu(null))}>
+          <button role="menuitem" title={tx('חלק חדש שמתחיל בפרק הזה וכולל את הפרקים שאחריו')} onClick={() => (partFromChapter(menu.chapter), setMenu(null))}>
             <Icon name="part-plus" />
-            חלק חדש מהפרק הזה
+            {tx('חלק חדש מהפרק הזה')}
           </button>
           {parts(book.outline).length > 0 && (
             <>
-              <div className="mlabel">העברה לחלק</div>
+              <div className="mlabel">{tx('העברה לחלק')}</div>
               {parts(book.outline).map((p) => {
                 const here = p.children.includes(menu.chapter.id)
                 return (
@@ -1853,7 +1858,7 @@ export default function App() {
               {partOf(book.outline, menu.chapter.id) && (
                 <button role="menuitem" onClick={() => (moveToPart(menu.chapter, null), setMenu(null))}>
                   <Icon name="file" />
-                  הוצאה מהחלק
+                  {tx('הוצאה מהחלק')}
                 </button>
               )}
             </>
@@ -1861,7 +1866,7 @@ export default function App() {
           <div className="msep" />
           <button role="menuitem" className="danger" onClick={() => (setDialog({ kind: 'delete', chapter: menu.chapter }), setMenu(null))}>
             <Icon name="trash" />
-            מחיקת הפרק
+            {tx('מחיקת הפרק')}
           </button>
         </div>
       )}
@@ -1869,16 +1874,16 @@ export default function App() {
         <div className="menu" role="menu" style={{ top: Math.min(menu.y, window.innerHeight - 200), left: Math.max(8, menu.x - 200) }} onClick={(e) => e.stopPropagation()}>
           <button role="menuitem" onClick={() => (void openBeside({ kind: 'material', id: menu.material.id }), setMenu(null))}>
             <Icon name={KIND_ICON[menu.material.kind]} />
-            פתיחה
+            {tx('פתיחה')}
           </button>
           <button role="menuitem" onClick={() => (book && void api.showMaterialFile(book.path, menu.material.id), setMenu(null))}>
             <Icon name="folder" />
-            הצגה בתיקייה
+            {tx('הצגה בתיקייה')}
           </button>
           <div className="msep" />
           <button role="menuitem" className="danger" onClick={() => (setDialog({ kind: 'deleteMaterial', material: menu.material }), setMenu(null))}>
             <Icon name="trash" />
-            מחיקת הדף
+            {tx('מחיקת הדף')}
           </button>
         </div>
       )}
@@ -1886,29 +1891,29 @@ export default function App() {
         <div className="menu" role="menu" style={{ top: menu.y, left: Math.max(8, menu.x - 200) }} onClick={(e) => e.stopPropagation()}>
           <button role="menuitem" onClick={() => (setRenamingId(menu.part.id), setMenu(null))}>
             <Icon name="rename" />
-            שינוי שם החלק
+            {tx('שינוי שם החלק')}
           </button>
           <button role="menuitem" onClick={() => (void addChapter(menu.part.id), setMenu(null))}>
             <Icon name="plus" />
-            פרק חדש בחלק הזה
+            {tx('פרק חדש בחלק הזה')}
           </button>
           <div className="msep" />
           <button role="menuitem" className="danger" onClick={() => (setDialog({ kind: 'deletePart', part: menu.part }), setMenu(null))}>
             <Icon name="trash" />
-            הסרת החלק
+            {tx('הסרת החלק')}
           </button>
         </div>
       )}
 
       {dialog?.kind === 'titleStyle' && book && (
         <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && setDialog(null)}>
-          <div className="dialog title-style" role="dialog" aria-label="כותרות הפרקים" onKeyDown={(e) => e.key === 'Escape' && setDialog(null)}>
-            <h2>כותרות הפרקים</h2>
-            <p>חל על כל הפרקים: בעורך, במצב קריאה ובכל ייצוא. את שאר חלקי הספר מעצבים בדף "עימוד" שבמצב קריאה.</p>
+          <div className="dialog title-style" role="dialog" aria-label={tx('כותרות הפרקים')} onKeyDown={(e) => e.key === 'Escape' && setDialog(null)}>
+            <h2>{tx('כותרות הפרקים')}</h2>
+            <p>{tx('חל על כל הפרקים: בעורך, במצב קריאה ובכל ייצוא. את שאר חלקי הספר מעצבים בדף "עימוד" שבמצב קריאה.')}</p>
             <ElementStyleFields el="chapterTitle" layout={book.publish.layout} onChange={(patch) => void savePublish({ ...book.publish, layout: { ...book.publish.layout, ...patch } })} />
             <div className="actions">
               <button className="btn" onClick={() => setDialog(null)}>
-                סגירה
+                {tx('סגירה')}
               </button>
             </div>
           </div>
@@ -1916,13 +1921,13 @@ export default function App() {
       )}
       {dialog?.kind === 'paraStyles' && book && (
         <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && setDialog(null)}>
-          <div className="dialog title-style" role="dialog" aria-label="סגנונות הפסקה" onKeyDown={(e) => e.key === 'Escape' && setDialog(null)}>
-            <h2>סגנונות הפסקה</h2>
-            <p>איך נראים מכתב, שיר, ציטוט, שלט וכותרות בתוך הפרק. חל על כל הספר: בעורך, במצב קריאה ובכל ייצוא.</p>
+          <div className="dialog title-style" role="dialog" aria-label={tx('סגנונות הפסקה')} onKeyDown={(e) => e.key === 'Escape' && setDialog(null)}>
+            <h2>{tx('סגנונות הפסקה')}</h2>
+            <p>{tx('איך נראים מכתב, שיר, ציטוט, שלט וכותרות בתוך הפרק. חל על כל הספר: בעורך, במצב קריאה ובכל ייצוא.')}</p>
             <ElementsSection keys={TEXT_KEYS} initial={dialog.el} layout={book.publish.layout} onChange={(patch) => void savePublish({ ...book.publish, layout: { ...book.publish.layout, ...patch } })} />
             <div className="actions">
               <button className="btn" onClick={() => setDialog(null)}>
-                סגירה
+                {tx('סגירה')}
               </button>
             </div>
           </div>
@@ -1957,9 +1962,9 @@ export default function App() {
       {recovery && <RecoveryDialog items={recovery} show={show} onClose={() => (setRecovery(null), void refreshLibrary())} />}
       {dialog?.kind === 'delete' && (
         <ConfirmDialog
-          title={`למחוק את "${dialog.chapter.title}"?`}
-          text="קובץ הפרק יעבור לסל המחזור של Windows, ואפשר יהיה לשחזר אותו משם. שאר הפרקים יקבלו מספור חדש."
-          confirmLabel="מחיקה"
+          title={tx('למחוק את "{0}"?', dialog.chapter.title)}
+          text={tx('קובץ הפרק יעבור לסל המחזור של Windows, ואפשר יהיה לשחזר אותו משם. שאר הפרקים יקבלו מספור חדש.')}
+          confirmLabel={tx('מחיקה')}
           onCancel={() => setDialog(null)}
           onConfirm={() => deleteChapter(dialog.chapter)}
         />
@@ -1967,9 +1972,9 @@ export default function App() {
 
       {dialog?.kind === 'deleteMaterial' && (
         <ConfirmDialog
-          title={`למחוק את "${dialog.material.name}"?`}
-          text={`קובץ ה-Word של ה${KIND_ONE[dialog.material.kind]} יעבור לסל המחזור של Windows. התמונות שלו יישארו בלוח ההשראה, בלי שיוך.`}
-          confirmLabel="מחיקה"
+          title={tx('למחוק את "{0}"?', dialog.material.name)}
+          text={tx('קובץ ה-Word של ה{0} יעבור לסל המחזור של Windows. התמונות שלו יישארו בלוח ההשראה, בלי שיוך.', KIND_ONE[dialog.material.kind])}
+          confirmLabel={tx('מחיקה')}
           onCancel={() => setDialog(null)}
           onConfirm={() => void deleteMaterial(dialog.material)}
         />
@@ -1979,13 +1984,13 @@ export default function App() {
       )}
       {dialog?.kind === 'deletePart' && (
         <ConfirmDialog
-          title={`להסיר את החלק "${dialog.part.title}"?`}
+          title={tx('להסיר את החלק "{0}"?', dialog.part.title)}
           text={
             dialog.part.children.length
-              ? `רק החלוקה תוסר. ${dialog.part.children.length === 1 ? 'הפרק שבחלק נשאר' : `${dialog.part.children.length} הפרקים שבחלק נשארים`} בספר, באותו מקום ובאותו סדר. שום קובץ לא נמחק.`
-              : 'החלק ריק, ושום קובץ לא נמחק.'
+              ? tx('רק החלוקה תוסר. {0} בספר, באותו מקום ובאותו סדר. שום קובץ לא נמחק.', dialog.part.children.length === 1 ? tx('הפרק שבחלק נשאר') : tx('{0} הפרקים שבחלק נשארים', dialog.part.children.length))
+              : tx('החלק ריק, ושום קובץ לא נמחק.')
           }
-          confirmLabel="הסרה"
+          confirmLabel={tx('הסרה')}
           onCancel={() => setDialog(null)}
           onConfirm={() => removePart(dialog.part)}
         />

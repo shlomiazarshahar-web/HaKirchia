@@ -1,3 +1,4 @@
+import { tx } from '@shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { Book, Chapter, ChapterStatus } from '@shared/types'
 import { STATUS_LABELS } from '@shared/types'
@@ -40,11 +41,11 @@ export function Inspector({ book, chapter, onMeta, onShowFile, drafts, focusNote
   const src = book.sources?.[chapter.id]
   const tr = src ? translationProgress(paraCounts[chapter.id] ?? 1, src.paras) : null
   return (
-    <aside className="insp" aria-label="פרטי הפרק">
+    <aside className="insp" aria-label={tx('פרטי הפרק')}>
       <div className="isec">
-        <h3>על הפרק</h3>
+        <h3>{tx('על הפרק')}</h3>
         <label className="field">
-          סטטוס
+          {tx('סטטוס')}
           <select value={chapter.status} onChange={(e) => onMeta(chapter.id, { status: e.target.value as ChapterStatus })}>
             {(Object.keys(STATUS_LABELS) as ChapterStatus[]).map((s) => (
               <option key={s} value={s}>
@@ -54,7 +55,7 @@ export function Inspector({ book, chapter, onMeta, onShowFile, drafts, focusNote
           </select>
         </label>
         <label className="field">
-          תקציר (מופיע בלוח השעם)
+          {tx('תקציר (מופיע בלוח השעם)')}
           <textarea
             value={syn}
             dir="auto"
@@ -71,36 +72,36 @@ export function Inspector({ book, chapter, onMeta, onShowFile, drafts, focusNote
           />
         </label>
         <div className="field">
-          קובץ
+          {tx('קובץ')}
           <span className="mono">{[book.path, CHAPTERS_DIR, chapter.file].join(sep)}</span>
           <button className="btn ghost" onClick={onShowFile}>
-            הצגה בתיקייה
+            {tx('הצגה בתיקייה')}
           </button>
         </div>
       </div>
       {src && (
         <div className="isec">
-          <h3>תרגום</h3>
+          <h3>{tx('תרגום')}</h3>
           <div className="field">
-            מקור
+            {tx('מקור')}
             <span className="mono">
               {src.pdf}
-              {src.start ? ` · מעמוד ${src.start.page}` : ''}
-              {src.end ? ` עד עמוד ${src.end.page}` : ''}
+              {src.start ? tx(' · מעמוד {0}', src.start.page) : ''}
+              {src.end ? tx(' עד עמוד {0}', src.end.page) : ''}
             </span>
           </div>
           {tr ? (
-            <div className="field" title="סטטיסטיקה בלבד">
-              התקדמות
+            <div className="field" title={tx('סטטיסטיקה בלבד')}>
+              {tx('התקדמות')}
               <span className="pdf-progress wide">
                 <i style={{ width: `${tr.percent}%` }} />
                 <span>
-                  {tr.done} מתוך {tr.total} פסקאות · {tr.percent}%
+                  {tx('{0} מתוך {1} פסקאות · {2}%', tr.done, tr.total, tr.percent)}
                 </span>
               </span>
             </div>
           ) : (
-            <div className="field">ההתקדמות תיספר כשהמקור ייפתח בחלון התרגום</div>
+            <div className="field">{tx('ההתקדמות תיספר כשהמקור ייפתח בחלון התרגום')}</div>
           )}
         </div>
       )}

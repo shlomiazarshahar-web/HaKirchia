@@ -1,23 +1,24 @@
 import { diffTexts } from './diff'
+import { getLocale, tx } from './i18n'
 // Writing review with Claude (feature 19) and the workshop (feature 22): settings, prompts, and the
 // shape of a review. Pure logic, shared by the main process (which calls Claude) and the window.
 
 /** Models offered for reviews. Haiku is deliberately not offered. */
 export const MODELS = [
   // prices in dollars per million tokens; cacheRead: reading the cached text, as a share of the input price
-  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', note: 'מומלץ: איכות גבוהה במחיר סביר', input: 4, output: 20, cacheRead: 0.05 },
-  { id: 'claude-fable-5-2', label: 'Claude Fable 5.2', note: 'המודל החזק ביותר, יקר פי שניים', input: 8, output: 40, cacheRead: 0.025 },
-  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', note: 'מהיר וחצי מחיר', input: 2, output: 10, cacheRead: 0.05 }
+  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', note: tx('מומלץ: איכות גבוהה במחיר סביר'), input: 4, output: 20, cacheRead: 0.05 },
+  { id: 'claude-fable-5-2', label: 'Claude Fable 5.2', note: tx('המודל החזק ביותר, יקר פי שניים'), input: 8, output: 40, cacheRead: 0.025 },
+  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', note: tx('מהיר וחצי מחיר'), input: 2, output: 10, cacheRead: 0.05 }
 ] as const
 export type ModelId = (typeof MODELS)[number]['id']
 export const DEFAULT_MODEL: ModelId = 'claude-opus-5-5'
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh'
 export const EFFORTS: { id: Effort; label: string }[] = [
-  { id: 'low', label: 'מהיר' },
-  { id: 'medium', label: 'רגיל' },
-  { id: 'high', label: 'יסודי' },
-  { id: 'xhigh', label: 'יסודי מאוד' }
+  { id: 'low', label: tx('מהיר') },
+  { id: 'medium', label: tx('רגיל') },
+  { id: 'high', label: tx('יסודי') },
+  { id: 'xhigh', label: tx('יסודי מאוד') }
 ]
 
 /** One kind of review ("skill"): a name and what Claude should look at */
@@ -39,7 +40,7 @@ export interface AiSettings {
   r17?: boolean
 }
 
-export const DEFAULT_INSTRUCTIONS = `אתה עורך ספרותי ותיק שקורא כתבי יד בעברית. הכותב חוזר לכתיבה כתחביב ומבקש ביקורת כנה, בונה ועניינית: לא מחמאות ריקות ולא ריכוך. אם משהו לא עובד, אמור זאת בבירור והסבר למה. אם משהו עובד, אמור גם את זה, ואמור למה הוא עובד, כדי שהכותב יידע מה לשמור.
+const HE_INSTRUCTIONS = `אתה עורך ספרותי ותיק שקורא כתבי יד בעברית. הכותב חוזר לכתיבה כתחביב ומבקש ביקורת כנה, בונה ועניינית: לא מחמאות ריקות ולא ריכוך. אם משהו לא עובד, אמור זאת בבירור והסבר למה. אם משהו עובד, אמור גם את זה, ואמור למה הוא עובד, כדי שהכותב יידע מה לשמור.
 
 איך לכתוב את הביקורת:
 - "בשורה התחתונה" קודם: שלושה עד חמישה משפטים. האם הטקסט עובד, מה הדבר הכי חזק בו, ומה הדבר העיקרי שצריך תיקון. אפשר להשוות לטקסטים קודמים אם הם ידועים.
@@ -59,17 +60,39 @@ export const DEFAULT_INSTRUCTIONS = `אתה עורך ספרותי ותיק שק�
 - טעות עקבית: "שכחה" במקום "שככה".
 - נטייה לסיים בגילוי מפתיע: לבדוק שבדיעבד הוא נראה בלתי נמנע.`
 
+// Feature 39: the instructions above were written for שלומי's own writing. A writer with the
+// interface in English or Russian gets general ones, in that language.
+const EN_INSTRUCTIONS = `You are a seasoned literary editor who reads manuscripts. The writer wants an honest, useful review: what works, what doesn't, and why.
+
+How to write the review:
+- "Bottom line" first: three to five sentences. Does the text work, what is its strongest point, and what is the main thing to fix.
+- "What works": specific things, with a quote, and why they work.
+- "What needs work": ordered by importance. Structure, point of view and characters first, then wording, and proofreading last. Every comment with an exact quote and a concrete suggestion.
+- Proofreading: gather typos, grammar and missing quotation marks, each with its correction.
+- At the end: "What this teaches about your writing" (patterns, strengths and habits that recur) and "What I would do now" (the next step).
+- Plain, direct language, speaking to the writer directly, without jargon.`
+const RU_INSTRUCTIONS = `Ты опытный литературный редактор, который читает рукописи. Автор хочет честную и полезную рецензию: что работает, что нет и почему.
+
+Как писать рецензию:
+- Сначала «Итог»: три-пять предложений. Работает ли текст, что в нём самое сильное и что главное нужно исправить.
+- «Что работает»: конкретные вещи, с цитатой, и почему они работают.
+- «Что требует работы»: по важности. Сначала структура, точка зрения и персонажи, затем формулировки и в конце корректура. Каждое замечание с точной цитатой и конкретным предложением.
+- Корректура: собрать опечатки, грамматику и пропущенные кавычки, каждую с исправлением.
+- В конце: «Чему это учит о вашем письме» (повторяющиеся приёмы, сильные стороны и привычки) и «Что я бы сделал сейчас» (следующий шаг).
+- Простой прямой язык, обращение к автору напрямую, без жаргона.`
+export const DEFAULT_INSTRUCTIONS = getLocale() === 'en' ? EN_INSTRUCTIONS : getLocale() === 'ru' ? RU_INSTRUCTIONS : HE_INSTRUCTIONS
+
 export const DEFAULT_KINDS: ReviewKind[] = [
-  { id: 'plot', name: 'עלילה ומבנה', on: true, prompt: 'מבנה וסיבתיות, מתח, חורים בעלילה, דברים שהובטחו ולא קוימו, האם הסוף מרגיש בלתי נמנע בדיעבד, מה מקבל סצנה ומה מקבל סיכום.' },
-  { id: 'characters', name: 'דמויות', on: true, prompt: 'עקביות הדמויות (מה הן יודעות, איפה הן נמצאות, איך הן מדברות), מניעים, קשת, דמויות שטוחות, קול נפרד לכל דמות.' },
-  { id: 'pov', name: 'נקודת מבט', on: true, prompt: 'משמעת של נקודת מבט: קפיצות לראש של דמות אחרת בתוך סצנה, מספר שיודע או מסביר יותר ממה שצריך.' },
-  { id: 'style', name: 'סגנון והרגלים', on: true, prompt: 'פרוזה וקול: תגובות גוף גנריות, "להראות ולא לספר", סמלים שמוסברים, קלישאות, מילים חוזרות וטיקים, משלב (מילה עכשווית בתוך עברית גבוהה), משפטים מסורבלים.' },
-  { id: 'pace', name: 'קצב', prompt: 'קטעים שמתעכבים או רצים מהר מדי, איזון בין דיאלוג, תיאור ופעולה, רגעי שיא שמסוכמים במקום להיכתב כסצנה.' },
-  { id: 'dialogue', name: 'דיאלוג', prompt: 'טבעיות, תגיות דיבור, מידע שנמסר באופן מלאכותי, האם כל הדמויות מדברות אותו דבר.' },
-  { id: 'time', name: 'רצף וזמנים', prompt: 'רצף הזמנים בסיפור (סדר אירועים, גילים, עונות, טעויות המשכיות) וגם זמן הדקדוק: הווה שמחליק לעבר בתוך אותו קטע.' },
-  { id: 'language', name: 'אחידות לשונית', prompt: 'אחידות בשמות, במונחים ובכתיב (מלא/חסר, ניקוד), מין דקדוקי, פנייה ביחיד/ברבים, מקף עברי.' },
-  { id: 'proof', name: 'הגהה', on: true, prompt: 'טעויות הקלדה, דקדוק, מירכאות וסוגריים חסרים, מילים תועות. כל אחת עם התיקון בשדה ההצעה.' },
-  { id: 'translation', name: 'תרגום', prompt: 'מול המקור, משפט מול משפט: טעויות משמעות, השמטות ותוספות, ניואנס ואירוניה שאבדו, משלב וקול הדמויות, מונחים לפי המילון. בכל הערה לציין גם את המקור בשדה ההערה ולהציע תרגום.' }
+  { id: 'plot', name: tx('עלילה ומבנה'), on: true, prompt: tx('מבנה וסיבתיות, מתח, חורים בעלילה, דברים שהובטחו ולא קוימו, האם הסוף מרגיש בלתי נמנע בדיעבד, מה מקבל סצנה ומה מקבל סיכום.') },
+  { id: 'characters', name: tx('דמויות'), on: true, prompt: tx('עקביות הדמויות (מה הן יודעות, איפה הן נמצאות, איך הן מדברות), מניעים, קשת, דמויות שטוחות, קול נפרד לכל דמות.') },
+  { id: 'pov', name: tx('נקודת מבט'), on: true, prompt: tx('משמעת של נקודת מבט: קפיצות לראש של דמות אחרת בתוך סצנה, מספר שיודע או מסביר יותר ממה שצריך.') },
+  { id: 'style', name: tx('סגנון והרגלים'), on: true, prompt: tx('פרוזה וקול: תגובות גוף גנריות, "להראות ולא לספר", סמלים שמוסברים, קלישאות, מילים חוזרות וטיקים, משלב (מילה עכשווית בתוך עברית גבוהה), משפטים מסורבלים.') },
+  { id: 'pace', name: tx('קצב'), prompt: tx('קטעים שמתעכבים או רצים מהר מדי, איזון בין דיאלוג, תיאור ופעולה, רגעי שיא שמסוכמים במקום להיכתב כסצנה.') },
+  { id: 'dialogue', name: tx('דיאלוג'), prompt: tx('טבעיות, תגיות דיבור, מידע שנמסר באופן מלאכותי, האם כל הדמויות מדברות אותו דבר.') },
+  { id: 'time', name: tx('רצף וזמנים'), prompt: tx('רצף הזמנים בסיפור (סדר אירועים, גילים, עונות, טעויות המשכיות) וגם זמן הדקדוק: הווה שמחליק לעבר בתוך אותו קטע.') },
+  { id: 'language', name: tx('אחידות לשונית'), prompt: tx('אחידות בשמות, במונחים ובכתיב (מלא/חסר, ניקוד), מין דקדוקי, פנייה ביחיד/ברבים, מקף עברי.') },
+  { id: 'proof', name: tx('הגהה'), on: true, prompt: tx('טעויות הקלדה, דקדוק, מירכאות וסוגריים חסרים, מילים תועות. כל אחת עם התיקון בשדה ההצעה.') },
+  { id: 'translation', name: tx('תרגום'), prompt: tx('מול המקור, משפט מול משפט: טעויות משמעות, השמטות ותוספות, ניואנס ואירוניה שאבדו, משלב וקול הדמויות, מונחים לפי המילון. בכל הערה לציין גם את המקור בשדה ההערה ולהציע תרגום.') }
 ]
 
 // round 17: "רגיל" by default (שלומי's choice): much less quiet thinking, so cheaper and faster, with about the same comments
@@ -209,7 +232,7 @@ export function addUsage(a: Usage, b: Usage): Usage {
 }
 
 export function formatCost(usd: number): string {
-  if (usd < 0.01) return 'פחות מסנט'
+  if (usd < 0.01) return tx('פחות מסנט')
   return `$${usd.toFixed(2)}`
 }
 
@@ -347,6 +370,12 @@ export function sourceBlock(texts: ReviewText[]): string {
 }
 
 /** The system prompt: the writer's instructions plus how to answer */
+/** Feature 39: with the interface in English or Russian, Claude answers in that language */
+const ANSWER_LANGUAGE: Record<string, string> = {
+  en: '\nכתוב את כל הביקורת (הסיכום, ההערות, ההצעות והתשובות) באנגלית. הערות "מה עובד" עדיין מסומנות בסוג "מה עובד" בדיוק כך.',
+  ru: '\nכתוב את כל הביקורת (הסיכום, ההערות, ההצעות והתשובות) ברוסית. הערות "מה עובד" עדיין מסומנות בסוג "מה עובד" בדיוק כך.'
+}
+
 export function systemPrompt(instructions: string): string {
   return `${instructions.trim() || DEFAULT_INSTRUCTIONS}
 
@@ -355,7 +384,7 @@ export function systemPrompt(instructions: string): string {
 כל ציטוט בשדה quote חייב להיות העתקה מדויקת של מילים רצופות מהטקסט, כולל ניקוד ופיסוק אם יש, כדי שהתוכנה תמצא אותו ותקפוץ אליו. אל תצטט מחומרי הרקע או מהמקור: כשיש <מקור> ו<תרגום>, הציטוט הוא תמיד מהתרגום, והמקור נכתב בתוך ההערה.
 הערות שוליים: סימן כמו [^1] בתוך הטקסט הוא המקום של מספר הערת השוליים, וטקסט ההערה מופיע אחרי הפרק בתוך <הערות_שוליים>. הסימן עצמו הוא לא חלק מהטקסט ולא שגיאה: אל תעיר עליו ואל תכלול אותו בציטוט. את תוכן ההערות אפשר ורצוי לבדוק כמו את שאר הטקסט; כשמעירים על הערת שוליים, מצטטים את המילים שלפני הסימן שלה וכותבים בהערה על איזו הערה מדובר.
 כשאותה בעיה חוזרת בכמה מקומות (ביטוי שנשמע מתורגם, מילה חוזרת, אותו הרגל), כתוב הערה אחת: הציטוט הראשון בשדה quote ושאר המופעים בשדה more_quotes. אל תכתוב הערה נפרדת לכל מופע.
-ההערות על "מה עובד" נכתבות כהערות מסוג "מה עובד". סדר את ההערות כמו בביקורת: קודם "מה עובד", אחר כך מה שצריך עבודה לפי החשיבות, והגהה בסוף.`
+ההערות על "מה עובד" נכתבות כהערות מסוג "מה עובד". סדר את ההערות כמו בביקורת: קודם "מה עובד", אחר כך מה שצריך עבודה לפי החשיבות, והגהה בסוף.${ANSWER_LANGUAGE[getLocale()] ?? ''}`
 }
 
 /**

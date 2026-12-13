@@ -5,6 +5,7 @@
 // PaneFrame and PaneRow are generic on purpose: the translation screen (feature 12) will put a PDF
 // and the embedded Google Translate in the same kind of panes, with the same draggable borders.
 
+import { tx, intlLocale } from '@shared/i18n'
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import type { Editor } from '@tiptap/react'
 import type { Book, Chapter } from '@shared/types'
@@ -117,18 +118,18 @@ export function SplitView(props: Props) {
             head={
               <>
                 <Icon name={c.kind === 'master' ? 'master' : c.kind === 'alt' ? 'alt' : c.kind === 'pdf' ? 'pdf' : c.kind === 'web' ? 'globe' : c.kind === 'glossary' ? 'glossary' : c.kind === 'review' ? 'review' : c.kind === 'plan' ? 'grid' : mat ? KIND_ICON[mat.kind] : 'file'} />
-                <ContentPicker book={book} value={c} label={`מה מוצג בחלון ${i + 1}`} onChange={(v) => onLayout(setPaneContent(layout, i, v))} />
-                {c.kind === 'pdf' && pdfChapter && <small className="pstat">של {pdfChapter.title}</small>}
+                <ContentPicker book={book} value={c} label={tx('מה מוצג בחלון {0}', i + 1)} onChange={(v) => onLayout(setPaneContent(layout, i, v))} />
+                {c.kind === 'pdf' && pdfChapter && <small className="pstat">{tx('של {0}', pdfChapter.title)}</small>}
                 {shown[pane.key] !== undefined && (c.kind === 'chapter' || c.kind === 'master' || c.kind === 'alt') && (
                   <small className="pstat" title={ch ? ch.file : undefined}>
-                    {shown[pane.key].toLocaleString('he-IL')} מילים{c.kind === 'master' ? ' בספר' : ''}
+                    {tx('{0} מילים{1}', shown[pane.key].toLocaleString(intlLocale()), c.kind === 'master' ? tx(' בספר') : '')}
                   </small>
                 )}
               </>
             }
             drawer={
               ch && props.infoKey === pane.key ? (
-                <PaneDrawer label={`על הפרק: ${ch.title}`} onClose={() => props.onInfo(null)}>
+                <PaneDrawer label={tx('על הפרק: {0}', ch.title)} onClose={() => props.onInfo(null)}>
                   {props.renderInfo(ch)}
                 </PaneDrawer>
               ) : null
@@ -140,8 +141,8 @@ export function SplitView(props: Props) {
                     className="ib icon"
                     data-drawer-toggle={pane.key}
                     aria-pressed={props.infoKey === pane.key}
-                    title="על הפרק: סטטוס, תקציר והערות (Ctrl+Shift+I)"
-                    aria-label="על הפרק"
+                    title={tx('על הפרק: סטטוס, תקציר והערות (Ctrl+Shift+I)')}
+                    aria-label={tx('על הפרק')}
                     onClick={() => props.onInfo(props.infoKey === pane.key ? null : pane.key)}
                   >
                     <Icon name="info" />
@@ -149,20 +150,20 @@ export function SplitView(props: Props) {
                 )}
                 {n < MAX_PANES && (
                   <>
-                    <button className="ib icon" title="פיצול החלון לשניים, זה לצד זה" aria-label="פיצול לצד" onClick={() => onLayout(splitPane(layout, i, nextContent(layout, book, i), 'h'))}>
+                    <button className="ib icon" title={tx('פיצול החלון לשניים, זה לצד זה')} aria-label={tx('פיצול לצד')} onClick={() => onLayout(splitPane(layout, i, nextContent(layout, book, i), 'h'))}>
                       <Icon name="split-h" />
                     </button>
-                    <button className="ib icon" title="פיצול החלון לשניים, זה מעל זה" aria-label="פיצול למטה" onClick={() => onLayout(splitPane(layout, i, nextContent(layout, book, i), 'v'))}>
+                    <button className="ib icon" title={tx('פיצול החלון לשניים, זה מעל זה')} aria-label={tx('פיצול למטה')} onClick={() => onLayout(splitPane(layout, i, nextContent(layout, book, i), 'v'))}>
                       <Icon name="split-v" />
                     </button>
                   </>
                 )}
                 {i < n - 1 && (
-                  <button className="ib icon" title="החלפת מקום עם החלון הבא" aria-label="החלפת מקום עם החלון הבא" onClick={() => onLayout(swapPanes(layout, i, i + 1))}>
+                  <button className="ib icon" title={tx('החלפת מקום עם החלון הבא')} aria-label={tx('החלפת מקום עם החלון הבא')} onClick={() => onLayout(swapPanes(layout, i, i + 1))}>
                     <Icon name="swap" />
                   </button>
                 )}
-                <button className="ib icon" title={n > 1 ? 'סגירת החלון (Ctrl+Shift+X)' : 'זה החלון היחיד'} aria-label="סגירת החלון" disabled={n <= 1} onClick={() => onLayout(closePane(layout, i))}>
+                <button className="ib icon" title={n > 1 ? tx('סגירת החלון (Ctrl+Shift+X)') : tx('זה החלון היחיד')} aria-label={tx('סגירת החלון')} disabled={n <= 1} onClick={() => onLayout(closePane(layout, i))}>
                   <Icon name="close" />
                 </button>
               </>
@@ -263,7 +264,7 @@ function ContentPicker({ book, value, label, onChange }: { book: Book; value: Pa
     <select
       className="ppick"
       aria-label={label}
-      title="בחירת מה להציג בחלון הזה"
+      title={tx('בחירת מה להציג בחלון הזה')}
       value={
         value.kind === 'master' || value.kind === 'pdf' || value.kind === 'web' || value.kind === 'glossary' || value.kind === 'review' || value.kind === 'plan'
           ? value.kind
@@ -287,21 +288,21 @@ function ContentPicker({ book, value, label, onChange }: { book: Book; value: Pa
       }}
     >
       <option value="master">{MASTER_LABEL}</option>
-      <option value="plan">תכנון: כרטיסים או ציר זמן</option>
-      <option value="review">ביקורת כתיבה (Claude)</option>
-      <optgroup label="תרגום">
-        <option value="pdf">המקור (PDF) של הפרק</option>
-        <option value="web">גוגל תרגום</option>
+      <option value="plan">{tx('תכנון: כרטיסים או ציר זמן')}</option>
+      <option value="review">{tx('ביקורת כתיבה (Claude)')}</option>
+      <optgroup label={tx('תרגום')}>
+        <option value="pdf">{tx('המקור (PDF) של הפרק')}</option>
+        <option value="web">{tx('גוגל תרגום')}</option>
       </optgroup>
-      {loose.length > 0 && <optgroup label="פרקים">{loose}</optgroup>}
+      {loose.length > 0 && <optgroup label={tx('פרקים')}>{loose}</optgroup>}
       {groups}
-      <optgroup label="חומרי רקע">
-        <option value="glossary">מילון מונחים ושמות</option>
+      <optgroup label={tx('חומרי רקע')}>
+        <option value="glossary">{tx('מילון מונחים ושמות')}</option>
       </optgroup>
       {MATERIAL_KINDS.map((k) => {
         const list = materialsOf(book.materials ?? [], k)
         return list.length ? (
-          <optgroup key={k} label={`חומרי רקע: ${KIND_LABEL[k]}`}>
+          <optgroup key={k} label={tx('חומרי רקע: {0}', KIND_LABEL[k])}>
             {list.map((m) => (
               <option key={m.id} value={`m:${m.id}`}>
                 {m.name}
@@ -311,7 +312,7 @@ function ContentPicker({ book, value, label, onChange }: { book: Book; value: Pa
         ) : null
       })}
       {(book.alts ?? []).length > 0 && (
-        <optgroup label="טיוטות חלופיות">
+        <optgroup label={tx('טיוטות חלופיות')}>
           {(book.alts ?? []).map((a) => (
             <option key={a.id} value={`a:${a.id}`}>
               {a.name} ({byId.get(a.chapterId)?.title ?? ''})
@@ -388,7 +389,7 @@ export function PaneFrame({
         {children}
         {drawer}
       </div>
-      {dropOn && <div className="pdrop">שחררו כאן כדי לפתוח בחלון הזה</div>}
+      {dropOn && <div className="pdrop">{tx('שחררו כאן כדי לפתוח בחלון הזה')}</div>}
     </section>
   )
 }
@@ -484,9 +485,9 @@ export function PaneArea({ tree, onTree, only = null, children }: { tree: PaneNo
             className={`prz ${b.dir}`}
             role="separator"
             aria-orientation={b.dir === 'h' ? 'vertical' : 'horizontal'}
-            aria-label={b.dir === 'h' ? 'גבול בין חלונות, גרירה משנה את הרוחב' : 'גבול בין חלונות, גרירה משנה את הגובה'}
+            aria-label={b.dir === 'h' ? tx('גבול בין חלונות, גרירה משנה את הרוחב') : tx('גבול בין חלונות, גרירה משנה את הגובה')}
             tabIndex={0}
-            title={b.dir === 'h' ? 'גרירה לשינוי הרוחב. לחיצה כפולה: חלוקה שווה' : 'גרירה לשינוי הגובה. לחיצה כפולה: חלוקה שווה'}
+            title={b.dir === 'h' ? tx('גרירה לשינוי הרוחב. לחיצה כפולה: חלוקה שווה') : tx('גרירה לשינוי הגובה. לחיצה כפולה: חלוקה שווה')}
             style={b.dir === 'h' ? { insetInlineStart: pct(b.x), top: pct(b.y), height: pct(b.h) } : { insetInlineStart: pct(b.x), top: pct(b.y), width: pct(b.w) }}
             onPointerDown={begin(b)}
             onPointerMove={move}

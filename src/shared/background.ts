@@ -8,21 +8,22 @@
 //   השראה/…                                                          inspiration images
 // Everything else (names, fields, glossary, timeline, which image belongs where) is in the book's manifest.
 
+import { tx } from './i18n'
 import { NIQQUD_CLASS } from './hebrew'
 import { findInText, type SearchOptions } from './search'
 
 export type MaterialKind = 'character' | 'place' | 'research'
 export const MATERIAL_KINDS: MaterialKind[] = ['character', 'place', 'research']
 /** Group names in the binder, and folder names on disk */
-export const KIND_LABEL: Record<MaterialKind, string> = { character: 'דמויות', place: 'מקומות', research: 'מחקר' }
-export const KIND_ONE: Record<MaterialKind, string> = { character: 'דמות', place: 'מקום', research: 'דף מחקר' }
-export const KIND_NEW: Record<MaterialKind, string> = { character: 'דמות חדשה', place: 'מקום חדש', research: 'דף מחקר חדש' }
+export const KIND_LABEL: Record<MaterialKind, string> = { character: tx('דמויות'), place: tx('מקומות'), research: tx('מחקר') }
+export const KIND_ONE: Record<MaterialKind, string> = { character: tx('דמות'), place: tx('מקום'), research: tx('דף מחקר') }
+export const KIND_NEW: Record<MaterialKind, string> = { character: tx('דמות חדשה'), place: tx('מקום חדש'), research: tx('דף מחקר חדש') }
 export const KIND_ICON: Record<MaterialKind, string> = { character: 'person', place: 'place', research: 'research' }
 /** Fields a new page starts with (the writer can rename, remove or add) */
 export const DEFAULT_FIELDS: Record<MaterialKind, string[]> = {
-  character: ['גיל', 'מראה', 'מה היא רוצה', 'קשרים'],
-  place: ['איפה', 'תקופה', 'איך זה נראה'],
-  research: ['מקור']
+  character: [tx('גיל'), tx('מראה'), tx('מה היא רוצה'), tx('קשרים')],
+  place: [tx('איפה'), tx('תקופה'), tx('איך זה נראה')],
+  research: [tx('מקור')]
 }
 
 export const MATERIALS_DIR = 'חומרי רקע'

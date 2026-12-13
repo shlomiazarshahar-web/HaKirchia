@@ -1,12 +1,14 @@
 // Spell checking (Hebrew + English, Hunspell dictionaries built into Electron) with a personal
 // dictionary for names and invented words, and the right-click menu with suggestions.
+import { getLocale, tx } from '../shared/i18n'
 import { app, Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
 import { promises as fs, readFileSync } from 'fs'
 import { join } from 'path'
 import type { SpellStatus } from '../shared/types'
 import { getSettings, updateSettings } from './settings'
 
-const LANGS = ['he', 'he-IL', 'en-US']
+// feature 39: a Russian interface also checks Russian
+const LANGS = [...(getLocale() === 'ru' ? ['ru'] : []), 'he', 'he-IL', 'en-US']
 const dictFile = () => join(app.getPath('userData'), 'מילון אישי.txt')
 const failed = new Set<string>()
 let words: string[] = []
@@ -61,10 +63,10 @@ export function setupSpellcheck(win: BrowserWindow): void {
     if (p.misspelledWord) {
       const sugg = p.dictionarySuggestions.slice(0, 7)
       if (sugg.length) for (const s of sugg) items.push({ label: s, click: () => win.webContents.replaceMisspelling(s) })
-      else items.push({ label: 'אין הצעות', enabled: false })
+      else items.push({ label: tx('אין הצעות'), enabled: false })
       items.push(
         { type: 'separator' },
-        { label: `הוספת "${p.misspelledWord}" למילון האישי`, click: () => addWord(win, p.misspelledWord) },
+        { label: tx('הוספת "{0}" למילון האישי', p.misspelledWord), click: () => addWord(win, p.misspelledWord) },
         { type: 'separator' }
       )
     }
@@ -73,19 +75,19 @@ export function setupSpellcheck(win: BrowserWindow): void {
       const selWord = p.selectionText.trim()
       const word = selWord && !/\s/.test(selWord) ? selWord : !selWord && Date.now() - ctxWord.at < 1500 ? ctxWord.word : ''
       if (word && word.length <= 30) {
-        items.push({ label: `מילים נרדפות ל"${word}"…`, accelerator: 'Shift+F7', click: () => win.webContents.send('context:synonyms') }, { type: 'separator' })
+        items.push({ label: tx('מילים נרדפות ל"{0}"…', word), accelerator: 'Shift+F7', click: () => win.webContents.send('context:synonyms') }, { type: 'separator' })
       }
     }
     const f = p.editFlags
     if (p.isEditable) {
       items.push(
-        { label: 'גזירה', role: 'cut', enabled: f.canCut },
-        { label: 'העתקה', role: 'copy', enabled: f.canCopy },
-        { label: 'הדבקה', role: 'paste', enabled: f.canPaste },
+        { label: tx('גזירה'), role: 'cut', enabled: f.canCut },
+        { label: tx('העתקה'), role: 'copy', enabled: f.canCopy },
+        { label: tx('הדבקה'), role: 'paste', enabled: f.canPaste },
         { type: 'separator' },
-        { label: 'בחירת הכול', role: 'selectAll' }
+        { label: tx('בחירת הכול'), role: 'selectAll' }
       )
-    } else if (p.selectionText) items.push({ label: 'העתקה', role: 'copy' })
+    } else if (p.selectionText) items.push({ label: tx('העתקה'), role: 'copy' })
     // Background materials (round 7): a page or a glossary entry from the selected words
     const sel = p.selectionText.trim().replace(/\s+/g, ' ')
     if (sel && sel.length <= 80 && !p.selectionText.includes('\n')) {
@@ -94,16 +96,16 @@ export function setupSpellcheck(win: BrowserWindow): void {
       if (items.length) items.push({ type: 'separator' })
       items.push(
         {
-          label: `דף רקע חדש: "${short}"`,
+          label: tx('דף רקע חדש: "{0}"', short),
           submenu: [
-            { label: 'דמות', click: send('character') },
-            { label: 'מקום', click: send('place') },
-            { label: 'דף מחקר', click: send('research') }
+            { label: tx('דמות'), click: send('character') },
+            { label: tx('מקום'), click: send('place') },
+            { label: tx('דף מחקר'), click: send('research') }
           ]
         },
         p.isEditable
-          ? { label: `הוספה למילון המונחים`, click: send('term') }
-          : { label: `הוספה למילון המונחים (כמונח במקור)`, click: send('original') }
+          ? { label: tx('הוספה למילון המונחים'), click: send('term') }
+          : { label: tx('הוספה למילון המונחים (כמונח במקור)'), click: send('original') }
       )
     }
     // Feature 65: a hint planted here, or the payoff of one (any length of marked words, in a chapter)
@@ -111,7 +113,7 @@ export function setupSpellcheck(win: BrowserWindow): void {
       const quote = p.selectionText.replace(/\s+/g, ' ').trim().slice(0, 400)
       const send = (kind: string) => () => win.webContents.send('context:background', kind, quote)
       if (items.length) items.push({ type: 'separator' })
-      items.push({ label: 'שתילת רמז כאן', click: send('setup') }, { label: 'התשלום של רמז…', click: send('payoff') })
+      items.push({ label: tx('שתילת רמז כאן'), click: send('setup') }, { label: tx('התשלום של רמז…'), click: send('payoff') })
     }
     if (items.length) Menu.buildFromTemplate(items).popup({ window: win })
   })

@@ -403,6 +403,9 @@ body { background: #dde3e0; overflow: hidden; }
 .qstyle:has(input:checked) { border-color: var(--w-accent); background: var(--w-soft); color: var(--w-ink); }
 .qstyle input { position: absolute; opacity: 0; pointer-events: none; }
 .qstyle:has(input:focus-visible) { outline: 2px solid var(--w-accent); outline-offset: 1px; }
+.langs { grid-template-columns: repeat(3, 1fr); }
+button.qstyle { background: none; font: inherit; font-size: 13px; }
+button.qstyle[aria-checked='true'] { border-color: var(--w-accent); background: var(--w-soft); color: var(--w-ink); }
 .qs-sample { font-family: var(--editor-font); font-size: 20px; color: var(--w-ink); }
 .set-row { display: flex; align-items: baseline; gap: 8px; font-size: 13.5px; cursor: pointer; flex-wrap: wrap; }
 .set-ex { font-size: 12px; color: var(--w-muted); font-family: var(--editor-font); }
@@ -1713,3 +1716,7 @@ g.sp-arc.paid circle { fill: var(--w-accent); }
 .set-tabs button.on { color: var(--w-ink); font-weight: 600; border-bottom-color: var(--w-accent); }
 .set-tabs button:focus-visible { outline: 2px solid var(--w-accent); outline-offset: -2px; }
 .set-tabs + section { border-top: none !important; padding-top: 0 !important; }
+
+/* Feature 39: the interface font (Assistant) has no Cyrillic letters, so the Russian interface uses
+   the Windows interface font for all its text instead of mixing two fonts in one sentence. */
+:root[lang='ru'] { --w-ui: 'Segoe UI', 'Assistant', 'Heebo', sans-serif; }

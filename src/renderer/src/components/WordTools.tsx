@@ -1,4 +1,5 @@
 // Round 10, "כלי כתיבה בעברית": the synonyms panel (43) and automatic niqqud in the niqqud panel (55).
+import { tx } from '@shared/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import { niqqudChanges, type SynonymSense } from '@shared/wordtools'
@@ -43,7 +44,7 @@ function SynonymsPanel({ target }: { target: SynonymTarget }) {
     void api.synonyms(target.word, target.sentence).then((r) => {
       if (!alive) return
       if (r.ok) setSenses(r.value ?? [])
-      else setErr(r.error ?? 'לא הצלחתי להביא מילים נרדפות')
+      else setErr(r.error ?? tx('לא הצלחתי להביא מילים נרדפות'))
     })
     return () => {
       alive = false
@@ -60,35 +61,35 @@ function SynonymsPanel({ target }: { target: SynonymTarget }) {
   }
 
   return (
-    <Popover anchor={null} at={at} label={`מילים נרדפות ל${target.word}`} width={340} onClose={closeSynonyms}>
+    <Popover anchor={null} at={at} label={tx('מילים נרדפות ל{0}', target.word)} width={340} onClose={closeSynonyms}>
       <div className="synpanel">
         <div className="lp-h">
-          מילים נרדפות ל<span className="syn-word">"{target.word}"</span>
+          {tx('מילים נרדפות ל')}<span className="syn-word">"{target.word}"</span>
         </div>
         {!key.has && (
           <>
-            <p className="lp-note">המילים הנרדפות מגיעות מ־Claude, עם מפתח ה־API של ביקורת הכתיבה. עדיין לא הוגדר מפתח.</p>
+            <p className="lp-note">{tx('המילים הנרדפות מגיעות מ־Claude, עם מפתח ה־API של ביקורת הכתיבה. עדיין לא הוגדר מפתח.')}</p>
             <button className="btn ghost" onClick={() => setAiOpen(true)}>
-              הגדרת מפתח…
+              {tx('הגדרת מפתח…')}
             </button>
           </>
         )}
-        {key.has && !senses && !err && <div className="lp-note syn-wait">מחפש מילים נרדפות…</div>}
+        {key.has && !senses && !err && <div className="lp-note syn-wait">{tx('מחפש מילים נרדפות…')}</div>}
         {err && (
           <>
             <div className="err">{err}</div>
             <button className="btn ghost" onClick={() => setTick((n) => n + 1)}>
-              לנסות שוב
+              {tx('לנסות שוב')}
             </button>
           </>
         )}
-        {senses && !senses.length && <div className="lp-note">לא נמצאו מילים נרדפות.</div>}
+        {senses && !senses.length && <div className="lp-note">{tx('לא נמצאו מילים נרדפות.')}</div>}
         {senses?.map((s, i) => (
           <div key={i} className="syn-sense">
             {s.meaning && <div className="fp-sub">{s.meaning}</div>}
             <div className="syn-words">
               {s.words.map((w) => (
-                <button key={w.w} className="syn-w" title={w.note ? `${w.w} (${w.note})` : `החלפה ב"${w.w}"`} onMouseDown={(e) => e.preventDefault()} onClick={() => replace(w.w)}>
+                <button key={w.w} className="syn-w" title={w.note ? `${w.w} (${w.note})` : tx('החלפה ב"{0}"', w.w)} onMouseDown={(e) => e.preventDefault()} onClick={() => replace(w.w)}>
                   {w.w}
                   {w.note && <small>{w.note}</small>}
                 </button>
@@ -96,7 +97,7 @@ function SynonymsPanel({ target }: { target: SynonymTarget }) {
             </div>
           </div>
         ))}
-        {senses && senses.length > 0 && <div className="lp-note">לחיצה על מילה מחליפה אותה בטקסט. Ctrl+Z מחזיר.</div>}
+        {senses && senses.length > 0 && <div className="lp-note">{tx('לחיצה על מילה מחליפה אותה בטקסט. Ctrl+Z מחזיר.')}</div>}
       </div>
       {aiOpen && <AiSettingsDialog onClose={() => setAiOpen(false)} />}
     </Popover>
@@ -129,8 +130,8 @@ export function AutoNiqqud({ editor }: { editor: Editor }) {
 
   const run = async (by: 'dicta' | 'claude') => {
     const map = textForNiqqud(editor.state)
-    if (!/[א-ת]/.test(map.text)) return setErr('אין כאן טקסט עברי לנקד. אפשר לסמן קטע, או לעמוד בפסקה.')
-    if (map.text.length > 20000) return setErr('הקטע ארוך מדי לניקוד בבת אחת. אפשר לסמן חלק ממנו.')
+    if (!/[א-ת]/.test(map.text)) return setErr(tx('אין כאן טקסט עברי לנקד. אפשר לסמן קטע, או לעמוד בפסקה.'))
+    if (map.text.length > 20000) return setErr(tx('הקטע ארוך מדי לניקוד בבת אחת. אפשר לסמן חלק ממנו.'))
     setBusy(true)
     setErr(null)
     setNote(null)
@@ -138,14 +139,14 @@ export function AutoNiqqud({ editor }: { editor: Editor }) {
     setPicked(null)
     const r = await api.nakdan(map.text, by)
     setBusy(false)
-    if (!r.ok || !r.value) return setErr(r.error ?? 'הניקוד לא הצליח')
+    if (!r.ok || !r.value) return setErr(r.error ?? tx('הניקוד לא הצליח'))
     // the text may have changed while waiting: give niqqud only if it is still the same
     const now = textForNiqqud(editor.state)
-    if (now.text !== map.text) return setErr('הטקסט השתנה בזמן הניקוד. אפשר ללחוץ שוב.')
+    if (now.text !== map.text) return setErr(tx('הטקסט השתנה בזמן הניקוד. אפשר ללחוץ שוב.'))
     const changes = niqqudChanges(map.text, r.value)
     const placed = applyNiqqud(editor, map, changes)
     setWords(placed)
-    setNote(changes.length ? `נוקדו ${changes.length} מילים${by === 'claude' ? ' (על ידי Claude)' : ''}. Ctrl+Z מחזיר.` : 'לא היה מה לנקד.')
+    setNote(changes.length ? tx('נוקדו {0} מילים{1}. Ctrl+Z מחזיר.', changes.length, by === 'claude' ? tx(' (על ידי Claude)') : '') : tx('לא היה מה לנקד.'))
   }
 
   const choose = (i: number, option: string) => {
@@ -162,19 +163,19 @@ export function AutoNiqqud({ editor }: { editor: Editor }) {
 
   return (
     <div className="nq-auto">
-      <div className="fp-sub">ניקוד אוטומטי</div>
+      <div className="fp-sub">{tx('ניקוד אוטומטי')}</div>
       <div className="nq-row">
         <button className="btn" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={() => void run('dicta')}>
-          {busy ? 'מנקד…' : 'נקד אוטומטית'}
+          {busy ? tx('מנקד…') : tx('נקד אוטומטית')}
         </button>
-        <span className="lp-note">הטקסט המסומן, או הפסקה שבה הסמן. בעזרת הנקדן של דיקטה, צריך אינטרנט.</span>
+        <span className="lp-note">{tx('הטקסט המסומן, או הפסקה שבה הסמן. בעזרת הנקדן של דיקטה, צריך אינטרנט.')}</span>
       </div>
       {err && (
         <div className="err">
           {err}
           {key.has && !busy && (
             <button className="ib" onMouseDown={(e) => e.preventDefault()} onClick={() => void run('claude')}>
-              לנקד עם Claude במקום
+              {tx('לנקד עם Claude במקום')}
             </button>
           )}
         </div>
@@ -182,7 +183,7 @@ export function AutoNiqqud({ editor }: { editor: Editor }) {
       {note && <div className="lp-note">{note}</div>}
       {words.length > 0 && (
         <div className="nq-amb">
-          <div className="fp-sub">מילים עם יותר מקריאה אחת ({words.length}). לחיצה מראה את המילה בטקסט ואת האפשרויות:</div>
+          <div className="fp-sub">{tx('מילים עם יותר מקריאה אחת ({0}). לחיצה מראה את המילה בטקסט ואת האפשרויות:', words.length)}</div>
           <div className="nq-amb-list">
             {words.map((w, i) => (
               <button key={i} className={`chip nq-amb-w${picked === i ? ' on' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => show(i)}>
@@ -191,7 +192,7 @@ export function AutoNiqqud({ editor }: { editor: Editor }) {
             ))}
           </div>
           {picked !== null && words[picked] && (
-            <div className="nq-amb-opts" role="listbox" aria-label="קריאות אפשריות">
+            <div className="nq-amb-opts" role="listbox" aria-label={tx('קריאות אפשריות')}>
               {words[picked].options.map((o) => (
                 <button key={o} className={`syn-w${o === words[picked].text ? ' on' : ''}`} role="option" aria-selected={o === words[picked].text} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(picked, o)}>
                   {o}

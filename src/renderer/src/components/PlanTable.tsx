@@ -3,6 +3,7 @@
 // writer's own. Sorting by a column is only a way to look; dragging rows (unsorted) changes the
 // order like dragging cards. With a trial order (feature 61) the rows are the trial.
 
+import { tx, intlLocale } from '@shared/i18n'
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import type { Book, Chapter, ChapterStatus, OutlineNode, PartNode } from '@shared/types'
 import { STATUS_LABELS } from '@shared/types'
@@ -19,12 +20,12 @@ import { EditField, IDEA_DRAG_TYPE } from './IdeasPile'
 
 type ColKey = 'synopsis' | 'status' | 'labels' | 'words' | 'when' | 'people' | `c:${string}`
 const BUILT_IN: [ColKey, string, string][] = [
-  ['synopsis', 'תקציר', 'התקציר של הפרק (אותו תקציר שבכרטיס)'],
-  ['status', 'סטטוס', ''],
-  ['labels', 'תוויות', 'תוויות הצבע של הפרק'],
-  ['words', 'מילים', 'מספר המילים בפרק (נתון בלבד)'],
-  ['when', 'מתי בעלילה', 'מתי הפרק קורה בסיפור עצמו (למשל "אביב 1947"), לפי האירועים בציר הזמן שקישרתם אליו. נכתב בציר הזמן, לא כאן'],
-  ['people', 'דמויות', 'הדמויות מחומרי הרקע שמוזכרות בטקסט של הפרק']
+  ['synopsis', tx('תקציר'), tx('התקציר של הפרק (אותו תקציר שבכרטיס)')],
+  ['status', tx('סטטוס'), ''],
+  ['labels', tx('תוויות'), tx('תוויות הצבע של הפרק')],
+  ['words', tx('מילים'), tx('מספר המילים בפרק (נתון בלבד)')],
+  ['when', tx('מתי בעלילה'), tx('מתי הפרק קורה בסיפור עצמו (למשל "אביב 1947"), לפי האירועים בציר הזמן שקישרתם אליו. נכתב בציר הזמן, לא כאן')],
+  ['people', tx('דמויות'), tx('הדמויות מחומרי הרקע שמוזכרות בטקסט של הפרק')]
 ]
 const HIDDEN_KEY = 'hakirchia.table.hidden'
 const STATUSES = Object.keys(STATUS_LABELS) as ChapterStatus[]
@@ -83,7 +84,7 @@ export function PlanTable({ book, modeSwitch, barExtra, trialFrom, onOpen, onMet
   }, [])
 
   const cols = book.tableColumns ?? []
-  const allCols: [ColKey, string, string][] = [...BUILT_IN, ...cols.map((c): [ColKey, string, string] => [`c:${c.id}`, c.name, 'עמודה שלך'])]
+  const allCols: [ColKey, string, string][] = [...BUILT_IN, ...cols.map((c): [ColKey, string, string] => [`c:${c.id}`, c.name, tx('עמודה שלך')])]
   const shown = allCols.filter(([k]) => !hidden.has(k))
   // a sort on a column that went away (hidden or removed) is dropped
   useEffect(() => {
@@ -166,12 +167,12 @@ export function PlanTable({ book, modeSwitch, barExtra, trialFrom, onOpen, onMet
   const cell = (ch: Chapter, key: ColKey) => {
     switch (key) {
       case 'synopsis':
-        return editCell(ch, 'synopsis', ch.synopsis, 'במה עוסק הפרק?', `התקציר של ${ch.title}`, (synopsis) => onMeta(ch.id, { synopsis }))
+        return editCell(ch, 'synopsis', ch.synopsis, tx('במה עוסק הפרק?'), tx('התקציר של {0}', ch.title), (synopsis) => onMeta(ch.id, { synopsis }))
       case 'status':
         return (
           <label className="t-status" style={{ color: `var(--s-${ch.status})` }}>
             <i className={`dot st-${ch.status}`} />
-            <select value={ch.status} aria-label={`הסטטוס של ${ch.title}`} onChange={(e) => onMeta(ch.id, { status: e.target.value as ChapterStatus })}>
+            <select value={ch.status} aria-label={tx('הסטטוס של {0}', ch.title)} onChange={(e) => onMeta(ch.id, { status: e.target.value as ChapterStatus })}>
               {STATUSES.map((s) => (
                 <option key={s} value={s}>
                   {STATUS_LABELS[s]}
@@ -183,7 +184,7 @@ export function PlanTable({ book, modeSwitch, barExtra, trialFrom, onOpen, onMet
       case 'labels': {
         const ls = chapterLabels(ch.labels, book.labels ?? [])
         return (
-          <button className="t-labels" title="תוויות: לחיצה פותחת את התפריט של הפרק" onClick={(e) => onContextMenu(ch, e.clientX, e.clientY)}>
+          <button className="t-labels" title={tx('תוויות: לחיצה פותחת את התפריט של הפרק')} onClick={(e) => onContextMenu(ch, e.clientX, e.clientY)}>
             {ls.length ? (
               ls.map((l) => (
                 <span key={l.id} className={`lchip lc-${l.color}`}>
@@ -197,10 +198,10 @@ export function PlanTable({ book, modeSwitch, barExtra, trialFrom, onOpen, onMet
         )
       }
       case 'words':
-        return <span className="t-num">{words[ch.id] === undefined ? '' : words[ch.id].toLocaleString('he-IL')}</span>
+        return <span className="t-num">{words[ch.id] === undefined ? '' : words[ch.id].toLocaleString(intlLocale())}</span>
       case 'when': {
         const w = when.get(ch.id)
-        return w?.length ? <span className="t-ro" title="מציר הזמן">{w.join(' · ')}</span> : <span className="t-ro t-none" title="אפשר לקשר את הפרק לאירוע בציר הזמן">—</span>
+        return w?.length ? <span className="t-ro" title={tx('מציר הזמן')}>{w.join(' · ')}</span> : <span className="t-ro t-none" title={tx('אפשר לקשר את הפרק לאירוע בציר הזמן')}>—</span>
       }
       case 'people': {
         const p = people.get(ch.id)
@@ -218,7 +219,7 @@ export function PlanTable({ book, modeSwitch, barExtra, trialFrom, onOpen, onMet
     editing?.id === ch.id && editing.key === key ? (
       <EditField multiline className="t-edit" value={value} placeholder={placeholder} label={label} onDone={(v) => (setEditing(null), v !== value && save(v))} />
     ) : (
-      <button className={`t-text${value.trim() ? '' : ' empty'}`} dir="auto" title="לחיצה לעריכה" aria-label={label} onClick={() => setEditing({ id: ch.id, key })}>
+      <button className={`t-text${value.trim() ? '' : ' empty'}`} dir="auto" title={tx('לחיצה לעריכה')} aria-label={label} onClick={() => setEditing({ id: ch.id, key })}>
         {value.trim() || placeholder || ' '}
       </button>
     )
@@ -234,7 +235,7 @@ export function PlanTable({ book, modeSwitch, barExtra, trialFrom, onOpen, onMet
         key={ch.id}
         className={cls.join(' ')}
         draggable={!sort && renaming !== ch.id && editing?.id !== ch.id}
-        title={sort ? undefined : 'גרירת השורה משנה את המקום של הפרק'}
+        title={sort ? undefined : tx('גרירת השורה משנה את המקום של הפרק')}
         onDragStart={(e) => {
           setDrag(ch.id)
           e.dataTransfer.effectAllowed = 'move'
@@ -257,14 +258,14 @@ export function PlanTable({ book, modeSwitch, barExtra, trialFrom, onOpen, onMet
             </span>
           )}
           <span>{n}</span>
-          {was !== undefined && was !== n && <span className="was" title="המקום שלו בספר עצמו">עכשיו {was}</span>}
+          {was !== undefined && was !== n && <span className="was" title={tx('המקום שלו בספר עצמו')}>{tx('עכשיו {0}', was)}</span>}
           </div>
         </td>
         <td className="col-title">
           {renaming === ch.id ? (
             <RenameField
               initial={ch.title}
-              label="שם הפרק"
+              label={tx('שם הפרק')}
               onDone={(t) => {
                 setRenaming(null)
                 if (t && t !== ch.title) onRename(ch.id, t)
@@ -272,10 +273,10 @@ export function PlanTable({ book, modeSwitch, barExtra, trialFrom, onOpen, onMet
             />
           ) : (
             <span className="t-tw">
-              <button className="t-name" dir="auto" title="לחיצה לשינוי השם" onClick={() => setRenaming(ch.id)}>
+              <button className="t-name" dir="auto" title={tx('לחיצה לשינוי השם')} onClick={() => setRenaming(ch.id)}>
                 {ch.title}
               </button>
-              <button className="ib icon open" title="פתיחה לכתיבה" aria-label={`פתיחת ${ch.title} לכתיבה`} onClick={() => onOpen(ch.id)}>
+              <button className="ib icon open" title={tx('פתיחה לכתיבה')} aria-label={tx('פתיחת {0} לכתיבה', ch.title)} onClick={() => onOpen(ch.id)}>
                 <Icon name="pen" size={13} />
               </button>
             </span>
@@ -311,7 +312,7 @@ export function PlanTable({ book, modeSwitch, barExtra, trialFrom, onOpen, onMet
           afterPart = false
           body.push(
             <tr key={`loose-${node.id}`} className="tpart loose">
-              <td colSpan={shown.length + 2}>מחוץ לחלקים</td>
+              <td colSpan={shown.length + 2}>{tx('מחוץ לחלקים')}</td>
             </tr>
           )
         }
@@ -323,26 +324,26 @@ export function PlanTable({ book, modeSwitch, barExtra, trialFrom, onOpen, onMet
   const addColumn = () => {
     const id = crypto.randomUUID()
     setFreshCol(id)
-    onColumns([...cols, { id, name: 'עמודה חדשה' }])
+    onColumns([...cols, { id, name: tx('עמודה חדשה') }])
   }
 
   return (
-    <section className={`board ptable${trialFrom ? ' trial' : ''}`} aria-label="טבלת הפרקים" onClick={() => menu && setMenu(false)}>
+    <section className={`board ptable${trialFrom ? ' trial' : ''}`} aria-label={tx('טבלת הפרקים')} onClick={() => menu && setMenu(false)}>
       <div className="bbar">
         {modeSwitch}
         <div className="tcols-wrap" onClick={(e) => e.stopPropagation()}>
           <button className="fchip" aria-expanded={menu} aria-haspopup="dialog" onClick={() => setMenu(!menu)}>
-            <Icon name="table" size={14} /> עמודות
+            <Icon name="table" size={14} /> {tx('עמודות')}
             <Icon name="chev" size={12} />
           </button>
           {menu && (
-            <div className="tcols" role="dialog" aria-label="עמודות הטבלה">
-              <div className="tcols-h">אילו עמודות להציג</div>
+            <div className="tcols" role="dialog" aria-label={tx('עמודות הטבלה')}>
+              <div className="tcols-h">{tx('אילו עמודות להציג')}</div>
               {allCols.map(([k, label]) => {
                 const own = k.startsWith('c:') ? k.slice(2) : null
                 return (
                   <div key={k} className="tcol">
-                    <input type="checkbox" checked={!hidden.has(k)} aria-label={`להציג את ${label}`} onChange={(e) => setHidden((h) => {
+                    <input type="checkbox" checked={!hidden.has(k)} aria-label={tx('להציג את {0}', label)} onChange={(e) => setHidden((h) => {
                       const n = new Set(h)
                       if (e.target.checked) n.delete(k)
                       else n.add(k)
@@ -350,13 +351,13 @@ export function PlanTable({ book, modeSwitch, barExtra, trialFrom, onOpen, onMet
                     })} />
                     {own ? (
                       <>
-                        <TextInput className="tcol-name" value={label} aria-label="שם העמודה" autoFocus={freshCol === own} onDone={(name) => onColumns(cols.map((c) => (c.id === own ? { ...c, name: name.trim() || c.name } : c)))} />
+                        <TextInput className="tcol-name" value={label} aria-label={tx('שם העמודה')} autoFocus={freshCol === own} onDone={(name) => onColumns(cols.map((c) => (c.id === own ? { ...c, name: name.trim() || c.name } : c)))} />
                         {sureCol === own ? (
                           <button className="ib danger" autoFocus onBlur={() => setSureCol(null)} onClick={() => (setSureCol(null), onColumns(cols.filter((c) => c.id !== own)))}>
-                            למחוק עם הערכים?
+                            {tx('למחוק עם הערכים?')}
                           </button>
                         ) : (
-                          <button className="ib icon" title="מחיקת העמודה (והערכים שבה)" aria-label={`מחיקת העמודה ${label}`} onClick={() => setSureCol(own)}>
+                          <button className="ib icon" title={tx('מחיקת העמודה (והערכים שבה)')} aria-label={tx('מחיקת העמודה {0}', label)} onClick={() => setSureCol(own)}>
                             <Icon name="trash" size={14} />
                           </button>
                         )}
@@ -368,9 +369,9 @@ export function PlanTable({ book, modeSwitch, barExtra, trialFrom, onOpen, onMet
                 )
               })}
               <button className="ib tcol-add" onClick={addColumn}>
-                <Icon name="plus" size={14} /> עמודה משלי
+                <Icon name="plus" size={14} /> {tx('עמודה משלי')}
               </button>
-              <p className="tcols-note">עמודה משלכם: למשל "נקודת מבט", "מקום" או "מה עוד חסר". כותבים בתא, והערך נשמר עם הפרק.</p>
+              <p className="tcols-note">{tx('עמודה משלכם: למשל "נקודת מבט", "מקום" או "מה עוד חסר". כותבים בתא, והערך נשמר עם הפרק.')}</p>
             </div>
           )}
         </div>
@@ -378,14 +379,14 @@ export function PlanTable({ book, modeSwitch, barExtra, trialFrom, onOpen, onMet
         <span className="grow" />
         <span className="bhint">
           {sort
-            ? 'ממוין רק לתצוגה. לחיצה נוספת על הכותרת מחזירה לסדר הספר'
+            ? tx('ממוין רק לתצוגה. לחיצה נוספת על הכותרת מחזירה לסדר הספר')
             : trialFrom
-              ? 'סדר ניסיוני: גרירת שורה לא משנה את הספר עד שלוחצים "להחיל על הספר"'
-              : 'לחיצה על כותרת ממיינת. גרירת שורה משנה את סדר הפרקים בספר'}
+              ? tx('סדר ניסיוני: גרירת שורה לא משנה את הספר עד שלוחצים "להחיל על הספר"')
+              : tx('לחיצה על כותרת ממיינת. גרירת שורה משנה את סדר הפרקים בספר')}
         </span>
       </div>
       {!book.chapters.length ? (
-        <div className="bempty-board">אין עדיין פרקים בספר.</div>
+        <div className="bempty-board">{tx('אין עדיין פרקים בספר.')}</div>
       ) : (
         <div className="twrap">
           <table className="ptab">
@@ -395,11 +396,11 @@ export function PlanTable({ book, modeSwitch, barExtra, trialFrom, onOpen, onMet
                   <button onClick={() => clickHead('num')}>#{arrow('num')}</button>
                 </th>
                 <th className="col-title">
-                  <button onClick={() => clickHead('title')}>פרק{arrow('title')}</button>
+                  <button onClick={() => clickHead('title')}>{tx('פרק{0}', arrow('title'))}</button>
                 </th>
                 {shown.map(([k, label, tip]) => (
                   <th key={k} className={`col-${k.startsWith('c:') ? 'c' : k}`}>
-                    <button title={tip ? `${tip}. לחיצה ממיינת` : 'לחיצה ממיינת'} onClick={() => clickHead(k)}>
+                    <button title={tip ? tx('{0}. לחיצה ממיינת', tip) : tx('לחיצה ממיינת')} onClick={() => clickHead(k)}>
                       {label}
                       {arrow(k)}
                     </button>
@@ -419,7 +420,7 @@ export function PlanTable({ book, modeSwitch, barExtra, trialFrom, onOpen, onMet
               }}
               onDrop={drop}
             >
-              {drag || over ? 'גרירה לכאן: סוף הספר, מחוץ לחלקים' : ''}
+              {drag || over ? tx('גרירה לכאן: סוף הספר, מחוץ לחלקים') : ''}
             </div>
           )}
         </div>

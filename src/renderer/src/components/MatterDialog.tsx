@@ -2,6 +2,7 @@
 // thanks, about the author. They are part of the reading view and of every export, but they are
 // not chapters: not counted, not numbered, not in the binder.
 
+import { tx } from '@shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { Book } from '@shared/types'
 import { MATTER_KINDS, moveMatter, newMatterPage, type MatterKind, type MatterPage, type PublishSettings } from '@shared/publish'
@@ -65,15 +66,15 @@ export function MatterDialog({ book, onSave, onClose, startId, onRenameBook }: P
     const list = pages.filter((p) => p.where === where)
     return (
       <div className="mx-side">
-        <div className="set-sub">{where === 'front' ? 'לפני הפרקים' : 'אחרי הפרקים'}</div>
-        {list.length === 0 && <small className="mx-none">אין עמודים</small>}
+        <div className="set-sub">{where === 'front' ? tx('לפני הפרקים') : tx('אחרי הפרקים')}</div>
+        {list.length === 0 && <small className="mx-none">{tx('אין עמודים')}</small>}
         {list.map((p, i) => (
           <div key={p.id} className={`mx-item${p.id === sel ? ' on' : ''}`} onClick={() => setSel(p.id)}>
             <span className="mx-name">{p.kind === 'other' || p.kind === 'thanks' || p.kind === 'about' ? p.heading || MATTER_KINDS[p.kind].label : MATTER_KINDS[p.kind].label}</span>
-            <button className="ib icon" title="למעלה" aria-label="הזזה למעלה" disabled={i === 0} onClick={(e) => (e.stopPropagation(), setPages((l) => moveMatter(l, p.id, -1)))}>
+            <button className="ib icon" title={tx('למעלה')} aria-label={tx('הזזה למעלה')} disabled={i === 0} onClick={(e) => (e.stopPropagation(), setPages((l) => moveMatter(l, p.id, -1)))}>
               <Icon name="up" />
             </button>
-            <button className="ib icon" title="למטה" aria-label="הזזה למטה" disabled={i === list.length - 1} onClick={(e) => (e.stopPropagation(), setPages((l) => moveMatter(l, p.id, 1)))}>
+            <button className="ib icon" title={tx('למטה')} aria-label={tx('הזזה למטה')} disabled={i === list.length - 1} onClick={(e) => (e.stopPropagation(), setPages((l) => moveMatter(l, p.id, 1)))}>
               <Icon name="down" />
             </button>
           </div>
@@ -84,19 +85,19 @@ export function MatterDialog({ book, onSave, onClose, startId, onRenameBook }: P
 
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog matter" role="dialog" aria-label="עמודי פתיחה וסיום" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <h2>עמודי פתיחה וסיום</h2>
-        <p>העמודים האלה נכנסים למצב קריאה ולכל ייצוא (PDF, Word, ePub). הם לא פרקים: לא נספרים ולא ממוספרים.</p>
+      <div className="dialog matter" role="dialog" aria-label={tx('עמודי פתיחה וסיום')} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+        <h2>{tx('עמודי פתיחה וסיום')}</h2>
+        <p>{tx('העמודים האלה נכנסים למצב קריאה ולכל ייצוא (PDF, Word, ePub). הם לא פרקים: לא נספרים ולא ממוספרים.')}</p>
         <div className="mx-body">
           <div className="mx-list">
             {side('front')}
             <div className="mx-chapters">
-              <Icon name="book" /> {book.chapters.length} פרקים
+              <Icon name="book" /> {tx('{0} פרקים', book.chapters.length)}
             </div>
             {side('back')}
             <div className="mx-add">
               <button className="btn ghost" onClick={() => setAdding(!adding)} aria-expanded={adding}>
-                <Icon name="plus" /> עמוד חדש
+                <Icon name="plus" /> {tx('עמוד חדש')}
               </button>
               {adding && (
                 <div className="mx-kinds" role="menu">
@@ -112,56 +113,56 @@ export function MatterDialog({ book, onSave, onClose, startId, onRenameBook }: P
           </div>
           <div className="mx-edit">
             {!page ? (
-              <p>בוחרים עמוד מהרשימה, או מוסיפים עמוד חדש.</p>
+              <p>{tx('בוחרים עמוד מהרשימה, או מוסיפים עמוד חדש.')}</p>
             ) : (
               <>
                 <div className="mx-edit-h">
                   <b>{MATTER_KINDS[page.kind].label}</b>
                   <span className="grow" />
                   {page.kind !== 'title' && (
-                    <select value={page.where} aria-label="מיקום העמוד" onChange={(e) => patch(page.id, { where: e.target.value as 'front' | 'back' })}>
-                      <option value="front">לפני הפרקים</option>
-                      <option value="back">אחרי הפרקים</option>
+                    <select value={page.where} aria-label={tx('מיקום העמוד')} onChange={(e) => patch(page.id, { where: e.target.value as 'front' | 'back' })}>
+                      <option value="front">{tx('לפני הפרקים')}</option>
+                      <option value="back">{tx('אחרי הפרקים')}</option>
                     </select>
                   )}
-                  <button className="ib danger" title="הסרת העמוד" onClick={() => remove(page.id)}>
-                    <Icon name="trash" /> הסרה
+                  <button className="ib danger" title={tx('הסרת העמוד')} onClick={() => remove(page.id)}>
+                    <Icon name="trash" /> {tx('הסרה')}
                   </button>
                 </div>
                 {page.kind === 'title' ? (
                   <>
                     <label className="field">
-                      השם על השער
-                      <input ref={first} dir="auto" value={info.coverTitle ?? ''} placeholder={title} title="מה שכתוב בשער ובראש העמודים. ריק: שם הספר" onChange={(e) => setInfo({ ...info, coverTitle: e.target.value })} />
+                      {tx('השם על השער')}
+                      <input ref={first} dir="auto" value={info.coverTitle ?? ''} placeholder={title} title={tx('מה שכתוב בשער ובראש העמודים. ריק: שם הספר')} onChange={(e) => setInfo({ ...info, coverTitle: e.target.value })} />
                     </label>
                     <label className="field">
-                      כותרת משנה
-                      <input dir="auto" value={info.subtitle} placeholder="למשל: רומן" onChange={(e) => setInfo({ ...info, subtitle: e.target.value })} />
+                      {tx('כותרת משנה')}
+                      <input dir="auto" value={info.subtitle} placeholder={tx('למשל: רומן')} onChange={(e) => setInfo({ ...info, subtitle: e.target.value })} />
                     </label>
                     <label className="field">
-                      שם הכותב
+                      {tx('שם הכותב')}
                       <input dir="auto" value={info.author} onChange={(e) => setInfo({ ...info, author: e.target.value })} />
                     </label>
                     <label className="field">
-                      שם הספר בספרייה ובתיקייה <small>(לא מודפס כשיש שם על השער)</small>
-                      <input dir="auto" value={title} readOnly={!onRenameBook} title="שינוי השם משנה גם את שם התיקייה של הספר" onChange={(e) => setTitle(e.target.value)} />
+                      {tx('שם הספר בספרייה ובתיקייה')} <small>{tx('(לא מודפס כשיש שם על השער)')}</small>
+                      <input dir="auto" value={title} readOnly={!onRenameBook} title={tx('שינוי השם משנה גם את שם התיקייה של הספר')} onChange={(e) => setTitle(e.target.value)} />
                     </label>
                     <label className="field">
-                      שורות נוספות בתחתית השער (לא חובה)
-                      <textarea dir="auto" rows={3} value={page.text} placeholder="למשל: שם ההוצאה, עיר ושנה" onChange={(e) => patch(page.id, { text: e.target.value })} />
+                      {tx('שורות נוספות בתחתית השער (לא חובה)')}
+                      <textarea dir="auto" rows={3} value={page.text} placeholder={tx('למשל: שם ההוצאה, עיר ושנה')} onChange={(e) => patch(page.id, { text: e.target.value })} />
                     </label>
                   </>
                 ) : (
                   <>
                     <label className="field">
-                      כותרת בראש העמוד {page.kind === 'dedication' || page.kind === 'motto' || page.kind === 'copyright' ? '(בדרך כלל בלי)' : ''}
+                      {tx('כותרת בראש העמוד {0}', page.kind === 'dedication' || page.kind === 'motto' || page.kind === 'copyright' ? tx('(בדרך כלל בלי)') : '')}
                       <input ref={first} dir="auto" value={page.heading} onChange={(e) => patch(page.id, { heading: e.target.value })} />
                     </label>
                     {page.kind === 'toc' ? (
-                      <p className="lp-note">תוכן העניינים נבנה לבד מהחלקים והפרקים, עם מספרי העמודים (ב־Word: מתעדכן כשהקובץ נפתח).</p>
+                      <p className="lp-note">{tx('תוכן העניינים נבנה לבד מהחלקים והפרקים, עם מספרי העמודים (ב־Word: מתעדכן כשהקובץ נפתח).')}</p>
                     ) : (
                       <label className="field">
-                        הטקסט {page.kind === 'motto' ? '(השורה האחרונה היא המקור)' : ''}
+                        {tx('הטקסט {0}', page.kind === 'motto' ? tx('(השורה האחרונה היא המקור)') : '')}
                         <textarea dir="auto" rows={9} value={page.text} onChange={(e) => patch(page.id, { text: e.target.value })} />
                       </label>
                     )}
@@ -173,10 +174,10 @@ export function MatterDialog({ book, onSave, onClose, startId, onRenameBook }: P
         </div>
         <div className="actions">
           <button className="btn ghost" onClick={onClose}>
-            ביטול
+            {tx('ביטול')}
           </button>
           <button className="btn" onClick={save} disabled={!changed}>
-            שמירה
+            {tx('שמירה')}
           </button>
         </div>
       </div>

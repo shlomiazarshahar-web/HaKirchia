@@ -4,6 +4,7 @@
 //  - Synonyms (feature 43): Claude's answer, read and cleaned.
 //  - Automatic niqqud (feature 55): Dicta's Nakdan answer (or Claude's), read word by word, with
 //    every reading of a word that has more than one.
+import { tx } from './i18n'
 import type { GlossaryEntry, Material } from './background'
 import { stripNiqqud } from './hebrew'
 
@@ -20,7 +21,7 @@ export interface Completion {
   source: string
 }
 
-const SOURCE: Record<string, string> = { character: 'דמות', place: 'מקום', research: 'מחקר' }
+const SOURCE: Record<string, string> = { character: tx('דמות'), place: tx('מקום'), research: tx('מחקר') }
 
 /** The words a book offers: background page names and their other names, and glossary terms. */
 export function completionsFor(glossary: GlossaryEntry[], materials: Material[]): Completion[] {
@@ -32,13 +33,13 @@ export function completionsFor(glossary: GlossaryEntry[], materials: Material[])
     if (!out.has(key)) out.set(key, { text: t, key, source })
   }
   for (const m of materials) {
-    const src = SOURCE[m.kind] ?? 'דף רקע'
+    const src = SOURCE[m.kind] ?? tx('דף רקע')
     add(m.name, src)
     for (const a of m.aliases) add(a, src)
   }
   for (const g of glossary) {
-    add(g.term, 'מילון')
-    for (const a of g.accepted) add(a, 'מילון')
+    add(g.term, tx('מילון'))
+    for (const a of g.accepted) add(a, tx('מילון'))
   }
   return [...out.values()]
 }
@@ -231,7 +232,7 @@ export function readNakdan(answer: unknown): NakdanToken[] {
     const r = list as Record<string, unknown>
     list = r.data ?? r.result ?? r.results ?? r.words
   }
-  if (!Array.isArray(list)) throw new Error('תשובה לא צפויה מהנקדן')
+  if (!Array.isArray(list)) throw new Error(tx('תשובה לא צפויה מהנקדן'))
   const out: NakdanToken[] = []
   for (let item of list) {
     if (item && typeof item === 'object' && 'nakdan' in (item as object)) item = (item as { nakdan: unknown }).nakdan

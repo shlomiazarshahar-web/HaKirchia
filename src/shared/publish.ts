@@ -1,3 +1,4 @@
+import { tx } from './i18n'
 // Reading and export (features 31, 36, 16): what is stored in the book about how it is printed.
 // The front and back pages (title page, dedication, motto, contents, thanks…) and the page layout
 // are kept in book.hakirchia.json under `publish`. They are never chapters: they are not counted,
@@ -31,22 +32,22 @@ export interface MatterKindInfo {
 }
 
 export const MATTER_KINDS: Record<MatterKind, MatterKindInfo> = {
-  title: { label: 'שער', hint: 'שם הספר, כותרת משנה ושם הכותב', where: 'front', heading: '', centered: true },
-  copyright: { label: 'זכויות יוצרים', hint: 'שנה, זכויות, הוצאה', where: 'front', heading: '', centered: false },
-  dedication: { label: 'הקדשה', hint: 'למי הספר מוקדש', where: 'front', heading: '', centered: true },
-  motto: { label: 'מוטו', hint: 'ציטוט שפותח את הספר, והמקור שלו בשורה האחרונה', where: 'front', heading: '', centered: true },
-  toc: { label: 'תוכן העניינים', hint: 'נבנה לבד מהחלקים והפרקים', where: 'front', heading: 'תוכן העניינים', centered: false },
-  thanks: { label: 'תודות', hint: 'תודות בסוף הספר', where: 'back', heading: 'תודות', centered: false },
-  about: { label: 'על הכותב', hint: 'כמה מילים על הכותב', where: 'back', heading: 'על הכותב', centered: false },
-  other: { label: 'עמוד אחר', hint: 'כל עמוד אחר, עם כותרת לבחירתכם', where: 'front', heading: '', centered: false }
+  title: { label: tx('שער'), hint: tx('שם הספר, כותרת משנה ושם הכותב'), where: 'front', heading: '', centered: true },
+  copyright: { label: tx('זכויות יוצרים'), hint: tx('שנה, זכויות, הוצאה'), where: 'front', heading: '', centered: false },
+  dedication: { label: tx('הקדשה'), hint: tx('למי הספר מוקדש'), where: 'front', heading: '', centered: true },
+  motto: { label: tx('מוטו'), hint: tx('ציטוט שפותח את הספר, והמקור שלו בשורה האחרונה'), where: 'front', heading: '', centered: true },
+  toc: { label: tx('תוכן העניינים'), hint: tx('נבנה לבד מהחלקים והפרקים'), where: 'front', heading: tx('תוכן העניינים'), centered: false },
+  thanks: { label: tx('תודות'), hint: tx('תודות בסוף הספר'), where: 'back', heading: tx('תודות'), centered: false },
+  about: { label: tx('על הכותב'), hint: tx('כמה מילים על הכותב'), where: 'back', heading: tx('על הכותב'), centered: false },
+  other: { label: tx('עמוד אחר'), hint: tx('כל עמוד אחר, עם כותרת לבחירתכם'), where: 'front', heading: '', centered: false }
 }
 
 /** Page sizes, in millimetres */
 export const PAGE_SIZES = {
-  a5: { label: 'A5 (14.8×21 ס״מ)', w: 148, h: 210 },
-  '15x22': { label: '15×22 ס״מ', w: 150, h: 220 },
-  '17x24': { label: '17×24 ס״מ', w: 170, h: 240 },
-  a4: { label: 'A4 (21×29.7 ס״מ)', w: 210, h: 297 }
+  a5: { label: tx('A5 (14.8×21 ס״מ)'), w: 148, h: 210 },
+  '15x22': { label: tx('15×22 ס״מ'), w: 150, h: 220 },
+  '17x24': { label: tx('17×24 ס״מ'), w: 170, h: 240 },
+  a4: { label: tx('A4 (21×29.7 ס״מ)'), w: 210, h: 297 }
 } as const
 export type PageSize = keyof typeof PAGE_SIZES
 
@@ -113,7 +114,7 @@ export type ParaStyleKey = 'pLetter' | 'pPoem' | 'pQuote' | 'pSign'
 export const PARA_STYLES: ParaStyle[] = ['letter', 'poem', 'quote', 'sign']
 export const paraKey = (p: ParaStyle): ParaStyleKey => ('p' + p[0].toUpperCase() + p.slice(1)) as ParaStyleKey
 export const isParaStyle = (v: unknown): v is ParaStyle => typeof v === 'string' && (PARA_STYLES as string[]).includes(v)
-export const PARA_LABEL: Record<ParaStyle, string> = { letter: 'מכתב', poem: 'שיר', quote: 'ציטוט', sign: 'שלט / הודעה' }
+export const PARA_LABEL: Record<ParaStyle, string> = { letter: tx('מכתב'), poem: tx('שיר'), quote: tx('ציטוט'), sign: tx('שלט / הודעה') }
 /** How far each style is set in from both sides, in em (Word: the same in twips) */
 export const PARA_INDENT: Record<ParaStyle, number> = { letter: 1.5, poem: 2.5, quote: 2, sign: 0 }
 /** Word style ids of the paragraph styles */
@@ -142,25 +143,25 @@ export interface ElementInfo {
 }
 
 export const ELEMENTS: Record<ElementKey, ElementInfo> = {
-  chapterTitle: { label: 'כותרות הפרקים', ratio: 1.9, align: 'center', bold: false, aligns: ['start', 'center', 'end'] },
-  partTitle: { label: 'כותרות החלקים', ratio: 2.2, align: 'center', bold: false, aligns: ['start', 'center', 'end'] },
-  bookTitle: { label: 'שם הספר בשער', ratio: 2.6, align: 'center', bold: false, aligns: ['start', 'center', 'end'] },
-  subtitle: { label: 'כותרת המשנה בשער', ratio: 1.3, align: 'center', bold: false, aligns: ['start', 'center', 'end'] },
-  author: { label: 'שם הכותב בשער', ratio: 1.3, align: 'center', bold: false, aligns: ['start', 'center', 'end'] },
-  matterTitle: { label: 'כותרות עמודי הפתיחה והסיום', ratio: 1.6, align: 'center', bold: false, aligns: ['start', 'center', 'end'] },
-  matterText: { label: 'טקסט עמודי הפתיחה והסיום', ratio: 1, align: 'auto', bold: false, aligns: ['auto', 'start', 'center', 'end'] },
-  toc: { label: 'תוכן העניינים', ratio: 1, align: 'start', bold: false, aligns: [] },
-  notes: { label: 'הערות שוליים', ratio: 0.8, align: 'start', bold: false, aligns: [] },
-  heads: { label: 'מספרי עמודים וכותרות רצות', ratio: 0.75, align: 'center', bold: false, aligns: [] },
-  h2: { label: 'כותרות בתוך הפרק', ratio: 1.25, align: 'start', bold: true, aligns: ['start', 'center', 'end'] },
-  h3: { label: 'כותרות משנה בתוך הפרק', ratio: 1.1, align: 'start', bold: true, aligns: ['start', 'center', 'end'] },
-  pLetter: { label: 'סגנון: מכתב', ratio: 1, align: 'auto', bold: false, italic: false, aligns: ['auto', 'start', 'center', 'end'] },
-  pPoem: { label: 'סגנון: שיר', ratio: 1, align: 'start', bold: false, italic: false, aligns: ['start', 'center', 'end'] },
-  pQuote: { label: 'סגנון: ציטוט', ratio: 0.92, align: 'auto', bold: false, italic: false, aligns: ['auto', 'start', 'center', 'end'] },
-  pSign: { label: 'סגנון: שלט / הודעה', ratio: 1, align: 'center', bold: true, italic: false, aligns: ['start', 'center', 'end'] }
+  chapterTitle: { label: tx('כותרות הפרקים'), ratio: 1.9, align: 'center', bold: false, aligns: ['start', 'center', 'end'] },
+  partTitle: { label: tx('כותרות החלקים'), ratio: 2.2, align: 'center', bold: false, aligns: ['start', 'center', 'end'] },
+  bookTitle: { label: tx('שם הספר בשער'), ratio: 2.6, align: 'center', bold: false, aligns: ['start', 'center', 'end'] },
+  subtitle: { label: tx('כותרת המשנה בשער'), ratio: 1.3, align: 'center', bold: false, aligns: ['start', 'center', 'end'] },
+  author: { label: tx('שם הכותב בשער'), ratio: 1.3, align: 'center', bold: false, aligns: ['start', 'center', 'end'] },
+  matterTitle: { label: tx('כותרות עמודי הפתיחה והסיום'), ratio: 1.6, align: 'center', bold: false, aligns: ['start', 'center', 'end'] },
+  matterText: { label: tx('טקסט עמודי הפתיחה והסיום'), ratio: 1, align: 'auto', bold: false, aligns: ['auto', 'start', 'center', 'end'] },
+  toc: { label: tx('תוכן העניינים'), ratio: 1, align: 'start', bold: false, aligns: [] },
+  notes: { label: tx('הערות שוליים'), ratio: 0.8, align: 'start', bold: false, aligns: [] },
+  heads: { label: tx('מספרי עמודים וכותרות רצות'), ratio: 0.75, align: 'center', bold: false, aligns: [] },
+  h2: { label: tx('כותרות בתוך הפרק'), ratio: 1.25, align: 'start', bold: true, aligns: ['start', 'center', 'end'] },
+  h3: { label: tx('כותרות משנה בתוך הפרק'), ratio: 1.1, align: 'start', bold: true, aligns: ['start', 'center', 'end'] },
+  pLetter: { label: tx('סגנון: מכתב'), ratio: 1, align: 'auto', bold: false, italic: false, aligns: ['auto', 'start', 'center', 'end'] },
+  pPoem: { label: tx('סגנון: שיר'), ratio: 1, align: 'start', bold: false, italic: false, aligns: ['start', 'center', 'end'] },
+  pQuote: { label: tx('סגנון: ציטוט'), ratio: 0.92, align: 'auto', bold: false, italic: false, aligns: ['auto', 'start', 'center', 'end'] },
+  pSign: { label: tx('סגנון: שלט / הודעה'), ratio: 1, align: 'center', bold: true, italic: false, aligns: ['start', 'center', 'end'] }
 }
 export const ELEMENT_KEYS = Object.keys(ELEMENTS) as ElementKey[]
-export const ALIGN_LABEL: Record<ElementAlign, string> = { auto: 'לפי העמוד', start: 'בצד ימין', center: 'במרכז', end: 'בצד שמאל' }
+export const ALIGN_LABEL: Record<ElementAlign, string> = { auto: tx('לפי העמוד'), start: tx('בצד ימין'), center: tx('במרכז'), end: tx('בצד שמאל') }
 
 /** An element's look, with what was not chosen filled in */
 export function elStyle(layout: Pick<BookLayout, 'fontSize' | 'styles'>, key: ElementKey): ElementStyle & { auto: boolean } {
@@ -253,7 +254,7 @@ export const newMatterId = (): string => `m${Date.now().toString(36)}${(idCounte
 export function newMatterPage(kind: MatterKind, info?: BookInfo): MatterPage {
   const k = MATTER_KINDS[kind]
   const year = new Date().getFullYear()
-  const text = kind === 'copyright' ? `© כל הזכויות שמורות${info?.author ? ` ל${info.author}` : ''}, ${year}` : ''
+  const text = kind === 'copyright' ? tx('© כל הזכויות שמורות{0}, {1}', info?.author ? tx(' ל{0}', info.author) : '', year) : ''
   return { id: newMatterId(), kind, where: k.where, heading: k.heading, text }
 }
 

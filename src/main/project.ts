@@ -3,6 +3,7 @@
 //   <book folder>/פרקים/01 - שם הפרק.docx   one Word file per chapter
 // File names follow the chapter number and title, and are renamed when chapters move or get renamed.
 
+import { tx } from '../shared/i18n'
 import { promises as fs, existsSync, watch, type FSWatcher } from 'fs'
 import { join, basename, extname, dirname } from 'path'
 import { randomUUID, createHash } from 'crypto'
@@ -83,7 +84,7 @@ export function safeName(title: string): string {
     .trim()
     .replace(/[. ]+$/, '')
     .slice(0, 80)
-  return cleaned || 'ללא שם'
+  return cleaned || tx('ללא שם')
 }
 
 export function desiredFileName(index: number, title: string): string {
@@ -102,7 +103,7 @@ const chapterPath = (bookPath: string, ch: Chapter) => join(chaptersDir(bookPath
 async function readManifest(bookPath: string): Promise<Manifest> {
   const raw = await fs.readFile(join(bookPath, MANIFEST), 'utf8')
   const m = JSON.parse(raw) as Manifest
-  if (!Array.isArray(m.chapters)) throw new Error('קובץ הספר פגום')
+  if (!Array.isArray(m.chapters)) throw new Error(tx('קובץ הספר פגום'))
   fixup(m)
   return m
 }
@@ -139,13 +140,13 @@ export function isBookFolder(folder: string): boolean {
 export async function createBook(parentDir: string, title: string): Promise<Book> {
   const folder = join(parentDir, safeName(title))
   if (existsSync(folder) && (await fs.readdir(folder)).length > 0) {
-    throw new Error(`כבר יש תיקייה בשם "${basename(folder)}" במקום הזה. אפשר לבחור שם אחר או מקום אחר.`)
+    throw new Error(tx('כבר יש תיקייה בשם "{0}" במקום הזה. אפשר לבחור שם אחר או מקום אחר.', basename(folder)))
   }
   await fs.mkdir(chaptersDir(folder), { recursive: true })
-  const m: Manifest = { app: 'hakirchia', version: 1, id: randomUUID(), title: title.trim() || 'ספר חדש', chapters: [], outline: [] }
+  const m: Manifest = { app: 'hakirchia', version: 1, id: randomUUID(), title: title.trim() || tx('ספר חדש'), chapters: [], outline: [] }
   await writeManifest(folder, m)
   // Start with a first chapter so the writer can begin right away
-  await addChapterUnlocked(folder, m, 'פרק 1')
+  await addChapterUnlocked(folder, m, tx('פרק 1'))
   return toBook(folder, await readManifest(folder))
 }
 
@@ -171,7 +172,7 @@ export async function openBook(folder: string): Promise<Book> {
 async function addChapterUnlocked(bookPath: string, m: Manifest, title: string, partId?: string): Promise<{ chapter: Chapter; notice?: string }> {
   const ch: Chapter = {
     id: randomUUID(),
-    title: title.trim() || 'פרק חדש',
+    title: title.trim() || tx('פרק חדש'),
     file: '',
     status: 'draft',
     synopsis: ''
@@ -240,7 +241,7 @@ async function syncFileNames(bookPath: string, m: Manifest): Promise<string | un
   }
   await writeManifest(bookPath, m)
   return locked.length
-    ? `לא הצלחתי לשנות את שם הקובץ של: ${locked.join(', ')}. כנראה הוא פתוח בתוכנה אחרת (למשל Word). התוכן לא נפגע.`
+    ? tx('לא הצלחתי לשנות את שם הקובץ של: {0}. כנראה הוא פתוח בתוכנה אחרת (למשל Word). התוכן לא נפגע.', locked.join(', '))
     : undefined
 }
 
@@ -248,7 +249,7 @@ export function renameChapter(bookPath: string, id: string, title: string) {
   return serial(bookPath, async () => {
     const m = await readManifest(bookPath)
     const ch = m.chapters.find((c) => c.id === id)
-    if (!ch) throw new Error('הפרק לא נמצא')
+    if (!ch) throw new Error(tx('הפרק לא נמצא'))
     ch.title = title.trim() || ch.title
     // The title is also the first line (Heading 1) inside the Word file
     const notice = await rewriteTitleInFile(bookPath, ch)
@@ -288,7 +289,7 @@ export function deleteChapter(bookPath: string, id: string) {
   return serial(bookPath, async () => {
     const m = await readManifest(bookPath)
     const ch = m.chapters.find((c) => c.id === id)
-    if (!ch) throw new Error('הפרק לא נמצא')
+    if (!ch) throw new Error(tx('הפרק לא נמצא'))
     const file = chapterPath(bookPath, ch)
     if (existsSync(file)) {
       // To the Windows Recycle Bin, so it can be restored from there
@@ -316,7 +317,7 @@ export function updateChapterMeta(bookPath: string, id: string, meta: { status?:
   return serial(bookPath, async () => {
     const m = await readManifest(bookPath)
     const ch = m.chapters.find((c) => c.id === id)
-    if (!ch) throw new Error('הפרק לא נמצא')
+    if (!ch) throw new Error(tx('הפרק לא נמצא'))
     if (meta.status) ch.status = meta.status
     if (typeof meta.synopsis === 'string') ch.synopsis = meta.synopsis
     if (meta.noExport === true) ch.noExport = true
@@ -413,8 +414,8 @@ export function ideaToChapter(bookPath: string, ideaId: string, target?: DropTar
   return serial(bookPath, async () => {
     const m = await readManifest(bookPath)
     const idea = normalizeIdeas(m.ideas).find((x) => x.id === ideaId)
-    if (!idea) throw new Error('הרעיון לא נמצא בערימה')
-    const { chapter } = await addChapterUnlocked(bookPath, m, idea.title.trim() || idea.text.trim().split(/\s+/).slice(0, 6).join(' ') || 'פרק חדש')
+    if (!idea) throw new Error(tx('הרעיון לא נמצא בערימה'))
+    const { chapter } = await addChapterUnlocked(bookPath, m, idea.title.trim() || idea.text.trim().split(/\s+/).slice(0, 6).join(' ') || tx('פרק חדש'))
     chapter.synopsis = idea.text
     m.ideas = normalizeIdeas(m.ideas).filter((x) => x.id !== ideaId)
     if (!m.ideas.length) delete m.ideas
@@ -512,7 +513,7 @@ export function takeVersion(bookPath: string, chapterId: string, label: string, 
   return serial(bookPath, async () => {
     const m = await readManifest(bookPath)
     const ch = m.chapters.find((c) => c.id === chapterId)
-    if (!ch) throw new Error('הפרק לא נמצא')
+    if (!ch) throw new Error(tx('הפרק לא נמצא'))
     const file = chapterPath(bookPath, ch)
     const bytes = existsSync(file) ? new Uint8Array(await fs.readFile(file)) : await docToDocx(emptyDoc(), ch.title)
     return drafts.snapshot(bookPath, chapterId, bytes, { label, auto: !label, reason })
@@ -548,16 +549,16 @@ export function removeFromDrawer(bookPath: string, ids: string[]): Promise<Drawe
 // ---------------------------------------------------------------------------
 
 const altPath = (bookPath: string, a: AltDraft) => join(bookPath, drafts.ALTS_DIR, a.file)
-const altTitle = (ch: Chapter, a: AltDraft) => `${ch.title} (טיוטה חלופית: ${a.name})`
+const altTitle = (ch: Chapter, a: AltDraft) => tx('{0} (טיוטה חלופית: {1})', ch.title, a.name)
 
 /** A new alternative draft of a chapter (or of one scene of it), starting from the given text. */
 export function createAlt(bookPath: string, chapterId: string, name: string, doc: PMNode, scene?: AltDraft['scene']): Promise<{ book: Book; alt: AltDraft }> {
   return serial(bookPath, async () => {
     const m = await readManifest(bookPath)
     const ch = m.chapters.find((c) => c.id === chapterId)
-    if (!ch) throw new Error('הפרק לא נמצא')
+    if (!ch) throw new Error(tx('הפרק לא נמצא'))
     const id = randomUUID()
-    const a: AltDraft = { id, chapterId, name: name.trim() || 'טיוטה חלופית', file: '', at: Date.now(), ...(scene ? { scene } : {}) }
+    const a: AltDraft = { id, chapterId, name: name.trim() || tx('טיוטה חלופית'), file: '', at: Date.now(), ...(scene ? { scene } : {}) }
     a.file = `${safeName(ch.title).slice(0, 40)} - ${safeName(a.name).slice(0, 40)} ${id.slice(0, 6)}.docx`
     await fs.mkdir(join(bookPath, drafts.ALTS_DIR), { recursive: true })
     await fs.writeFile(altPath(bookPath, a), await docToDocx(doc, altTitle(ch, a)))
@@ -571,7 +572,7 @@ export function loadAlt(bookPath: string, altId: string): Promise<LoadedChapter>
   return serial(bookPath, async () => {
     const m = await readManifest(bookPath)
     const a = m.alts?.find((x) => x.id === altId)
-    if (!a) throw new Error('הטיוטה החלופית לא נמצאה')
+    if (!a) throw new Error(tx('הטיוטה החלופית לא נמצאה'))
     const file = altPath(bookPath, a)
     if (!existsSync(file)) return { doc: emptyDoc(), warnings: [] }
     const res = await docxToDoc(new Uint8Array(await fs.readFile(file)))
@@ -584,7 +585,7 @@ export function saveAlt(bookPath: string, altId: string, doc: PMNode): Promise<v
     const m = await readManifest(bookPath)
     const a = m.alts?.find((x) => x.id === altId)
     const ch = a && m.chapters.find((c) => c.id === a.chapterId)
-    if (!a || !ch) throw new Error('הטיוטה החלופית לא נמצאה')
+    if (!a || !ch) throw new Error(tx('הטיוטה החלופית לא נמצאה'))
     await fs.mkdir(join(bookPath, drafts.ALTS_DIR), { recursive: true })
     const file = altPath(bookPath, a)
     const tmp = file + '.saving'
@@ -593,7 +594,7 @@ export function saveAlt(bookPath: string, altId: string, doc: PMNode): Promise<v
       await fs.rename(tmp, file)
     } catch {
       await fs.rm(tmp, { force: true })
-      throw new Error('השמירה נכשלה. אם הקובץ פתוח ב-Word, יש לסגור אותו ולנסות שוב.')
+      throw new Error(tx('השמירה נכשלה. אם הקובץ פתוח ב-Word, יש לסגור אותו ולנסות שוב.'))
     }
   })
 }
@@ -679,9 +680,9 @@ export async function addSourcePdf(bookPath: string, from: string, converted?: U
 }
 
 export async function readSourcePdf(bookPath: string, name: string): Promise<Uint8Array> {
-  if (basename(name) !== name) throw new Error('שם קובץ לא תקין')
+  if (basename(name) !== name) throw new Error(tx('שם קובץ לא תקין'))
   const file = join(sourcesDir(bookPath), name)
-  if (!existsSync(file)) throw new Error(`הקובץ "${name}" לא נמצא בתיקייה "${SOURCES_DIR}" של הספר`)
+  if (!existsSync(file)) throw new Error(tx('הקובץ "{0}" לא נמצא בתיקייה "{1}" של הספר', name, SOURCES_DIR))
   return new Uint8Array(await fs.readFile(file))
 }
 
@@ -689,7 +690,7 @@ export async function readSourcePdf(bookPath: string, name: string): Promise<Uin
 export function setSource(bookPath: string, chapterId: string, src: ChapterSource | null): Promise<Book> {
   return serial(bookPath, async () => {
     const m = await readManifest(bookPath)
-    if (!m.chapters.some((c) => c.id === chapterId)) throw new Error('הפרק לא נמצא')
+    if (!m.chapters.some((c) => c.id === chapterId)) throw new Error(tx('הפרק לא נמצא'))
     const all = { ...(m.sources ?? {}) }
     if (src) all[chapterId] = src
     else delete all[chapterId]
@@ -785,9 +786,9 @@ export function loadChapter(bookPath: string, id: string): Promise<LoadedChapter
   return serial(bookPath, async () => {
     const m = await readManifest(bookPath)
     const ch = m.chapters.find((c) => c.id === id)
-    if (!ch) throw new Error('הפרק לא נמצא')
+    if (!ch) throw new Error(tx('הפרק לא נמצא'))
     const file = chapterPath(bookPath, ch)
-    if (!existsSync(file)) return { doc: emptyDoc(), warnings: ['קובץ הפרק לא נמצא בתיקייה, ייווצר מחדש בשמירה'] }
+    if (!existsSync(file)) return { doc: emptyDoc(), warnings: [tx('קובץ הפרק לא נמצא בתיקייה, ייווצר מחדש בשמירה')] }
     const bytes = new Uint8Array(await fs.readFile(file))
     const res = await docxToDoc(bytes)
     remember(bookPath, ch.id, bytes)
@@ -799,7 +800,7 @@ export function saveChapter(bookPath: string, id: string, doc: PMNode): Promise<
   return serial(bookPath, async () => {
     const m = await readManifest(bookPath)
     const ch = m.chapters.find((c) => c.id === id)
-    if (!ch) throw new Error('הפרק לא נמצא')
+    if (!ch) throw new Error(tx('הפרק לא נמצא'))
     const file = chapterPath(bookPath, ch)
     let oldWords = 0
     if (existsSync(file)) {
@@ -827,7 +828,7 @@ export function saveChapter(bookPath: string, id: string, doc: PMNode): Promise<
       writingLog.record(bookPath, words - oldWords)
     } catch (e) {
       await fs.rm(tmp, { force: true })
-      throw new Error('השמירה נכשלה. אם הקובץ פתוח ב-Word, יש לסגור אותו ולנסות שוב.')
+      throw new Error(tx('השמירה נכשלה. אם הקובץ פתוח ב-Word, יש לסגור אותו ולנסות שוב.'))
     }
   })
 }
@@ -974,7 +975,7 @@ export function renameBook(bookPath: string, title: string): Promise<{ book: Boo
     const want = join(dirname(bookPath), safeName(m.title))
     if (want === bookPath) return { book: toBook(bookPath, m) }
     const sameFolder = want.toLowerCase() === bookPath.toLowerCase()
-    if (!sameFolder && existsSync(want)) return { book: toBook(bookPath, m), notice: `השם השתנה, אבל התיקייה נשארה בשמה הקודם: כבר יש תיקייה בשם "${basename(want)}".` }
+    if (!sameFolder && existsSync(want)) return { book: toBook(bookPath, m), notice: tx('השם השתנה, אבל התיקייה נשארה בשמה הקודם: כבר יש תיקייה בשם "{0}".', basename(want)) }
     stopWatching()
     try {
       if (sameFolder) {
@@ -983,7 +984,7 @@ export function renameBook(bookPath: string, title: string): Promise<{ book: Boo
         await fs.rename(tmp, want)
       } else await fs.rename(bookPath, want)
     } catch {
-      return { book: toBook(bookPath, m), notice: 'השם השתנה, אבל לא הצלחתי לשנות את שם התיקייה. כנראה קובץ מהספר פתוח בתוכנה אחרת (למשל Word או סייר הקבצים). אפשר לנסות שוב אחר כך.' }
+      return { book: toBook(bookPath, m), notice: tx('השם השתנה, אבל לא הצלחתי לשנות את שם התיקייה. כנראה קובץ מהספר פתוח בתוכנה אחרת (למשל Word או סייר הקבצים). אפשר לנסות שוב אחר כך.') }
     }
     return { book: toBook(want, m) }
   })
@@ -1018,7 +1019,7 @@ export function restoreChapterFile(bookPath: string, chapterId: string, title: s
       await fs.rename(tmp, file)
     } catch {
       await fs.rm(tmp, { force: true })
-      throw new Error('השחזור נכשל. אם קובץ הפרק פתוח ב-Word, יש לסגור אותו ולנסות שוב.')
+      throw new Error(tx('השחזור נכשל. אם קובץ הפרק פתוח ב-Word, יש לסגור אותו ולנסות שוב.'))
     }
     // the open editors read the file again (it is not "remembered" as the app's own save on purpose)
     known.delete(`${bookPath}|${ch.id}`)

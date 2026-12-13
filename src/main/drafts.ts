@@ -4,6 +4,7 @@
 //   <book>/טיוטות חלופיות/<name>.docx  (listed in the book's manifest)      (feature 35)
 // Every function here runs inside the book's queue (see serial in project.ts).
 
+import { tx } from '../shared/i18n'
 import { promises as fs, existsSync } from 'fs'
 import { join } from 'path'
 import { randomUUID, createHash } from 'crypto'
@@ -114,7 +115,7 @@ export async function autoSnapshotBeforeSave(bookPath: string, chapterId: string
 export async function loadVersion(bookPath: string, chapterId: string, versionId: string): Promise<PMNode> {
   const idx = await readIndex(bookPath, chapterId)
   const v = idx.versions.find((x) => x.id === versionId)
-  if (!v) throw new Error('הגרסה לא נמצאה')
+  if (!v) throw new Error(tx('הגרסה לא נמצאה'))
   const bytes = new Uint8Array(await fs.readFile(join(versionsDir(bookPath, chapterId), v.file)))
   return (await docxToDoc(bytes)).doc
 }

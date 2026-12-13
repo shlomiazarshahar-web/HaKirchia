@@ -2,6 +2,7 @@
 // the trial chapter order (feature 61). While a trial order exists, the cards and the table show
 // it; the book (binder, master, files) keeps its order until "להחיל על הספר".
 
+import { tx } from '@shared/i18n'
 import { useMemo, useState, type ReactNode } from 'react'
 import type { Book, Chapter, ChapterStatus, OutlineNode, PartNode } from '@shared/types'
 import { withOutline, type DropTarget } from '@shared/outline'
@@ -51,7 +52,7 @@ export function PlanArea(p: Props) {
     onBook({ ...book, ...optimistic })
     const r = await api.setPlan(book.path, patch)
     if (!r.ok || !r.value) {
-      show(r.error ?? 'השמירה נכשלה', true)
+      show(r.error ?? tx('השמירה נכשלה'), true)
       onBook(book)
       return
     }
@@ -65,12 +66,12 @@ export function PlanArea(p: Props) {
   const startTrial = () => {
     setShowReal(false)
     void savePlan({ trialOutline: book.outline }, { trialOutline: book.outline })
-    show('סדר ניסיוני: אפשר לגרור בחופשיות. הספר עצמו לא ישתנה עד שתלחצו "להחיל על הספר".')
+    show(tx('סדר ניסיוני: אפשר לגרור בחופשיות. הספר עצמו לא ישתנה עד שתלחצו "להחיל על הספר".'))
   }
   const cancelTrial = () => {
     setShowReal(false)
     void savePlan({ trialOutline: null }, { trialOutline: undefined })
-    show('הסדר הניסיוני בוטל. הספר נשאר כמו שהיה.')
+    show(tx('הסדר הניסיוני בוטל. הספר נשאר כמו שהיה.'))
   }
   const applyTrial = async () => {
     if (busy) return
@@ -78,10 +79,10 @@ export function PlanArea(p: Props) {
     try {
       await p.flushAll()
       const r = await api.applyTrialOrder(book.path)
-      if (!r.ok || !r.value) return show(r.error ?? 'לא הצלחתי להחיל את הסדר', true)
+      if (!r.ok || !r.value) return show(r.error ?? tx('לא הצלחתי להחיל את הסדר'), true)
       onBook(r.value)
       setShowReal(false)
-      show(r.notice ?? 'הסדר החדש הוחל על הספר: העץ, המאסטר ומספרי הקבצים עודכנו.', !!r.notice)
+      show(r.notice ?? tx('הסדר החדש הוחל על הספר: העץ, המאסטר ומספרי הקבצים עודכנו.'), !!r.notice)
     } finally {
       setBusy(false)
     }
@@ -90,30 +91,30 @@ export function PlanArea(p: Props) {
   const ideaToChapter = async (id: string, target?: DropTarget) => {
     await p.flushAll()
     const r = await api.ideaToChapter(book.path, id, target)
-    if (!r.ok || !r.value) return show(r.error ?? 'לא הצלחתי להפוך את הרעיון לפרק', true)
+    if (!r.ok || !r.value) return show(r.error ?? tx('לא הצלחתי להפוך את הרעיון לפרק'), true)
     onBook(r.value.book)
     if (r.notice) show(r.notice, true)
-    else show('הרעיון הפך לפרק. התקציר שלו הוא מה שנכתב ברעיון.')
+    else show(tx('הרעיון הפך לפרק. התקציר שלו הוא מה שנכתב ברעיון.'))
     p.onChapterFromIdea(r.value.chapterId)
   }
 
   const trialBar = trial ? (
-    <div className={`trialbar${showReal ? ' real' : ''}`} role="group" aria-label="סדר ניסיוני">
+    <div className={`trialbar${showReal ? ' real' : ''}`} role="group" aria-label={tx('סדר ניסיוני')}>
       <Icon name="flask" size={15} />
-      <span className="tb-t">{showReal ? 'מוצג הסדר של הספר. יש סדר ניסיוני שמור' : changed ? 'סדר ניסיוני · הספר עצמו לא השתנה' : 'סדר ניסיוני · עוד לא הזזתם כלום'}</span>
-      <button className="ib" aria-pressed={showReal} title="מעבר בין הסדר הניסיוני לסדר שבספר, להשוואה" onClick={() => setShowReal(!showReal)}>
-        {showReal ? 'חזרה לניסיוני' : 'להציג את הסדר בספר'}
+      <span className="tb-t">{showReal ? tx('מוצג הסדר של הספר. יש סדר ניסיוני שמור') : changed ? tx('סדר ניסיוני · הספר עצמו לא השתנה') : tx('סדר ניסיוני · עוד לא הזזתם כלום')}</span>
+      <button className="ib" aria-pressed={showReal} title={tx('מעבר בין הסדר הניסיוני לסדר שבספר, להשוואה')} onClick={() => setShowReal(!showReal)}>
+        {showReal ? tx('חזרה לניסיוני') : tx('להציג את הסדר בספר')}
       </button>
-      <button className="btn" disabled={!changed || busy} title="הסדר הזה יהיה הסדר של הספר: בעץ, במאסטר ובמספרי הקבצים" onClick={() => void applyTrial()}>
-        להחיל על הספר
+      <button className="btn" disabled={!changed || busy} title={tx('הסדר הזה יהיה הסדר של הספר: בעץ, במאסטר ובמספרי הקבצים')} onClick={() => void applyTrial()}>
+        {tx('להחיל על הספר')}
       </button>
       <button className="btn ghost" onClick={cancelTrial}>
-        לבטל את הניסיון
+        {tx('לבטל את הניסיון')}
       </button>
     </div>
   ) : (
-    <button className="fchip trial-start" title="לנסות סדר פרקים אחר בלי לשנות את הספר. אם הוא טוב, מחילים אותו; אם לא, מבטלים" onClick={startTrial}>
-      <Icon name="flask" size={14} /> סדר ניסיוני
+    <button className="fchip trial-start" title={tx('לנסות סדר פרקים אחר בלי לשנות את הספר. אם הוא טוב, מחילים אותו; אם לא, מבטלים')} onClick={startTrial}>
+      <Icon name="flask" size={14} /> {tx('סדר ניסיוני')}
     </button>
   )
 

@@ -1,3 +1,4 @@
+import { tx } from '@shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 
@@ -13,7 +14,7 @@ export function NewBookDialog({ onCancel, onCreate }: { onCancel: () => void; on
   }, [])
 
   const submit = async () => {
-    if (!title.trim()) return setErr('צריך לתת לספר שם')
+    if (!title.trim()) return setErr(tx('צריך לתת לספר שם'))
     setBusy(true)
     const e = await onCreate(parent, title.trim())
     setBusy(false)
@@ -25,20 +26,20 @@ export function NewBookDialog({ onCancel, onCreate }: { onCancel: () => void; on
       <form
         className="dialog"
         role="dialog"
-        aria-label="ספר חדש"
+        aria-label={tx('ספר חדש')}
         onSubmit={(e) => {
           e.preventDefault()
           void submit()
         }}
         onKeyDown={(e) => e.key === 'Escape' && onCancel()}
       >
-        <h2>ספר חדש</h2>
+        <h2>{tx('ספר חדש')}</h2>
         <label className="field">
-          שם הספר
-          <input ref={ref} value={title} dir="auto" onChange={(e) => setTitle(e.target.value)} placeholder="למשל: הנמל השקט" />
+          {tx('שם הספר')}
+          <input ref={ref} value={title} dir="auto" onChange={(e) => setTitle(e.target.value)} placeholder={tx('למשל: הנמל השקט')} />
         </label>
         <div className="field">
-          איפה לשמור
+          {tx('איפה לשמור')}
           <div className="pathrow">
             <span className="mono">{parent}</span>
             <button
@@ -49,18 +50,18 @@ export function NewBookDialog({ onCancel, onCreate }: { onCancel: () => void; on
                 if (p) setParent(p)
               }}
             >
-              שינוי…
+              {tx('שינוי…')}
             </button>
           </div>
         </div>
-        <p>תיווצר תיקייה בשם הספר, ובתוכה התיקייה "פרקים" עם קובץ Word לכל פרק.</p>
+        <p>{tx('תיווצר תיקייה בשם הספר, ובתוכה התיקייה "פרקים" עם קובץ Word לכל פרק.')}</p>
         {err && <div className="err">{err}</div>}
         <div className="actions">
           <button type="submit" className="btn" disabled={busy}>
-            יצירת הספר
+            {tx('יצירת הספר')}
           </button>
           <button type="button" className="btn ghost" onClick={onCancel}>
-            ביטול
+            {tx('ביטול')}
           </button>
         </div>
       </form>
@@ -93,7 +94,7 @@ export function ConfirmDialog({
             {confirmLabel}
           </button>
           <button ref={ref} className="btn ghost" onClick={onCancel}>
-            ביטול
+            {tx('ביטול')}
           </button>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { tx, uiDir } from '@shared/i18n'
 import { Extension, InputRule, Node, mergeAttributes } from '@tiptap/core'
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
@@ -58,8 +59,9 @@ const ParagraphDirection = Extension.create({
         types: BLOCKS,
         attributes: {
           dir: {
-            default: 'rtl',
-            parseHTML: (el) => (el.getAttribute('dir') === 'ltr' ? 'ltr' : 'rtl'),
+            // feature 39: a new paragraph follows the interface (Hebrew: right to left, English/Russian: left to right)
+            default: uiDir(),
+            parseHTML: (el) => { const d = el.getAttribute('dir'); return d === 'ltr' || d === 'rtl' ? d : uiDir() },
             renderHTML: (attrs) => ({ dir: attrs.dir })
           }
         }
@@ -197,7 +199,7 @@ const TabKey = Extension.create({
   }
 })
 
-const L = '[\u05D0-\u05EA]' // a Hebrew letter
+const L = '[א-ת]' // a Hebrew letter
 const N = `[${NIQQUD_CLASS}]*` // its niqqud, if any
 
 /**
@@ -406,7 +408,7 @@ export const Footnote = Node.create({
       text: {
         default: '',
         parseHTML: (el) => el.getAttribute('data-text') ?? '',
-        renderHTML: (attrs) => ({ 'data-text': attrs.text, title: attrs.text ? `הערת שוליים: ${attrs.text}` : 'הערת שוליים (ריקה)' })
+        renderHTML: (attrs) => ({ 'data-text': attrs.text, title: attrs.text ? tx('הערת שוליים: {0}', attrs.text) : tx('הערת שוליים (ריקה)') })
       }
     }
   },
@@ -473,7 +475,7 @@ export const editorExtensions = [
   FontSize,
   ParagraphDirection,
   ParagraphStyle,
-  Placeholder.configure({ placeholder: 'כאן מתחילים לכתוב…' }),
+  Placeholder.configure({ placeholder: tx('כאן מתחילים לכתוב…') }),
   // marks the paragraph being written ("has-focus"); focus mode can fade all the others
   Focus.configure({ className: 'has-focus', mode: 'shallowest' }),
   Typewriter,

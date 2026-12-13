@@ -1,6 +1,7 @@
 // The binder tree (chapters grouped into parts) and the operations on it.
 // Pure functions, used by the main process (saving) and the window (drag and drop).
 
+import { isRtl, tx } from './i18n'
 import type { Book, Chapter, OutlineNode, PartNode } from './types'
 
 /** Chapter ids in reading order. */
@@ -31,7 +32,7 @@ export function normalizeOutline(outline: unknown, chapters: Chapter[]): Outline
       const kids: unknown[] = Array.isArray(n.children) ? n.children : []
       partIds.add(n.id)
       const children = kids.filter(take)
-      out.push({ type: 'part', id: n.id, title: typeof n.title === 'string' && n.title.trim() ? n.title : 'חלק', collapsed: !!n.collapsed, children })
+      out.push({ type: 'part', id: n.id, title: typeof n.title === 'string' && n.title.trim() ? n.title : tx('חלק'), collapsed: !!n.collapsed, children })
     }
   }
   for (const c of chapters) if (take(c.id)) out.push({ type: 'chapter', id: c.id })
@@ -149,5 +150,5 @@ export function updatePart(outline: OutlineNode[], partId: string, patch: Partia
 const ORDINALS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שביעי', 'שמיני', 'תשיעי', 'עשירי']
 export function newPartTitle(outline: OutlineNode[]): string {
   const n = parts(outline).length
-  return n < ORDINALS.length ? `חלק ${ORDINALS[n]}` : `חלק ${n + 1}`
+  return isRtl() && n < ORDINALS.length ? `חלק ${ORDINALS[n]}` : tx('חלק {0}', n + 1)
 }

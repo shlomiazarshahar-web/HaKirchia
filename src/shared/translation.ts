@@ -2,6 +2,7 @@
 // tested: finding the paragraphs of a PDF page from its text pieces, matching them to the chapter's
 // paragraphs (for the synced scrolling) and counting how much of a chapter is translated.
 
+import { tx } from './i18n'
 import type { PMNode } from './types'
 import { isSceneBreak } from './scenes'
 
@@ -524,7 +525,7 @@ export function splitPlan(paras: SourcePara[], chapters: number[], scenes: Scene
     const next = chapters[k + 1]
     const to = next === undefined ? paras.length - 1 : next - 1
     return {
-      title: `פרק ${k + 1}`,
+      title: tx('פרק {0}', k + 1),
       synopsis: paras[start].text,
       start: paras[start].ref,
       ...(next === undefined ? {} : { end: paras[to].ref }),

@@ -6,6 +6,7 @@
 // once to find on which page each chapter starts, adds empty pages where a chapter must start on a
 // left-hand page, fills in the page numbers of the table of contents, and prints again.
 
+import { tx } from '../shared/i18n'
 import { BrowserWindow, ipcMain, type WebContents } from 'electron'
 import { promises as fs } from 'fs'
 import { basename, extname, join } from 'path'
@@ -74,7 +75,7 @@ export async function readSceneImage(bookPath: string, layout: Pick<BookLayout, 
 /** Copies the chosen image into the book's design folder; returns its file name there */
 export async function copySceneImage(bookPath: string, file: string): Promise<string> {
   const ext = extname(file).slice(1).toLowerCase()
-  if (!IMAGE_TYPES[ext]) throw new Error('אפשר לבחור תמונה מסוג PNG, JPG, GIF, WebP או SVG')
+  if (!IMAGE_TYPES[ext]) throw new Error(tx('אפשר לבחור תמונה מסוג PNG, JPG, GIF, WebP או SVG'))
   const dir = join(bookPath, DESIGN_DIR)
   await fs.mkdir(dir, { recursive: true })
   const name = `מעבר סצנה.${ext}`
@@ -230,8 +231,8 @@ export async function exportEpub(bookPath: string, out: string): Promise<void> {
   add(
     'OEBPS/nav.xhtml',
     xhtml(
-      'תוכן העניינים',
-      `<nav epub:type="toc" id="toc"><h1>תוכן העניינים</h1><ol>${nav}</ol></nav>${first ? `<nav epub:type="landmarks" hidden=""><ol><li><a epub:type="bodymatter" href="${fileOf.get(first.id)}">${esc(first.title)}</a></li></ol></nav>` : ''}`
+      tx('תוכן העניינים'),
+      tx('<nav epub:type="toc" id="toc"><h1>תוכן העניינים</h1><ol>{0}</ol></nav>{1}', nav, first ? `<nav epub:type="landmarks" hidden=""><ol><li><a epub:type="bodymatter" href="${fileOf.get(first.id)}">${esc(first.title)}</a></li></ol></nav>` : '')
     )
   )
   const manifest = sections.map((s) => `<item id="${fileOf.get(s.id)!.replace('.xhtml', '')}" href="${fileOf.get(s.id)}" media-type="application/xhtml+xml"/>`).join('')
@@ -301,7 +302,7 @@ export function registerPrintIpc(): void {
     if (!r) return
     running.delete(e.sender.id)
     try {
-      if (!bytes) throw new Error(error || 'ההדפסה נכשלה')
+      if (!bytes) throw new Error(error || tx('ההדפסה נכשלה'))
       await fs.writeFile(r.out, bytes)
       r.resolve()
     } catch (err) {
@@ -350,11 +351,11 @@ async function printJob(job: PrintJob, pageW: number, out: string, preload: stri
     const timer = setTimeout(() => {
       if (!running.delete(id)) return
       if (!win.isDestroyed()) win.destroy()
-      reject(new Error('הכנת ה־PDF לקחה יותר מדי זמן'))
+      reject(new Error(tx('הכנת ה־PDF לקחה יותר מדי זמן')))
     }, 300_000)
     win.on('closed', () => {
       clearTimeout(timer)
-      if (running.delete(id)) reject(new Error('ההדפסה הופסקה'))
+      if (running.delete(id)) reject(new Error(tx('ההדפסה הופסקה')))
     })
     loadPage(win, 'print').catch((e) => {
       if (!running.delete(id)) return
@@ -379,7 +380,7 @@ export function betaCss(layout: BookLayout, bookTitle: string, chapterTitle: str
   // their own inside it, on the right (where right-to-left lines start); notes go in the wide left margin
   const gutter = 16
   return [
-    `@page { size: ${g.w}mm ${g.h}mm; margin: ${g.top}mm ${g.start - gutter}mm ${g.bottom}mm ${g.end}mm; @top-center { content: ${cssString(`${bookTitle} · ${chapterTitle}`)}; ${box} } @bottom-center { content: counter(page); ${box} } @top-left { content: "עותק לקורא בטא"; ${box} font-size: 8pt; } }`,
+    `@page { size: ${g.w}mm ${g.h}mm; margin: ${g.top}mm ${g.start - gutter}mm ${g.bottom}mm ${g.end}mm; @top-center { content: ${cssString(`${bookTitle} · ${chapterTitle}`)}; ${box} } @bottom-center { content: counter(page); ${box} } @top-left { content: ${cssString(tx('עותק לקורא בטא'))}; ${box} font-size: 8pt; } }`,
     `html, body { margin: 0 !important; padding: 0; height: auto !important; overflow: visible !important; background: #fff !important; }`,
     // the same width on screen (where the lines are measured) as on paper
     `#root { width: ${g.w - g.start - g.end}mm; padding-right: ${gutter}mm; margin: 0 !important; height: auto !important; overflow: visible !important; }`,
@@ -392,7 +393,7 @@ export function betaCss(layout: BookLayout, bookTitle: string, chapterTitle: str
 export async function exportBetaPdf(bookPath: string, chapterId: string, out: string, preload: string, loadPage: LoadPage): Promise<void> {
   const { book, data } = await bookData(bookPath)
   const ch = book.chapters.find((c) => c.id === chapterId)
-  if (!ch) throw new Error('הפרק לא נמצא')
+  if (!ch) throw new Error(tx('הפרק לא נמצא'))
   // the book's font, larger and with more space between lines; notes at the end of the chapter
   const layout: BookLayout = { ...book.publish.layout, fontSize: Math.max(12.5, book.publish.layout.fontSize + 1), lineHeight: 1.9, notesAt: 'chapter', matter: false, chapterNewPage: false }
   const one: BookData = { ...data, chapters: data.chapters.filter((c) => c.id === chapterId).map((c) => ({ ...c, noExport: false })), outline: [{ type: 'chapter', id: chapterId }], publish: { ...book.publish, layout } }

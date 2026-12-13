@@ -3,6 +3,7 @@
 //   <workshop>/סדנה.json + <workshop>/תרגילים/<name>.docx  exercises (Word files) and writing prompts
 // The workshop folder is next to the books: Documents/הכריכייה/סדנה, unless the writer moved it.
 
+import { tx } from '../shared/i18n'
 import { app, shell } from 'electron'
 import { promises as fs, existsSync } from 'fs'
 import { join, basename, extname } from 'path'
@@ -128,7 +129,7 @@ const exPath = (dir: string, ex: Pick<Exercise, 'file'>) => join(dir, EXERCISES_
 function freeFile(dir: string, f: WorkshopFile, title: string, except?: string): string {
   const date = new Date()
   const stamp = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-  const base = `${stamp} ${safeName(title) || 'תרגיל'}`
+  const base = `${stamp} ${safeName(title) || tx('תרגיל')}`
   const taken = new Set(f.exercises.filter((e) => e.id !== except).map((e) => e.file.toLowerCase()))
   for (let i = 1; ; i++) {
     const name = `${base}${i > 1 ? ` (${i})` : ''}.docx`
@@ -138,7 +139,7 @@ function freeFile(dir: string, f: WorkshopFile, title: string, except?: string):
 
 export function createExercise(prompt: string, title?: string, doc?: PMNode, fromPromptId?: string) {
   return change(async (f, dir) => {
-    const t = (title ?? '').trim() || (prompt.trim() ? titleFromPrompt(prompt) : 'תרגיל חדש')
+    const t = (title ?? '').trim() || (prompt.trim() ? titleFromPrompt(prompt) : tx('תרגיל חדש'))
     const now = Date.now()
     const body = doc ?? emptyDoc()
     const ex: Exercise = { id: newId(), title: t, prompt: prompt.trim(), file: freeFile(dir, f, t), created: now, updated: now, words: countWords(docText(body)), reviews: [] }
@@ -153,7 +154,7 @@ export function createExercise(prompt: string, title?: string, doc?: PMNode, fro
 export function updateExercise(id: string, patch: Partial<Pick<Exercise, 'title' | 'prompt'>>) {
   return change(async (f, dir) => {
     const ex = f.exercises.find((e) => e.id === id)
-    if (!ex) throw new Error('התרגיל לא נמצא')
+    if (!ex) throw new Error(tx('התרגיל לא נמצא'))
     if (patch.prompt !== undefined) ex.prompt = patch.prompt
     if (patch.title !== undefined && patch.title.trim() && patch.title.trim() !== ex.title) {
       ex.title = patch.title.trim()
@@ -181,7 +182,7 @@ export function deleteExercise(id: string) {
 export async function loadExercise(id: string): Promise<LoadedChapter> {
   const dir = workshopPath()
   const ex = (await readFile(dir)).exercises.find((e) => e.id === id)
-  if (!ex) throw new Error('התרגיל לא נמצא')
+  if (!ex) throw new Error(tx('התרגיל לא נמצא'))
   if (!existsSync(exPath(dir, ex))) return { doc: emptyDoc(), warnings: [] }
   const res = await docxToDoc(new Uint8Array(await fs.readFile(exPath(dir, ex))))
   return { doc: res.doc, warnings: res.warnings }
@@ -190,7 +191,7 @@ export async function loadExercise(id: string): Promise<LoadedChapter> {
 export function saveExercise(id: string, doc: PMNode) {
   return change(async (f, dir) => {
     const ex = f.exercises.find((e) => e.id === id)
-    if (!ex) throw new Error('התרגיל לא נמצא')
+    if (!ex) throw new Error(tx('התרגיל לא נמצא'))
     const file = exPath(dir, ex)
     const tmp = file + '.saving'
     await fs.writeFile(tmp, await docToDocx(doc, ex.title))
@@ -198,7 +199,7 @@ export function saveExercise(id: string, doc: PMNode) {
       await fs.rename(tmp, file)
     } catch {
       await fs.rm(tmp, { force: true })
-      throw new Error('השמירה נכשלה. אם הקובץ פתוח ב-Word, יש לסגור אותו ולנסות שוב.')
+      throw new Error(tx('השמירה נכשלה. אם הקובץ פתוח ב-Word, יש לסגור אותו ולנסות שוב.'))
     }
     ex.words = countWords(docText(doc))
     ex.updated = Date.now()
@@ -209,7 +210,7 @@ export function saveExercise(id: string, doc: PMNode) {
 export function putExerciseReview(id: string, rv: Review, remove = false) {
   return change((f) => {
     const ex = f.exercises.find((e) => e.id === id)
-    if (!ex) throw new Error('התרגיל לא נמצא')
+    if (!ex) throw new Error(tx('התרגיל לא נמצא'))
     const list = (ex.reviews ?? []).filter((x) => x.id !== rv.id)
     ex.reviews = remove ? list : [rv, ...list].sort((a, b) => b.at - a.at)
   })
@@ -273,7 +274,7 @@ export async function moveWorkshop(folder: string): Promise<Workshop> {
 /** Round 16: copies the workshop into the shared folder (unless one is already there) and works from there */
 export async function moveWorkshopToShared(): Promise<Workshop> {
   const folder = getSettings().syncFolder
-  if (!folder) throw new Error('עוד לא נבחרה תיקייה משותפת')
+  if (!folder) throw new Error(tx('עוד לא נבחרה תיקייה משותפת'))
   const to = join(folder, 'סדנה')
   const from = workshopPath()
   if (from !== to && !existsSync(join(to, WORKSHOP_FILE)) && !getSettings().workshopUnavailable && existsSync(from)) {
@@ -286,6 +287,6 @@ export async function moveWorkshopToShared(): Promise<Workshop> {
 export const exerciseFile = async (id: string): Promise<string> => {
   const dir = workshopPath()
   const ex = (await readFile(dir)).exercises.find((e) => e.id === id)
-  if (!ex) throw new Error('התרגיל לא נמצא')
+  if (!ex) throw new Error(tx('התרגיל לא נמצא'))
   return exPath(dir, ex)
 }

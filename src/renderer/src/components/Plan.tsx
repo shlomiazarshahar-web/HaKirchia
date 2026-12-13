@@ -1,6 +1,7 @@
 // The planning tab (was "לוח שעם"): next to the chapter cards, the story timeline (feature 21) and
 // the inspiration board (feature 37).
 
+import { tx } from '@shared/i18n'
 import { useCallback, useEffect, useRef, useState, type ReactNode, type PointerEvent as RPointerEvent } from 'react'
 import { chaptersInStoryOrder, GROUP_COLORS, groupAt, groupBoxes, groupDepth, groupTree, KIND_ICON, KIND_ONE, moveEvent, placeNew, ungroup, type Box, type GroupColor, type InspirationGroup, type InspirationImage, type TimelineEvent } from '@shared/background'
 import { api } from '../api'
@@ -14,17 +15,17 @@ export type PlanMode = 'cards' | 'table' | 'lines' | 'appear' | 'pace' | 'setups
 /** Switches between the ways to look at the plan of the book */
 export function PlanSwitch({ mode, onMode, onBeside }: { mode: PlanMode; onMode: (m: PlanMode) => void; onBeside?: () => void }) {
   const opts: [PlanMode, string, string, string][] = [
-    ['cards', 'כרטיסים', 'grid', 'כרטיס לכל פרק, עם תקציר וסטטוס'],
-    ['table', 'טבלה', 'table', 'שורה לכל פרק: תקציר, סטטוס, מילים, זמן בסיפור, דמויות ועמודות משלכם'],
-    ['lines', 'קווי עלילה', 'lines', 'שורה לכל קו עלילה או דמות, עמודה לכל פרק, ופתק במשבצת'],
-    ['appear', 'הופעות', 'heat', 'באילו פרקים כל דמות או מקום מופיעים, וכמה (ממולא לבד מהטקסט)'],
-    ['pace', 'קצב', 'chart', 'עמודה באורך של כל פרק, צבועה לפי סטטוס או תווית'],
-    ['setups', 'רמזים', 'seed', 'שתילה ותשלום: רמזים שנשתלו, איפה הם משתלמים, ואלה שעוד מחכים'],
-    ['timeline', 'ציר זמן', 'timeline', 'אירועי הסיפור לפי סדר הזמן, מקושרים לפרקים'],
-    ['inspiration', 'השראה', 'image', 'תמונות לדמויות, למקומות ולפרקים']
+    ['cards', tx('כרטיסים'), 'grid', tx('כרטיס לכל פרק, עם תקציר וסטטוס')],
+    ['table', tx('טבלה'), 'table', tx('שורה לכל פרק: תקציר, סטטוס, מילים, זמן בסיפור, דמויות ועמודות משלכם')],
+    ['lines', tx('קווי עלילה'), 'lines', tx('שורה לכל קו עלילה או דמות, עמודה לכל פרק, ופתק במשבצת')],
+    ['appear', tx('הופעות'), 'heat', tx('באילו פרקים כל דמות או מקום מופיעים, וכמה (ממולא לבד מהטקסט)')],
+    ['pace', tx('קצב'), 'chart', tx('עמודה באורך של כל פרק, צבועה לפי סטטוס או תווית')],
+    ['setups', tx('רמזים'), 'seed', tx('שתילה ותשלום: רמזים שנשתלו, איפה הם משתלמים, ואלה שעוד מחכים')],
+    ['timeline', tx('ציר זמן'), 'timeline', tx('אירועי הסיפור לפי סדר הזמן, מקושרים לפרקים')],
+    ['inspiration', tx('השראה'), 'image', tx('תמונות לדמויות, למקומות ולפרקים')]
   ]
   return (
-    <div className="seg" role="tablist" aria-label="תצוגת התכנון">
+    <div className="seg" role="tablist" aria-label={tx('תצוגת התכנון')}>
       {opts.map(([m, label, icon, title]) => (
         <button key={m} role="tab" aria-selected={mode === m} title={title} onClick={() => onMode(m)}>
           <Icon name={icon} size={15} />
@@ -32,9 +33,9 @@ export function PlanSwitch({ mode, onMode, onBeside }: { mode: PlanMode; onMode:
         </button>
       ))}
       {onBeside && (mode === 'cards' || mode === 'timeline') && (
-        <button className="seg-beside" title="התצוגה הזאת בחלון צר ליד הכתיבה (תכנון בצד)" onClick={onBeside}>
+        <button className="seg-beside" title={tx('התצוגה הזאת בחלון צר ליד הכתיבה (תכנון בצד)')} onClick={onBeside}>
           <Icon name="cards" size={15} />
-          ליד הכתיבה
+          {tx('ליד הכתיבה')}
         </button>
       )}
     </div>
@@ -59,7 +60,7 @@ export function Timeline({ bar, onOpenChapter }: { bar: ReactNode; onOpenChapter
   const save = async (next: TimelineEvent[]) => {
     bg.onBook({ ...book, timeline: next })
     const r = await api.setTimeline(book.path, next)
-    if (!r.ok || !r.value) return bg.show(r.error ?? 'השמירה נכשלה', true)
+    if (!r.ok || !r.value) return bg.show(r.error ?? tx('השמירה נכשלה'), true)
     bg.onBook(r.value.book)
   }
   const patch = (id: string, p: Partial<TimelineEvent>) => void save(list.map((e) => (e.id === id ? { ...e, ...p } : e)))
@@ -73,21 +74,21 @@ export function Timeline({ bar, onOpenChapter }: { bar: ReactNode; onOpenChapter
   const strip = chaptersInStoryOrder(list, book.chapters.map((c) => c.id))
 
   return (
-    <section className="board plan" aria-label="ציר זמן">
+    <section className="board plan" aria-label={tx('ציר זמן')}>
       <div className="bbar">
         {bar}
         <span className="grow" />
         <button className="btn" onClick={() => add()}>
-          <Icon name="plus" size={16} /> אירוע
+          <Icon name="plus" size={16} /> {tx('אירוע')}
         </button>
       </div>
       {strip.length > 1 && (
-        <div className="tl-strip" aria-label="הפרקים לפי זמן הסיפור">
-          <span className="lbl">הפרקים לפי זמן הסיפור:</span>
+        <div className="tl-strip" aria-label={tx('הפרקים לפי זמן הסיפור')}>
+          <span className="lbl">{tx('הפרקים לפי זמן הסיפור:')}</span>
           {strip.map((s, i) => (
             <span key={s.id} className="tl-s">
               {i > 0 && <span className="arr">←</span>}
-              <button className={`chip${s.back ? ' back' : ''}`} title={`${chTitle.get(s.id)}${s.back ? ' · קורה לפני פרקים שקודמים לו בספר (קפיצה אחורה בזמן)' : ''}`} onClick={() => onOpenChapter(s.id)}>
+              <button className={`chip${s.back ? ' back' : ''}`} title={`${chTitle.get(s.id)}${s.back ? tx(' · קורה לפני פרקים שקודמים לו בספר (קפיצה אחורה בזמן)') : ''}`} onClick={() => onOpenChapter(s.id)}>
                 {s.number}
               </button>
             </span>
@@ -97,10 +98,10 @@ export function Timeline({ bar, onOpenChapter }: { bar: ReactNode; onOpenChapter
       {!list.length ? (
         <div className="plan-empty">
           <Icon name="timeline" size={32} />
-          <p>ציר הזמן מסדר את אירועי הסיפור לפי מתי שהם קורים, לא לפי הסדר בספר.</p>
-          <p>לכל אירוע: מתי (במילים שלכם, למשל "אביב 1947" או "שלוש שנים קודם"), מה קרה, ובאילו פרקים ומי מהדמויות. גוררים כדי לשנות את הסדר.</p>
+          <p>{tx('ציר הזמן מסדר את אירועי הסיפור לפי מתי שהם קורים, לא לפי הסדר בספר.')}</p>
+          <p>{tx('לכל אירוע: מתי (במילים שלכם, למשל "אביב 1947" או "שלוש שנים קודם"), מה קרה, ובאילו פרקים ומי מהדמויות. גוררים כדי לשנות את הסדר.')}</p>
           <button className="btn" onClick={() => add()}>
-            <Icon name="plus" size={16} /> האירוע הראשון
+            <Icon name="plus" size={16} /> {tx('האירוע הראשון')}
           </button>
         </div>
       ) : (
@@ -124,7 +125,7 @@ export function Timeline({ bar, onOpenChapter }: { bar: ReactNode; onOpenChapter
               <span
                 className="tl-dot"
                 draggable
-                title="גרירה לשינוי המקום בזמן"
+                title={tx('גרירה לשינוי המקום בזמן')}
                 onDragStart={(ev) => {
                   setDrag(i)
                   ev.dataTransfer.effectAllowed = 'move'
@@ -134,31 +135,31 @@ export function Timeline({ bar, onOpenChapter }: { bar: ReactNode; onOpenChapter
               />
               <div className="tl-card">
                 <div className="tl-top">
-                  <TextInput className="tl-when" value={e.when} placeholder="מתי?" aria-label="מתי" autoFocus={fresh === e.id} onDone={(when) => patch(e.id, { when })} />
-                  <TextInput className="tl-title" value={e.title} placeholder="מה קורה" aria-label="מה קורה" onDone={(title) => patch(e.id, { title })} />
+                  <TextInput className="tl-when" value={e.when} placeholder={tx('מתי?')} aria-label={tx('מתי')} autoFocus={fresh === e.id} onDone={(when) => patch(e.id, { when })} />
+                  <TextInput className="tl-title" value={e.title} placeholder={tx('מה קורה')} aria-label={tx('מה קורה')} onDone={(title) => patch(e.id, { title })} />
                   <span className="tl-btns">
-                    <button className="ib icon" title="מוקדם יותר" aria-label="מוקדם יותר" disabled={i === 0} onClick={() => void save(moveEvent(list, i, i - 1))}>
+                    <button className="ib icon" title={tx('מוקדם יותר')} aria-label={tx('מוקדם יותר')} disabled={i === 0} onClick={() => void save(moveEvent(list, i, i - 1))}>
                       <Icon name="up" />
                     </button>
-                    <button className="ib icon" title="מאוחר יותר" aria-label="מאוחר יותר" disabled={i === list.length - 1} onClick={() => void save(moveEvent(list, i, i + 1))}>
+                    <button className="ib icon" title={tx('מאוחר יותר')} aria-label={tx('מאוחר יותר')} disabled={i === list.length - 1} onClick={() => void save(moveEvent(list, i, i + 1))}>
                       <Icon name="down" />
                     </button>
-                    <button className="ib icon" title="אירוע חדש אחרי זה" aria-label="אירוע חדש אחרי זה" onClick={() => add(i + 1)}>
+                    <button className="ib icon" title={tx('אירוע חדש אחרי זה')} aria-label={tx('אירוע חדש אחרי זה')} onClick={() => add(i + 1)}>
                       <Icon name="plus" />
                     </button>
-                    <button className="ib icon" title="מחיקת האירוע" aria-label="מחיקת האירוע" onClick={() => void save(list.filter((x) => x.id !== e.id))}>
+                    <button className="ib icon" title={tx('מחיקת האירוע')} aria-label={tx('מחיקת האירוע')} onClick={() => void save(list.filter((x) => x.id !== e.id))}>
                       <Icon name="trash" />
                     </button>
                   </span>
                 </div>
-                <TextInput multiline className="tl-text" value={e.text} placeholder="פרטים (לא חובה)" aria-label="פרטים" onDone={(text) => patch(e.id, { text })} />
+                <TextInput multiline className="tl-text" value={e.text} placeholder={tx('פרטים (לא חובה)')} aria-label={tx('פרטים')} onDone={(text) => patch(e.id, { text })} />
                 <div className="tl-links">
                   {e.chapterIds.map((id) => (
                     <span key={id} className="chip">
-                      <button title={`פתיחת ${chTitle.get(id)}`} onClick={() => onOpenChapter(id)}>
-                        <Icon name="file" size={13} /> פרק {num.get(id)}: {chTitle.get(id)}
+                      <button title={tx('פתיחת {0}', chTitle.get(id))} onClick={() => onOpenChapter(id)}>
+                        <Icon name="file" size={13} /> {tx('פרק')} {num.get(id)}: {chTitle.get(id)}
                       </button>
-                      <button className="x" aria-label="הסרת הקישור" onClick={() => patch(e.id, { chapterIds: e.chapterIds.filter((x) => x !== id) })}>
+                      <button className="x" aria-label={tx('הסרת הקישור')} onClick={() => patch(e.id, { chapterIds: e.chapterIds.filter((x) => x !== id) })}>
                         ×
                       </button>
                     </span>
@@ -167,10 +168,10 @@ export function Timeline({ bar, onOpenChapter }: { bar: ReactNode; onOpenChapter
                     const m = matById.get(id)
                     return m ? (
                       <span key={id} className="chip mat">
-                        <button title={`פתיחת הדף של ${m.name}`} onClick={() => bg.openMaterial(id)}>
+                        <button title={tx('פתיחת הדף של {0}', m.name)} onClick={() => bg.openMaterial(id)}>
                           <Icon name={KIND_ICON[m.kind]} size={13} /> {m.name}
                         </button>
-                        <button className="x" aria-label="הסרת הקישור" onClick={() => patch(e.id, { materialIds: e.materialIds.filter((x) => x !== id) })}>
+                        <button className="x" aria-label={tx('הסרת הקישור')} onClick={() => patch(e.id, { materialIds: e.materialIds.filter((x) => x !== id) })}>
                           ×
                         </button>
                       </span>
@@ -178,7 +179,7 @@ export function Timeline({ bar, onOpenChapter }: { bar: ReactNode; onOpenChapter
                   })}
                   <select
                     className="addlink"
-                    aria-label="קישור לפרק או לדף רקע"
+                    aria-label={tx('קישור לפרק או לדף רקע')}
                     value=""
                     onChange={(ev) => {
                       const v = ev.target.value
@@ -186,8 +187,8 @@ export function Timeline({ bar, onOpenChapter }: { bar: ReactNode; onOpenChapter
                       if (v.startsWith('m:')) patch(e.id, { materialIds: [...e.materialIds, v.slice(2)] })
                     }}
                   >
-                    <option value="">+ פרק, דמות או מקום</option>
-                    <optgroup label="פרקים">
+                    <option value="">{tx('+ פרק, דמות או מקום')}</option>
+                    <optgroup label={tx('פרקים')}>
                       {book.chapters
                         .filter((c) => !e.chapterIds.includes(c.id))
                         .map((c, k) => (
@@ -197,7 +198,7 @@ export function Timeline({ bar, onOpenChapter }: { bar: ReactNode; onOpenChapter
                         ))}
                     </optgroup>
                     {book.materials.some((m) => m.kind !== 'research') && (
-                      <optgroup label="דמויות ומקומות">
+                      <optgroup label={tx('דמויות ומקומות')}>
                         {book.materials
                           .filter((m) => m.kind !== 'research' && !e.materialIds.includes(m.id))
                           .map((m) => (
@@ -232,7 +233,7 @@ type Drag =
   | { kind: 'group'; id: string; sx: number; sy: number; tree: Set<string>; imgs: Map<string, { x: number; y: number }>; gs: Map<string, { x: number; y: number }>; frozen: Map<string, Box> }
   | { kind: 'gsize'; id: string; sx: number; sy: number; g: InspirationGroup }
 
-const COLOR_LABEL: Record<GroupColor, string> = { amber: 'חום-זהב', green: 'ירוק', blue: 'כחול', purple: 'סגול', red: 'אדום', gray: 'אפור' }
+const COLOR_LABEL: Record<GroupColor, string> = { amber: tx('חום-זהב'), green: tx('ירוק'), blue: tx('כחול'), purple: tx('סגול'), red: tx('אדום'), gray: tx('אפור') }
 /** How long a dragged image or group rests over a group before it joins it */
 const JOIN_MS = 450
 
@@ -288,7 +289,7 @@ export function Inspiration({ bar, onOpenChapter }: { bar: ReactNode; onOpenChap
   const save = useCallback(
     async (list: InspirationImage[], gs: InspirationGroup[]) => {
       const r = await api.setImages(book.path, list, gs)
-      if (!r.ok || !r.value) return bg.show(r.error ?? 'השמירה נכשלה', true)
+      if (!r.ok || !r.value) return bg.show(r.error ?? tx('השמירה נכשלה'), true)
       bg.onBook(r.value.book)
     },
     [book.path, bg]
@@ -341,7 +342,7 @@ export function Inspiration({ bar, onOpenChapter }: { bar: ReactNode; onOpenChap
   }
   const add = async (paths?: string[], at?: { x: number; y: number }) => {
     const r = await api.addImages(book.path, {}, paths)
-    if (!r.ok) return bg.show(r.error ?? 'לא הצלחתי להוסיף', true)
+    if (!r.ok) return bg.show(r.error ?? tx('לא הצלחתי להוסיף'), true)
     if (!r.value) return
     const list = placeAt(r.value.value, at ?? centre(), r.value.book.images)
     setImgs(list)
@@ -377,11 +378,11 @@ export function Inspiration({ bar, onOpenChapter }: { bar: ReactNode; onOpenChap
       const bytes = new Uint8Array(await file.arrayBuffer())
       const c = centreRef.current()
       const r = await api.addImageData(book.path, bytes, item.type.split('/')[1] ?? 'png', {}, { x: c.x - DEFAULT_W / 2, y: c.y - 80 })
-      if (!r.ok || !r.value) return bg.show(r.error ?? 'לא הצלחתי להדביק', true)
+      if (!r.ok || !r.value) return bg.show(r.error ?? tx('לא הצלחתי להדביק'), true)
       const list = r.value.book.images.map((i) => (i.id === r.value!.value.id ? { ...i, w: DEFAULT_W } : i))
       setImgs(list)
       void save(list, state.current.groups)
-      bg.show('התמונה הודבקה ללוח')
+      bg.show(tx('התמונה הודבקה ללוח'))
     }
     window.addEventListener('keydown', key)
     window.addEventListener('paste', paste)
@@ -401,7 +402,7 @@ export function Inspiration({ bar, onOpenChapter }: { bar: ReactNode; onOpenChap
     setImgs(list)
     setSel(null)
     void saveNow(list, state.current.groups)
-    if (im) bg.show('התמונה הוסרה מהלוח. הקובץ עבר לסל המחזור')
+    if (im) bg.show(tx('התמונה הוסרה מהלוח. הקובץ עבר לסל המחזור'))
   }
   const removeRef = useRef(remove)
   removeRef.current = remove
@@ -536,8 +537,8 @@ export function Inspiration({ bar, onOpenChapter }: { bar: ReactNode; onOpenChap
     const c = centreRef.current()
     const id = crypto.randomUUID()
     const g: InspirationGroup = im
-      ? { id, title: 'קבוצה חדשה', x: im.x!, y: im.y!, w: 200, h: 160, ...(im.groupId ? { parentId: im.groupId } : {}) }
-      : { id, title: 'קבוצה חדשה', x: c.x - 220 + 30 * (gs0.length % 6), y: c.y - 160 + 30 * (gs0.length % 6), w: 440, h: 320 }
+      ? { id, title: tx('קבוצה חדשה'), x: im.x!, y: im.y!, w: 200, h: 160, ...(im.groupId ? { parentId: im.groupId } : {}) }
+      : { id, title: tx('קבוצה חדשה'), x: c.x - 220 + 30 * (gs0.length % 6), y: c.y - 160 + 30 * (gs0.length % 6), w: 440, h: 320 }
     const nextImgs = im ? list.map((i) => (i.id === im.id ? { ...i, groupId: id } : i)) : list
     setImgs(nextImgs)
     void saveNow(nextImgs, [...gs0, g])
@@ -571,19 +572,19 @@ export function Inspiration({ bar, onOpenChapter }: { bar: ReactNode; onOpenChap
   const memberCount = (id: string) => imgs.filter((i) => i.groupId === id).length + groups.filter((x) => x.parentId === id).length
 
   const filters: [Filter, string][] = [
-    ['all', 'הכול'],
-    ['general', 'כללי'],
-    ['chapters', 'פרקים'],
-    ['character', 'דמויות'],
-    ['place', 'מקומות'],
-    ['research', 'מחקר']
+    ['all', tx('הכול')],
+    ['general', tx('כללי')],
+    ['chapters', tx('פרקים')],
+    ['character', tx('דמויות')],
+    ['place', tx('מקומות')],
+    ['research', tx('מחקר')]
   ]
 
   return (
-    <section className={`board plan canvas-board${over ? ' dropping' : ''}`} aria-label="לוח השראה">
+    <section className={`board plan canvas-board${over ? ' dropping' : ''}`} aria-label={tx('לוח השראה')}>
       <div className="bbar">
         {bar}
-        <div className="fchips" role="group" aria-label="הדגשה">
+        <div className="fchips" role="group" aria-label={tx('הדגשה')}>
           {filters.map(([f, label]) =>
             count(f) || f === 'all' ? (
               <button key={f} className="fchip" aria-pressed={filter === f} onClick={() => setFilter(f)}>
@@ -593,11 +594,11 @@ export function Inspiration({ bar, onOpenChapter }: { bar: ReactNode; onOpenChap
           )}
         </div>
         <span className="grow" />
-        <button className="ib" title="קבוצה חדשה (Ctrl+G). אם תמונה בחורה, הקבוצה נפתחת סביבה. גוררים תמונה ומשהים מעל קבוצה כדי להכניס אותה" onClick={addGroup}>
-          <Icon name="part-plus" /> קבוצה <kbd>Ctrl+G</kbd>
+        <button className="ib" title={tx('קבוצה חדשה (Ctrl+G). אם תמונה בחורה, הקבוצה נפתחת סביבה. גוררים תמונה ומשהים מעל קבוצה כדי להכניס אותה')} onClick={addGroup}>
+          <Icon name="part-plus" /> {tx('קבוצה')} <kbd>Ctrl+G</kbd>
         </button>
-        <button className="btn" title="הוספת תמונות (Ctrl+I). אפשר גם להדביק תמונה (Ctrl+V) או לגרור מהמחשב" onClick={() => void add()}>
-          <Icon name="plus" size={16} /> תמונות <kbd>Ctrl+I</kbd>
+        <button className="btn" title={tx('הוספת תמונות (Ctrl+I). אפשר גם להדביק תמונה (Ctrl+V) או לגרור מהמחשב')} onClick={() => void add()}>
+          <Icon name="plus" size={16} /> {tx('תמונות')} <kbd>Ctrl+I</kbd>
         </button>
       </div>
       <div
@@ -630,11 +631,11 @@ export function Inspiration({ bar, onOpenChapter }: { bar: ReactNode; onOpenChap
               const empty = memberCount(g.id) === 0
               return (
                 <div key={g.id} className={`cgroup${hoverG === g.id ? ' joining' : ''}`} data-color={g.color ?? 'amber'} style={{ left: b.x, top: b.y, width: b.w, height: b.h }}>
-                  <div className="cg-head" title="גרירה מזיזה את הקבוצה עם מה שבתוכה. השהיה מעל קבוצה אחרת מכניסה לתוכה" onPointerDown={(e) => startGroupDrag(e, g)}>
+                  <div className="cg-head" title={tx('גרירה מזיזה את הקבוצה עם מה שבתוכה. השהיה מעל קבוצה אחרת מכניסה לתוכה')} onPointerDown={(e) => startGroupDrag(e, g)}>
                     <span onPointerDown={(e) => e.stopPropagation()}>
                       <TextInput
                         value={g.title}
-                        aria-label="שם הקבוצה"
+                        aria-label={tx('שם הקבוצה')}
                         autoFocus={freshGroup === g.id}
                         onDone={(title) => {
                           setFreshGroup(null)
@@ -643,8 +644,8 @@ export function Inspiration({ bar, onOpenChapter }: { bar: ReactNode; onOpenChap
                       />
                     </span>
                     <span className="grow" />
-                    <button className="cg-dot" title="צבע הקבוצה" aria-label="צבע הקבוצה" aria-expanded={palette === g.id} onPointerDown={(e) => e.stopPropagation()} onClick={() => setPalette(palette === g.id ? null : g.id)} />
-                    <button className="ib icon" title="הסרת הקבוצה (מה שבתוכה נשאר)" aria-label="הסרת הקבוצה" onPointerDown={(e) => e.stopPropagation()} onClick={() => removeGroup(g.id)}>
+                    <button className="cg-dot" title={tx('צבע הקבוצה')} aria-label={tx('צבע הקבוצה')} aria-expanded={palette === g.id} onPointerDown={(e) => e.stopPropagation()} onClick={() => setPalette(palette === g.id ? null : g.id)} />
+                    <button className="ib icon" title={tx('הסרת הקבוצה (מה שבתוכה נשאר)')} aria-label={tx('הסרת הקבוצה')} onPointerDown={(e) => e.stopPropagation()} onClick={() => removeGroup(g.id)}>
                       <Icon name="close" />
                     </button>
                     {palette === g.id && (
@@ -655,7 +656,7 @@ export function Inspiration({ bar, onOpenChapter }: { bar: ReactNode; onOpenChap
                       </div>
                     )}
                   </div>
-                  {empty && <span className="cg-size" title="שינוי גודל" onPointerDown={(e) => begin(e, { kind: 'gsize', id: g.id, sx: e.clientX, sy: e.clientY, g })} />}
+                  {empty && <span className="cg-size" title={tx('שינוי גודל')} onPointerDown={(e) => begin(e, { kind: 'gsize', id: g.id, sx: e.clientX, sy: e.clientY, g })} />}
                 </div>
               )
             })}
@@ -668,7 +669,7 @@ export function Inspiration({ bar, onOpenChapter }: { bar: ReactNode; onOpenChap
                 dim={filter !== 'all' && kindOf(im) !== filter}
                 label={
                   im.chapterId
-                    ? { text: `פרק ${num.get(im.chapterId)}: ${chTitle.get(im.chapterId)}`, icon: 'file', go: () => onOpenChapter(im.chapterId!) }
+                    ? { text: tx('פרק {0}: {1}', num.get(im.chapterId), chTitle.get(im.chapterId)), icon: 'file', go: () => onOpenChapter(im.chapterId!) }
                     : im.materialId && matById.get(im.materialId)
                       ? { text: matById.get(im.materialId)!.name, icon: KIND_ICON[matById.get(im.materialId)!.kind], go: () => bg.openMaterial(im.materialId!) }
                       : null
@@ -689,28 +690,28 @@ export function Inspiration({ bar, onOpenChapter }: { bar: ReactNode; onOpenChap
         {!imgs.length && !groups.length && (
           <div className="plan-empty canvas-empty" onPointerDown={(e) => e.stopPropagation()}>
             <Icon name="image" size={32} />
-            <p>לוח ההשראה הוא משטח חופשי: גוררים לכאן תמונות מהמחשב, מדביקים (Ctrl+V) או מוסיפים (Ctrl+I), ומסדרים אותן איך שרוצים. אפשר לאסוף תמונות לקבוצות עם שם.</p>
-            <p>גלגלת מקרבת ומרחיקה, גרירה על רקע ריק מזיזה את הלוח. לחיצה כפולה על תמונה פותחת אותה, ושם אפשר לשייך אותה לפרק (היא תופיע על הכרטיס שלו) או לדף רקע.</p>
+            <p>{tx('לוח ההשראה הוא משטח חופשי: גוררים לכאן תמונות מהמחשב, מדביקים (Ctrl+V) או מוסיפים (Ctrl+I), ומסדרים אותן איך שרוצים. אפשר לאסוף תמונות לקבוצות עם שם.')}</p>
+            <p>{tx('גלגלת מקרבת ומרחיקה, גרירה על רקע ריק מזיזה את הלוח. לחיצה כפולה על תמונה פותחת אותה, ושם אפשר לשייך אותה לפרק (היא תופיע על הכרטיס שלו) או לדף רקע.')}</p>
             <button className="btn" onClick={() => void add()}>
-              <Icon name="plus" size={16} /> הוספת תמונות
+              <Icon name="plus" size={16} /> {tx('הוספת תמונות')}
             </button>
           </div>
         )}
         <div className="czoom" onPointerDown={(e) => e.stopPropagation()}>
-          <button className="ib icon" title="הרחקה" aria-label="הרחקה" onClick={() => zoomBy(1 / 1.25)}>
+          <button className="ib icon" title={tx('הרחקה')} aria-label={tx('הרחקה')} onClick={() => zoomBy(1 / 1.25)}>
             <Icon name="minus" />
           </button>
-          <button className="ib" title="חזרה ל-100%" onClick={() => zoomBy(1 / view.z)}>
+          <button className="ib" title={tx('חזרה ל-100%')} onClick={() => zoomBy(1 / view.z)}>
             {Math.round(view.z * 100)}%
           </button>
-          <button className="ib icon" title="קירוב" aria-label="קירוב" onClick={() => zoomBy(1.25)}>
+          <button className="ib icon" title={tx('קירוב')} aria-label={tx('קירוב')} onClick={() => zoomBy(1.25)}>
             <Icon name="plus" />
           </button>
-          <button className="ib" title="להציג את כל הלוח" onClick={fit}>
-            הכול
+          <button className="ib" title={tx('להציג את כל הלוח')} onClick={fit}>
+            {tx('הכול')}
           </button>
         </div>
-        {over && <div className="pdrop">שחררו כאן כדי להוסיף את התמונות ללוח</div>}
+        {over && <div className="pdrop">{tx('שחררו כאן כדי להוסיף את התמונות ללוח')}</div>}
       </div>
       {open && <Lightbox image={open} onClose={() => setOpen(null)} />}
     </section>
@@ -734,7 +735,7 @@ function CanvasImage(props: {
     <figure
       className={`cimg${props.selected ? ' sel' : ''}${props.dim ? ' dim' : ''}`}
       style={{ left: im.x, top: im.y, width: im.w ?? DEFAULT_W }}
-      title={im.caption || 'לחיצה כפולה: פתיחה, כיתוב ושיוך'}
+      title={im.caption || tx('לחיצה כפולה: פתיחה, כיתוב ושיוך')}
       onPointerDown={props.onDown}
       onDoubleClick={props.onOpen}
     >
@@ -761,7 +762,7 @@ function CanvasImage(props: {
           )}
         </figcaption>
       )}
-      {props.selected && <span className="cimg-size" title="שינוי גודל" onPointerDown={(e) => (e.stopPropagation(), props.onSize(e))} />}
+      {props.selected && <span className="cimg-size" title={tx('שינוי גודל')} onPointerDown={(e) => (e.stopPropagation(), props.onSize(e))} />}
     </figure>
   )
 }

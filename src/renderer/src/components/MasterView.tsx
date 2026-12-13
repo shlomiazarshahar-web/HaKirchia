@@ -1,3 +1,4 @@
+import { tx } from '@shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import type { Book, Chapter, PMNode } from '@shared/types'
@@ -52,18 +53,18 @@ export function MasterView({ book, onEditor, onRelease, onFocusChapter, onOpenCh
           <div className={`masterbanner${hint === 'fading' ? ' fading' : ''}`} role="note">
             <Icon name="link" />
             <span>
-              כאן מוצגים כל <b>{book.chapters.length}</b> קובצי הפרקים ברצף, לפי הסדר בעץ. אפשר לערוך כאן, והשינוי נשמר מיד בקובץ הפרק המתאים.
+              {tx('כאן מוצגים כל')} <b>{book.chapters.length}</b> {tx('קובצי הפרקים ברצף, לפי הסדר בעץ. אפשר לערוך כאן, והשינוי נשמר מיד בקובץ הפרק המתאים.')}
             </span>
           </div>
         )}
-        {book.chapters.length === 0 && <div className="paper-state">אין עדיין פרקים בספר הזה.</div>}
+        {book.chapters.length === 0 && <div className="paper-state">{tx('אין עדיין פרקים בספר הזה.')}</div>}
         {book.outline.flatMap((n) => {
           if (n.type !== 'part') return [chapterSection(n.id)]
           return [
             <header key={`p-${n.id}`} className="m-part" id={`m-${n.id}`}>
-              <div className="lbl">חלק</div>
+              <div className="lbl">{tx('חלק')}</div>
               <h1 dir="auto">{n.title}</h1>
-              {n.children.length === 0 && <div className="empty">אין עדיין פרקים בחלק הזה</div>}
+              {n.children.length === 0 && <div className="empty">{tx('אין עדיין פרקים בחלק הזה')}</div>}
             </header>,
             ...n.children.map(chapterSection)
           ]
@@ -149,7 +150,7 @@ function MasterChapter({ bookPath, chapter, onEditor, onRelease, onFocus, onOpen
     api.loadChapter(bookPath, chapter.id).then((r) => {
       if (!alive) return
       if (r.ok && r.value) setLoaded(r.value)
-      else setLoadError(r.error ?? 'שגיאה בפתיחת הפרק')
+      else setLoadError(r.error ?? tx('שגיאה בפתיחת הפרק'))
     })
     return () => {
       alive = false
@@ -162,15 +163,15 @@ function MasterChapter({ bookPath, chapter, onEditor, onRelease, onFocus, onOpen
   return (
     <section className="m-ch" id={`m-${chapter.id}`} onFocus={onFocus}>
       <div className="m-bound">
-        <span className="chip" title="הקובץ שאליו נשמר הטקסט של הפרק הזה">
+        <span className="chip" title={tx('הקובץ שאליו נשמר הטקסט של הפרק הזה')}>
           <Icon name="file" />
           <span className="fname">{chapter.file}</span>
         </span>
-        <button onClick={onOpen}>פתיחת הפרק</button>
+        <button onClick={onOpen}>{tx('פתיחת הפרק')}</button>
       </div>
       <h2 dir="auto">{chapter.title}</h2>
-      {loadError && <div className="paper-state">לא הצלחתי לפתוח את הקובץ: {loadError}</div>}
-      {!loaded && !loadError && <div className="m-loading">פותח…</div>}
+      {loadError && <div className="paper-state">{tx('לא הצלחתי לפתוח את הקובץ: {0}', loadError)}</div>}
+      {!loaded && !loadError && <div className="m-loading">{tx('פותח…')}</div>}
       {loaded && (
         <ChapterBody
           bookPath={bookPath}

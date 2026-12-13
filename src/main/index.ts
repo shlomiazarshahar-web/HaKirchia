@@ -1,3 +1,5 @@
+import './locale'
+import { getLocale, isLocale, tx } from '../shared/i18n'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron'
 import { join } from 'path'
 import { existsSync } from 'fs'
@@ -61,11 +63,11 @@ function createWindow(): void {
     minWidth: 900,
     minHeight: 560,
     show: false,
-    title: 'הכריכייה',
+    title: tx('הכריכייה'),
     backgroundColor: theme === 'dark' ? '#121716' : '#DDE3E0',
     titleBarStyle: 'hidden',
     titleBarOverlay: overlayColors(theme),
-    icon: join(__dirname, '../../build/icon.png'),
+    icon: join(__dirname, getLocale() === 'he' ? '../../build/icon.png' : `../../build/icon-${getLocale()}.png`),
     webPreferences: {
       preload: PRELOAD(),
       sandbox: false,
@@ -180,6 +182,19 @@ function registerIpc(): void {
   ipcMain.handle('settings:lastChapter', (_e, bookPath: string, chapterId: string) => {
     updateSettings({ lastChapter: { ...getSettings().lastChapter, [bookPath]: chapterId } })
   })
+  // Feature 39: the interface language. The window asks for it once, before the page loads
+  ipcMain.on('app:locale', (e) => {
+    e.returnValue = getLocale()
+  })
+  ipcMain.handle('settings:language', (_e, language: unknown) => {
+    if (!isLocale(language) || language === getLocale()) return
+    updateSettings({ language })
+    // everything is saved by the window before it asks; restart into the new language
+    void Promise.race([flushShared(), new Promise((r) => setTimeout(r, 3000))]).finally(() => {
+      app.relaunch()
+      app.exit(0)
+    })
+  })
   ipcMain.handle('settings:zoom', (_e, zoom: number) => {
     updateSettings({ zoom })
   })
@@ -194,9 +209,9 @@ function registerIpc(): void {
   ipcMain.handle('source:add', (_e, b: string) =>
     wrap(async () => {
       const res = await dialog.showOpenDialog(win!, {
-        title: 'בחירת קובץ המקור (PDF, ePub או Word)',
+        title: tx('בחירת קובץ המקור (PDF, ePub או Word)'),
         filters: [
-          { name: 'ספר מקור (PDF, ePub, Word)', extensions: ['pdf', 'epub', 'docx'] },
+          { name: tx('ספר מקור (PDF, ePub, Word)'), extensions: ['pdf', 'epub', 'docx'] },
           { name: 'PDF', extensions: ['pdf'] },
           { name: 'ePub', extensions: ['epub'] },
           { name: 'Word', extensions: ['docx'] }
@@ -223,7 +238,7 @@ function registerIpc(): void {
     wrap(async () => {
       let files = paths ?? []
       if (!files.length) {
-        const res = await dialog.showOpenDialog(win!, { title: 'צירוף קבצים לדף', properties: ['openFile', 'multiSelections'] })
+        const res = await dialog.showOpenDialog(win!, { title: tx('צירוף קבצים לדף'), properties: ['openFile', 'multiSelections'] })
         if (res.canceled || !res.filePaths.length) return null
         files = res.filePaths
       }
@@ -246,8 +261,8 @@ function registerIpc(): void {
       let files = paths ?? []
       if (!files.length) {
         const res = await dialog.showOpenDialog(win!, {
-          title: 'הוספת תמונות השראה',
-          filters: [{ name: 'תמונות', extensions: IMAGE_EXTS }],
+          title: tx('הוספת תמונות השראה'),
+          filters: [{ name: tx('תמונות'), extensions: IMAGE_EXTS }],
           properties: ['openFile', 'multiSelections']
         })
         if (res.canceled || !res.filePaths.length) return null
@@ -349,9 +364,9 @@ function registerIpc(): void {
   ipcMain.handle('workshop:import', () =>
     wrap(async () => {
       const res = await dialog.showOpenDialog(win!, {
-        title: 'ייבוא תרגילים (קובצי Word או טקסט)',
+        title: tx('ייבוא תרגילים (קובצי Word או טקסט)'),
         properties: ['openFile', 'multiSelections'],
-        filters: [{ name: 'Word / טקסט', extensions: ['docx', 'txt', 'md'] }]
+        filters: [{ name: tx('Word / טקסט'), extensions: ['docx', 'txt', 'md'] }]
       })
       if (res.canceled || !res.filePaths.length) return null
       return workshop.importExercises(res.filePaths)
@@ -359,7 +374,7 @@ function registerIpc(): void {
   )
   ipcMain.handle('workshop:move', () =>
     wrap(async () => {
-      const res = await dialog.showOpenDialog(win!, { title: 'איפה לשמור את הסדנה?', defaultPath: workshop.workshopPath(), properties: ['openDirectory', 'createDirectory'] })
+      const res = await dialog.showOpenDialog(win!, { title: tx('איפה לשמור את הסדנה?'), defaultPath: workshop.workshopPath(), properties: ['openDirectory', 'createDirectory'] })
       if (res.canceled || !res.filePaths[0]) return null
       return workshop.moveWorkshop(res.filePaths[0])
     })
@@ -374,7 +389,7 @@ function registerIpc(): void {
       const dir = join(b, 'ייצוא')
       await fsp.mkdir(dir, { recursive: true })
       const res = await dialog.showSaveDialog(win!, {
-        title: format === 'pdf' ? 'שמירת PDF להדפסה' : format === 'docx' ? 'שמירת קובץ Word' : 'שמירת ePub',
+        title: format === 'pdf' ? tx('שמירת PDF להדפסה') : format === 'docx' ? tx('שמירת קובץ Word') : tx('שמירת ePub'),
         defaultPath: exporter.exportPath(dir, title, format),
         filters: [exporter.EXPORT_FILTERS[format]]
       })
@@ -392,7 +407,7 @@ function registerIpc(): void {
       const dir = join(b, 'ייצוא')
       await fsp.mkdir(dir, { recursive: true })
       const res = await dialog.showSaveDialog(win!, {
-        title: 'שמירת כתב יד להוצאה',
+        title: tx('שמירת כתב יד להוצאה'),
         defaultPath: join(dir, `${project.safeName(title)} - כתב יד.docx`),
         filters: [exporter.EXPORT_FILTERS.docx]
       })
@@ -407,7 +422,7 @@ function registerIpc(): void {
       const dir = join(b, 'ייצוא')
       await fsp.mkdir(dir, { recursive: true })
       const res = await dialog.showSaveDialog(win!, {
-        title: 'שמירת הפרק לקורא בטא',
+        title: tx('שמירת הפרק לקורא בטא'),
         defaultPath: join(dir, `${project.safeName(title)} - לקורא בטא.pdf`),
         filters: [exporter.EXPORT_FILTERS.pdf]
       })
@@ -420,9 +435,9 @@ function registerIpc(): void {
   ipcMain.handle('publish:sceneImage', (_e, b: string) =>
     wrap(async () => {
       const res = await dialog.showOpenDialog(win!, {
-        title: 'תמונה למעבר סצנה',
+        title: tx('תמונה למעבר סצנה'),
         properties: ['openFile'],
-        filters: [{ name: 'תמונה', extensions: exporter.SCENE_IMAGE_EXTS }]
+        filters: [{ name: tx('תמונה'), extensions: exporter.SCENE_IMAGE_EXTS }]
       })
       if (res.canceled || !res.filePaths[0]) return null
       return exporter.copySceneImage(b, res.filePaths[0])
@@ -468,13 +483,13 @@ function registerIpc(): void {
     wrap(async () => {
       const entry = getSettings().recent.find((r) => r.path === oldPath)
       const res = await dialog.showOpenDialog(win!, {
-        title: `איפה התיקייה של "${entry?.title ?? 'הספר'}" במחשב הזה?`,
+        title: tx('איפה התיקייה של "{0}" במחשב הזה?', entry?.title ?? tx('הספר')),
         defaultPath: getSettings().defaultFolder ?? app.getPath('documents'),
         properties: ['openDirectory']
       })
       if (res.canceled || !res.filePaths[0]) return null
       const folder = res.filePaths[0]
-      if (!project.isBookFolder(folder)) throw new Error('בתיקייה הזו אין ספר של הכריכייה. יש לבחור את התיקייה הראשית של הספר (זו שיש בה את התיקייה "פרקים").')
+      if (!project.isBookFolder(folder)) throw new Error(tx('בתיקייה הזו אין ספר של הכריכייה. יש לבחור את התיקייה הראשית של הספר (זו שיש בה את התיקייה "פרקים").'))
       const book = await project.openBook(folder)
       const s = getSettings()
       const move = <T,>(rec: Record<string, T> | undefined) => {
@@ -499,7 +514,7 @@ function registerIpc(): void {
   ipcMain.handle('sync:choose', () =>
     wrap(async () => {
       const res = await dialog.showOpenDialog(win!, {
-        title: 'תיקייה משותפת למצב האפליקציה (למשל בגוגל דרייב)',
+        title: tx('תיקייה משותפת למצב האפליקציה (למשל בגוגל דרייב)'),
         defaultPath: getSettings().syncFolder ?? getSettings().defaultFolder ?? app.getPath('documents'),
         properties: ['openDirectory', 'createDirectory']
       })
@@ -538,7 +553,7 @@ function registerIpc(): void {
 
   ipcMain.handle('dialog:chooseFolder', async (_e, purpose: 'parent' | 'open') => {
     const res = await dialog.showOpenDialog(win!, {
-      title: purpose === 'open' ? 'פתיחת תיקיית ספר' : 'איפה לשמור את הספר?',
+      title: purpose === 'open' ? tx('פתיחת תיקיית ספר') : tx('איפה לשמור את הספר?'),
       defaultPath: getSettings().defaultFolder ?? app.getPath('documents'),
       properties: ['openDirectory', 'createDirectory']
     })
@@ -576,7 +591,7 @@ function registerIpc(): void {
   )
   ipcMain.handle('backup:settings', (_e, patch: Partial<BackupSettings>) => updateSettings({ backup: normalizeBackup({ ...getSettings().backup, ...patch }) }).backup)
   ipcMain.handle('backup:chooseFolder', async () => {
-    const res = await dialog.showOpenDialog(win!, { title: 'איפה לשמור את הגיבויים?', defaultPath: backup.rootDir(), properties: ['openDirectory', 'createDirectory'] })
+    const res = await dialog.showOpenDialog(win!, { title: tx('איפה לשמור את הגיבויים?'), defaultPath: backup.rootDir(), properties: ['openDirectory', 'createDirectory'] })
     if (res.canceled || !res.filePaths[0]) return null
     return updateSettings({ backup: normalizeBackup({ ...getSettings().backup, folder: res.filePaths[0] }) }).backup
   })
@@ -591,7 +606,7 @@ function registerIpc(): void {
   ipcMain.handle('import:pick', () =>
     wrap(async () => {
       const res = await dialog.showOpenDialog(win!, {
-        title: 'בחירת כתב היד (קובץ Word)',
+        title: tx('בחירת כתב היד (קובץ Word)'),
         defaultPath: getSettings().defaultFolder ?? app.getPath('documents'),
         filters: [{ name: 'Word', extensions: ['docx'] }],
         properties: ['openFile']
@@ -620,7 +635,7 @@ function registerIpc(): void {
   ipcMain.handle('book:open', (_e, folder: string) =>
     wrap(async () => {
       if (!project.isBookFolder(folder)) {
-        throw new Error('בתיקייה הזו אין ספר של הכריכייה. יש לבחור את התיקייה הראשית של הספר (זו שיש בה את התיקייה "פרקים").')
+        throw new Error(tx('בתיקייה הזו אין ספר של הכריכייה. יש לבחור את התיקייה הראשית של הספר (זו שיש בה את התיקייה "פרקים").'))
       }
       return opened(await project.openBook(folder))
     })

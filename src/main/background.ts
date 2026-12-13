@@ -3,6 +3,7 @@
 // attached files are in "חומרי רקע/קבצים" and images in "השראה". Every function here runs inside
 // the book's queue (see serial in project.ts) and gets the manifest to change.
 
+import { tx } from '../shared/i18n'
 import { promises as fs, existsSync } from 'fs'
 import { join, basename, extname, dirname } from 'path'
 import { randomUUID } from 'crypto'
@@ -46,7 +47,7 @@ function cleanName(title: string): string {
     .trim()
     .replace(/[. ]+$/, '')
     .slice(0, 80)
-  return cleaned || 'ללא שם'
+  return cleaned || tx('ללא שם')
 }
 
 async function namesIn(dir: string): Promise<Set<string>> {
@@ -92,7 +93,7 @@ export async function createMaterial(bookPath: string, m: BackgroundManifest, ki
  */
 export async function updateMaterial(bookPath: string, m: BackgroundManifest, id: string, patch: Partial<Omit<Material, 'id' | 'file' | 'kind' | 'at'>>): Promise<string | undefined> {
   const mat = m.materials?.find((x) => x.id === id)
-  if (!mat) throw new Error('הדף לא נמצא')
+  if (!mat) throw new Error(tx('הדף לא נמצא'))
   const oldName = mat.name
   Object.assign(mat, patch)
   mat.name = mat.name.trim() || oldName
@@ -105,7 +106,7 @@ export async function updateMaterial(bookPath: string, m: BackgroundManifest, id
     if (existsSync(from)) await fs.rename(from, materialPath(bookPath, { file: want }))
     mat.file = want
   } catch {
-    return `לא הצלחתי לשנות את שם הקובץ של "${mat.name}". כנראה הוא פתוח בתוכנה אחרת (למשל Word). התוכן לא נפגע.`
+    return tx('לא הצלחתי לשנות את שם הקובץ של "{0}". כנראה הוא פתוח בתוכנה אחרת (למשל Word). התוכן לא נפגע.', mat.name)
   }
   return undefined
 }
@@ -123,7 +124,7 @@ export async function deleteMaterial(bookPath: string, m: BackgroundManifest, id
 
 export async function loadMaterial(bookPath: string, m: BackgroundManifest, id: string): Promise<LoadedChapter> {
   const mat = m.materials?.find((x) => x.id === id)
-  if (!mat) throw new Error('הדף לא נמצא')
+  if (!mat) throw new Error(tx('הדף לא נמצא'))
   const file = materialPath(bookPath, mat)
   if (!existsSync(file)) return { doc: emptyDoc(), warnings: [] }
   const res = await docxToDoc(new Uint8Array(await fs.readFile(file)))
@@ -132,7 +133,7 @@ export async function loadMaterial(bookPath: string, m: BackgroundManifest, id: 
 
 export async function saveMaterial(bookPath: string, m: BackgroundManifest, id: string, doc: PMNode): Promise<void> {
   const mat = m.materials?.find((x) => x.id === id)
-  if (!mat) throw new Error('הדף לא נמצא')
+  if (!mat) throw new Error(tx('הדף לא נמצא'))
   const file = materialPath(bookPath, mat)
   await fs.mkdir(dirname(file), { recursive: true })
   const tmp = file + '.saving'
@@ -141,7 +142,7 @@ export async function saveMaterial(bookPath: string, m: BackgroundManifest, id: 
     await fs.rename(tmp, file)
   } catch {
     await fs.rm(tmp, { force: true })
-    throw new Error('השמירה נכשלה. אם הקובץ פתוח ב-Word, יש לסגור אותו ולנסות שוב.')
+    throw new Error(tx('השמירה נכשלה. אם הקובץ פתוח ב-Word, יש לסגור אותו ולנסות שוב.'))
   }
 }
 
@@ -173,7 +174,7 @@ async function copyInto(dir: string, paths: string[]): Promise<string[]> {
 /** Attaches files to a page (copied into "חומרי רקע/קבצים") */
 export async function attachFiles(bookPath: string, m: BackgroundManifest, id: string, paths: string[]): Promise<void> {
   const mat = m.materials?.find((x) => x.id === id)
-  if (!mat) throw new Error('הדף לא נמצא')
+  if (!mat) throw new Error(tx('הדף לא נמצא'))
   const names = await copyInto(attachDir(bookPath), paths)
   mat.attachments = [...new Set([...mat.attachments, ...names])]
 }
@@ -189,7 +190,7 @@ export async function detachFile(bookPath: string, m: BackgroundManifest, id: st
 }
 
 export function attachmentPath(bookPath: string, name: string): string {
-  if (basename(name) !== name) throw new Error('שם קובץ לא תקין')
+  if (basename(name) !== name) throw new Error(tx('שם קובץ לא תקין'))
   return join(attachDir(bookPath), name)
 }
 
@@ -202,7 +203,7 @@ export const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif']
 /** Adds images (copied into "השראה"), linked to a chapter, a page, or the board in general */
 export async function addImages(bookPath: string, m: BackgroundManifest, paths: string[], link: { chapterId?: string; materialId?: string }): Promise<InspirationImage[]> {
   const ok = paths.filter((p) => IMAGE_EXTS.includes(extname(p).slice(1).toLowerCase()))
-  if (!ok.length) throw new Error('אפשר להוסיף רק קובצי תמונה (PNG, JPG, GIF, WebP)')
+  if (!ok.length) throw new Error(tx('אפשר להוסיף רק קובצי תמונה (PNG, JPG, GIF, WebP)'))
   const names = await copyInto(imagesDir(bookPath), ok)
   const added = names.map((file) => ({
     id: randomUUID(),
@@ -229,7 +230,7 @@ export async function setImages(bookPath: string, m: BackgroundManifest, list: I
 }
 
 export async function readImage(bookPath: string, file: string): Promise<Uint8Array> {
-  if (basename(file) !== file) throw new Error('שם קובץ לא תקין')
+  if (basename(file) !== file) throw new Error(tx('שם קובץ לא תקין'))
   return new Uint8Array(await fs.readFile(join(imagesDir(bookPath), file)))
 }
 
@@ -238,7 +239,7 @@ export async function addImageData(bookPath: string, m: BackgroundManifest, byte
   const e = IMAGE_EXTS.includes(ext.toLowerCase()) ? ext.toLowerCase() : 'png'
   await fs.mkdir(imagesDir(bookPath), { recursive: true })
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
-  const file = freeName(`הדבקה ${stamp}`, `.${e}`, await namesIn(imagesDir(bookPath)))
+  const file = freeName(tx('הדבקה {0}', stamp), `.${e}`, await namesIn(imagesDir(bookPath)))
   await fs.writeFile(join(imagesDir(bookPath), file), bytes)
   const im: InspirationImage = { id: randomUUID(), file, caption: '', ...(link.chapterId ? { chapterId: link.chapterId } : {}), ...(link.materialId ? { materialId: link.materialId } : {}), at: Date.now(), ...(at ? at : {}) }
   m.images = [...(m.images ?? []), im]

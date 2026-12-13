@@ -1,4 +1,5 @@
 // Footnotes under a chapter (feature 15): one field per note number in the text, in order.
+import { tx } from '@shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import { FOOTNOTE_ADDED } from '../editor'
@@ -75,12 +76,12 @@ export function FootnoteList({ editor }: { editor: Editor }) {
   }
 
   return (
-    <section className="footnotes" aria-label="הערות שוליים">
-      <div className="fn-h">הערות שוליים</div>
+    <section className="footnotes" aria-label={tx('הערות שוליים')}>
+      <div className="fn-h">{tx('הערות שוליים')}</div>
       <ol>
         {items.map((it, i) => (
           <li key={i}>
-            <button className="fn-num" title="חזרה למקום ההערה בטקסט" onClick={() => backToText(i)}>
+            <button className="fn-num" title={tx('חזרה למקום ההערה בטקסט')} onClick={() => backToText(i)}>
               {i + 1}
             </button>
             <textarea
@@ -95,8 +96,8 @@ export function FootnoteList({ editor }: { editor: Editor }) {
               readOnly={!editable}
               dir="auto"
               rows={1}
-              placeholder="הטקסט של הערת השוליים"
-              aria-label={`הערת שוליים ${i + 1}`}
+              placeholder={tx('הטקסט של הערת השוליים')}
+              aria-label={tx('הערת שוליים {0}', i + 1)}
               onChange={(e) => {
                 const cur = collect(editor)[i]
                 if (cur) editor.commands.setFootnoteText(cur.pos, e.target.value)
@@ -111,8 +112,8 @@ export function FootnoteList({ editor }: { editor: Editor }) {
             {editable && (
               <button
                 className="ib icon fn-del"
-                title="מחיקת ההערה (גם המספר בטקסט)"
-                aria-label={`מחיקת הערת שוליים ${i + 1}`}
+                title={tx('מחיקת ההערה (גם המספר בטקסט)')}
+                aria-label={tx('מחיקת הערת שוליים {0}', i + 1)}
                 onClick={() => {
                   const cur = collect(editor)[i]
                   if (cur) editor.chain().focus().deleteRange({ from: cur.pos, to: cur.pos + 1 }).run()

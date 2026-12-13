@@ -1,3 +1,4 @@
+import { tx } from './i18n'
 // Stopping point (feature 32): where the writer stopped, and a note on what comes next.
 // The place is kept as a position in the chapter plus the text around it, so it is found again
 // even when the chapter was edited in Word in the meantime.
@@ -65,8 +66,8 @@ export function stopWhen(at: number, now = Date.now()): string {
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
   const diff = Math.round((day(n) - day(d)) / 86400000)
   const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-  if (diff === 0) return `היום ב־${time}`
-  if (diff === 1) return `אתמול ב־${time}`
-  if (diff > 1 && diff < 7) return `לפני ${diff} ימים`
+  if (diff === 0) return tx('היום ב־{0}', time)
+  if (diff === 1) return tx('אתמול ב־{0}', time)
+  if (diff > 1 && diff < 7) return tx('לפני {0} ימים', diff)
   return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`
 }

@@ -6,6 +6,7 @@
 // card above the title, and a story-time order (timeline, feature 21) would be another
 // value of `Order` that groups the same cards differently.
 
+import { tx, intlLocale } from '@shared/i18n'
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import type { Book, Chapter, ChapterStatus, OutlineNode, PartNode } from '@shared/types'
 import { STATUS_LABELS } from '@shared/types'
@@ -148,7 +149,7 @@ export function CorkBoard({ book, onOpen, onMeta, onOutline, onAdd, onContextMen
         style={{ ['--c' as string]: `var(--s-${ch.status})` }}
         tabIndex={0}
         aria-label={`${ch.title}, ${STATUS_LABELS[ch.status]}`}
-        title="לחיצה כפולה על הכרטיס פותחת את הפרק לכתיבה. גרירה משנה את הסדר."
+        title={tx('לחיצה כפולה על הכרטיס פותחת את הפרק לכתיבה. גרירה משנה את הסדר.')}
         draggable={editing !== ch.id && renamingId !== ch.id}
         onDragStart={(e) => {
           setDrag(ch.id)
@@ -175,16 +176,16 @@ export function CorkBoard({ book, onOpen, onMeta, onOutline, onAdd, onContextMen
         {cover.get(ch.id) && <CardCover bookPath={book.path} file={cover.get(ch.id)!} />}
         <div className="num">
           <span>
-            פרק {number.get(ch.id)}
-            {trialFrom && trialFrom.get(ch.id) !== number.get(ch.id) && <span className="was" title="המקום שלו בספר עצמו"> · עכשיו {trialFrom.get(ch.id)}</span>}
+            {tx('פרק')} {number.get(ch.id)}
+            {trialFrom && trialFrom.get(ch.id) !== number.get(ch.id) && <span className="was" title={tx('המקום שלו בספר עצמו')}> {tx('· עכשיו')} {trialFrom.get(ch.id)}</span>}
           </span>
-          <span className="wc">{n === undefined ? '' : `${n.toLocaleString('he-IL')} מילים`}</span>
+          <span className="wc">{n === undefined ? '' : tx('{0} מילים', n.toLocaleString(intlLocale()))}</span>
         </div>
         {renamingId === ch.id ? (
           <h4 className="renaming">
             <RenameField
               initial={ch.title}
-              label="שם הפרק"
+              label={tx('שם הפרק')}
               onDone={(t) => {
                 onStartRename(null)
                 if (t && t !== ch.title) onRename(ch.id, t)
@@ -193,7 +194,7 @@ export function CorkBoard({ book, onOpen, onMeta, onOutline, onAdd, onContextMen
           </h4>
         ) : (
           <h4 className="renaming-btn">
-            <button className="title" dir="auto" title="לחיצה לשינוי השם" onClick={() => onStartRename(ch.id)}>
+            <button className="title" dir="auto" title={tx('לחיצה לשינוי השם')} onClick={() => onStartRename(ch.id)}>
               {ch.title}
             </button>
           </h4>
@@ -215,8 +216,8 @@ export function CorkBoard({ book, onOpen, onMeta, onOutline, onAdd, onContextMen
             }}
           />
         ) : (
-          <button className={`syn${ch.synopsis.trim() ? '' : ' empty'}`} dir="auto" title="לחיצה לעריכת התקציר" onClick={() => setEditing(ch.id)}>
-            {ch.synopsis.trim() || 'אין עדיין תקציר. לחיצה כאן כדי לכתוב.'}
+          <button className={`syn${ch.synopsis.trim() ? '' : ' empty'}`} dir="auto" title={tx('לחיצה לעריכת התקציר')} onClick={() => setEditing(ch.id)}>
+            {ch.synopsis.trim() || tx('אין עדיין תקציר. לחיצה כאן כדי לכתוב.')}
           </button>
         )}
         <div className="cfoot">
@@ -225,7 +226,7 @@ export function CorkBoard({ book, onOpen, onMeta, onOutline, onAdd, onContextMen
             style={{ color: `var(--s-${ch.status})` }}
             aria-haspopup="menu"
             aria-expanded={statusMenu === ch.id}
-            title="שינוי סטטוס"
+            title={tx('שינוי סטטוס')}
             onClick={(e) => {
               e.stopPropagation()
               setStatusMenu(statusMenu === ch.id ? null : ch.id)
@@ -236,7 +237,7 @@ export function CorkBoard({ book, onOpen, onMeta, onOutline, onAdd, onContextMen
             <Icon name="chev" size={12} />
           </button>
           <span className="grow" />
-          <button className="ib icon open" title="פתיחה לכתיבה" aria-label={`פתיחת ${ch.title} לכתיבה`} onClick={() => onOpen(ch.id)}>
+          <button className="ib icon open" title={tx('פתיחה לכתיבה')} aria-label={tx('פתיחת {0} לכתיבה', ch.title)} onClick={() => onOpen(ch.id)}>
             <Icon name="pen" size={14} />
           </button>
         </div>
@@ -262,7 +263,7 @@ export function CorkBoard({ book, onOpen, onMeta, onOutline, onAdd, onContextMen
     )
   }
 
-  const addCard = (partId?: string, label = 'פרק חדש') => trialFrom ? null : (
+  const addCard = (partId?: string, label = tx('פרק חדש')) => trialFrom ? null : (
     <button key={`add-${partId ?? 'book'}`} className="card add" onClick={() => onAdd(partId)}>
       <Icon name="plus" size={22} />
       <span>{label}</span>
@@ -274,12 +275,12 @@ export function CorkBoard({ book, onOpen, onMeta, onOutline, onAdd, onContextMen
   const shown = book.chapters.filter((c) => visible(c.id)).length
 
   return (
-    <section className={`board${trialFrom ? ' trial' : ''}`} aria-label="לוח שעם" onClick={() => statusMenu && setStatusMenu(null)}>
+    <section className={`board${trialFrom ? ' trial' : ''}`} aria-label={tx('לוח שעם')} onClick={() => statusMenu && setStatusMenu(null)}>
       <div className="bbar">
-        {modeSwitch ?? <h2>{book.title} · לוח שעם</h2>}
-        <div className="fchips" role="group" aria-label="סינון לפי סטטוס">
+        {modeSwitch ?? <h2>{tx('{0} · לוח שעם', book.title)}</h2>}
+        <div className="fchips" role="group" aria-label={tx('סינון לפי סטטוס')}>
           <button className="fchip" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
-            הכול <span className="cnt">{book.chapters.length}</span>
+            {tx('הכול')} <span className="cnt">{book.chapters.length}</span>
           </button>
           {STATUSES.map((s) => (
             <button key={s} className="fchip" aria-pressed={filter === s} onClick={() => setFilter(s)}>
@@ -289,7 +290,7 @@ export function CorkBoard({ book, onOpen, onMeta, onOutline, onAdd, onContextMen
           ))}
           {labels.length > 0 && <span className="fsep" aria-hidden="true" />}
           {labels.map((l) => (
-            <button key={l.id} className="fchip" aria-pressed={filter === `l:${l.id}`} title="רק הפרקים עם התווית הזאת" onClick={() => setFilter(filter === `l:${l.id}` ? 'all' : `l:${l.id}`)}>
+            <button key={l.id} className="fchip" aria-pressed={filter === `l:${l.id}`} title={tx('רק הפרקים עם התווית הזאת')} onClick={() => setFilter(filter === `l:${l.id}` ? 'all' : `l:${l.id}`)}>
               <i className={`ldot big lc-${l.color}`} />
               {l.name || LABEL_COLOR_NAMES[l.color]} <span className="cnt">{book.chapters.filter((c) => c.labels?.includes(l.id)).length}</span>
             </button>
@@ -298,14 +299,14 @@ export function CorkBoard({ book, onOpen, onMeta, onOutline, onAdd, onContextMen
         {barExtra}
         <span className="grow" />
         <span className="bhint">
-          {trialFrom ? 'סדר ניסיוני: הגרירה כאן לא משנה את הספר עד שלוחצים "להחיל על הספר"' : 'גרירת כרטיס משנה את סדר הפרקים בכל הספר, גם בעץ ובשמות הקבצים'}
+          {trialFrom ? tx('סדר ניסיוני: הגרירה כאן לא משנה את הספר עד שלוחצים "להחיל על הספר"') : tx('גרירת כרטיס משנה את סדר הפרקים בכל הספר, גם בעץ ובשמות הקבצים')}
         </span>
       </div>
 
       {book.chapters.length === 0 && filter === 'all' && <div className="cards">{addCard()}</div>}
       {book.chapters.length > 0 && shown === 0 && (
         <div className="bempty-board">
-          {filter.startsWith('l:') ? `אין פרקים עם התווית "${labels.find((l) => `l:${l.id}` === filter)?.name ?? ''}".` : `אין פרקים בסטטוס "${STATUS_LABELS[filter as ChapterStatus]}".`}
+          {filter.startsWith('l:') ? tx('אין פרקים עם התווית "{0}".', labels.find((l) => `l:${l.id}` === filter)?.name ?? '') : tx('אין פרקים בסטטוס "{0}".', STATUS_LABELS[filter as ChapterStatus])}
         </div>
       )}
 
@@ -323,7 +324,7 @@ export function CorkBoard({ book, onOpen, onMeta, onOutline, onAdd, onContextMen
           // After a part, a short label makes clear these chapters are not in it
           return gi > 0 ? (
             <div key={`loose-${gi}`} className="bgroup-board">
-              <div className="cpart loose">מחוץ לחלקים</div>
+              <div className="cpart loose">{tx('מחוץ לחלקים')}</div>
               {cards}
             </div>
           ) : (
@@ -347,7 +348,7 @@ export function CorkBoard({ book, onOpen, onMeta, onOutline, onAdd, onContextMen
               {renamingId === p.id ? (
                 <RenameField
                   initial={p.title}
-                  label="שם החלק"
+                  label={tx('שם החלק')}
                   onDone={(t) => {
                     onStartRename(null)
                     if (t && t !== p.title) onOutline(updatePart(book.outline, p.id, { title: t }))
@@ -369,11 +370,11 @@ export function CorkBoard({ book, onOpen, onMeta, onOutline, onAdd, onContextMen
                   onDrop={drop}
                 >
                   {trialFrom ? (
-                    <span className="addin">{p.children.length ? 'גרירה לכאן: סוף החלק' : 'החלק ריק. אפשר לגרור לכאן פרק'}</span>
+                    <span className="addin">{p.children.length ? tx('גרירה לכאן: סוף החלק') : tx('החלק ריק. אפשר לגרור לכאן פרק')}</span>
                   ) : (
                     <button className="addin" onClick={() => onAdd(p.id)}>
                       <Icon name="plus" size={22} />
-                      <span>{p.children.length ? 'פרק חדש בחלק' : 'החלק ריק. אפשר לגרור לכאן פרק, או להוסיף פרק חדש'}</span>
+                      <span>{p.children.length ? tx('פרק חדש בחלק') : tx('החלק ריק. אפשר לגרור לכאן פרק, או להוסיף פרק חדש')}</span>
                     </button>
                   )}
                 </div>
@@ -394,11 +395,11 @@ export function CorkBoard({ book, onOpen, onMeta, onOutline, onAdd, onContextMen
             onDrop={drop}
           >
             {trialFrom ? (
-              <span className="addin">גרירה לכאן: סוף הספר, מחוץ לחלקים</span>
+              <span className="addin">{tx('גרירה לכאן: סוף הספר, מחוץ לחלקים')}</span>
             ) : (
               <button className="addin" onClick={() => onAdd()}>
                 <Icon name="plus" size={22} />
-                <span>פרק חדש מחוץ לחלקים</span>
+                <span>{tx('פרק חדש מחוץ לחלקים')}</span>
               </button>
             )}
           </div>
@@ -440,8 +441,8 @@ export function SynopsisEditor({ value, onDone }: { value: string; onDone: (v: s
       className="syn-edit"
       dir="auto"
       value={v}
-      placeholder="במה עוסק הפרק?"
-      aria-label="תקציר הפרק"
+      placeholder={tx('במה עוסק הפרק?')}
+      aria-label={tx('תקציר הפרק')}
       onChange={(e) => setV(e.target.value)}
       onKeyDown={keys}
       onBlur={() => finish(v)}

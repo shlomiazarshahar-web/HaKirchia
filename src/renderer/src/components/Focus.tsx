@@ -1,13 +1,14 @@
 // Comfortable writing (round 2): the focused writing mode bar, and the stopping point
 // ("what next?" when closing, and the note shown when the book opens again).
 
+import { tx, intlLocale } from '@shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { Theme } from '@shared/types'
 import { stopWhen, type StopPoint } from '@shared/stoppoint'
 import { setFocusSettings, usePrefs } from '../prefs'
 import { Icon } from './Icons'
 
-const n = (x: number) => x.toLocaleString('he-IL')
+const n = (x: number) => x.toLocaleString(intlLocale())
 
 /**
  * The only controls in focus mode: a quiet bar at the bottom of the screen that shows up when the
@@ -52,32 +53,32 @@ export function FocusBar({
     }
   }, [])
   return (
-    <div className={`focusbar${shown ? ' shown' : ''}`} role="toolbar" aria-label="מצב כתיבה ממוקדת" onMouseEnter={() => timer.current && clearTimeout(timer.current)}>
-      {chapterWords !== null && <span className="fb-wc">{n(chapterWords)} מילים בפרק</span>}
-      <span className="fb-wc">{n(bookWords)} בספר</span>
+    <div className={`focusbar${shown ? ' shown' : ''}`} role="toolbar" aria-label={tx('מצב כתיבה ממוקדת')} onMouseEnter={() => timer.current && clearTimeout(timer.current)}>
+      {chapterWords !== null && <span className="fb-wc">{tx('{0} מילים בפרק', n(chapterWords))}</span>}
+      <span className="fb-wc">{tx('{0} בספר', n(bookWords))}</span>
       <span className="sep" />
-      <label className="fb-toggle" title="השורה שכותבים נשארת באמצע המסך">
+      <label className="fb-toggle" title={tx('השורה שכותבים נשארת באמצע המסך')}>
         <input type="checkbox" checked={focus.typewriter} onChange={(e) => setFocusSettings({ typewriter: e.target.checked })} />
-        מכונת כתיבה
+        {tx('מכונת כתיבה')}
       </label>
-      <label className="fb-toggle" title="שאר הפסקאות מעומעמות">
+      <label className="fb-toggle" title={tx('שאר הפסקאות מעומעמות')}>
         <input type="checkbox" checked={focus.dim} onChange={(e) => setFocusSettings({ dim: e.target.checked })} />
-        עמעום
+        {tx('עמעום')}
       </label>
-      <button className="ib" title={`${theme === 'light' ? 'מצב כהה' : 'מצב בהיר'} (Ctrl+Shift+ג)`} onClick={onTheme}>
+      <button className="ib" title={tx('{0} (Ctrl+Shift+ג)', theme === 'light' ? tx('מצב כהה') : tx('מצב בהיר'))} onClick={onTheme}>
         <Icon name={theme === 'light' ? 'moon' : 'sun'} />
-        {theme === 'light' ? 'כהה' : 'בהיר'}
+        {theme === 'light' ? tx('כהה') : tx('בהיר')}
       </button>
       {onSounds && (
-        <button className="ib" title="מוזיקה וצלילי רקע" onClick={(e) => (e.stopPropagation(), onSounds())}>
+        <button className="ib" title={tx('מוזיקה וצלילי רקע')} onClick={(e) => (e.stopPropagation(), onSounds())}>
           <Icon name="music" />
-          צלילים
+          {tx('צלילים')}
         </button>
       )}
       <span className="sep" />
-      <button className="ib" title="יציאה ממצב ממוקד (Esc)" onClick={onExit}>
+      <button className="ib" title={tx('יציאה ממצב ממוקד (Esc)')} onClick={onExit}>
         <Icon name="close" />
-        יציאה
+        {tx('יציאה')}
       </button>
     </div>
   )
@@ -96,29 +97,29 @@ export function StopDialog({ previous, closingApp, onDone, onCancel }: { previou
       <div
         className="dialog stopdlg"
         role="dialog"
-        aria-label="נקודת עצירה"
+        aria-label={tx('נקודת עצירה')}
         onKeyDown={(e) => {
           if (e.key === 'Escape') onCancel()
           if (e.key === 'Enter' && e.ctrlKey) onDone(note.trim())
         }}
       >
-        <h2>מה הלאה?</h2>
-        <p>פתק קצר לעצמך לפעם הבאה. כשהספר ייפתח שוב, הסמן יחכה בדיוק במקום שבו עצרת, והפתק יופיע לידו.</p>
-        <textarea ref={ref} rows={3} dir="auto" value={note} onChange={(e) => setNote(e.target.value)} placeholder="למשל: לכתוב את הפגישה בנמל. נועה עוד לא יודעת על המכתב." />
+        <h2>{tx('מה הלאה?')}</h2>
+        <p>{tx('פתק קצר לעצמך לפעם הבאה. כשהספר ייפתח שוב, הסמן יחכה בדיוק במקום שבו עצרת, והפתק יופיע לידו.')}</p>
+        <textarea ref={ref} rows={3} dir="auto" value={note} onChange={(e) => setNote(e.target.value)} placeholder={tx('למשל: לכתוב את הפגישה בנמל. נועה עוד לא יודעת על המכתב.')} />
         {previous?.note && (
           <div className="lp-note">
-            הפתק הקודם ({stopWhen(previous.at)}): {previous.note}
+            {tx('הפתק הקודם ({0}): {1}', stopWhen(previous.at), previous.note)}
           </div>
         )}
         <div className="actions">
           <button className="btn ghost" onClick={onCancel}>
-            חזרה לכתיבה
+            {tx('חזרה לכתיבה')}
           </button>
           <button className="btn ghost" onClick={() => onDone('')}>
-            {closingApp ? 'סגירה בלי פתק' : 'בלי פתק'}
+            {closingApp ? tx('סגירה בלי פתק') : tx('בלי פתק')}
           </button>
           <button className="btn" onClick={() => onDone(note.trim())} disabled={!note.trim()} title="Ctrl+Enter">
-            {closingApp ? 'שמירה וסגירה' : 'שמירה'}
+            {closingApp ? tx('שמירה וסגירה') : tx('שמירה')}
           </button>
         </div>
       </div>
@@ -132,12 +133,12 @@ export function StopCard({ sp, chapterTitle, onClose }: { sp: StopPoint; chapter
     <div className="stopcard" role="status">
       <div className="sc-h">
         <Icon name="pen" />
-        <b>עצרת כאן</b>
+        <b>{tx('עצרת כאן')}</b>
         <span className="sc-when">
           {stopWhen(sp.at)} · {chapterTitle}
         </span>
         <span className="grow" />
-        <button className="ib icon" title="סגירה" aria-label="סגירת הפתק" onClick={onClose}>
+        <button className="ib icon" title={tx('סגירה')} aria-label={tx('סגירת הפתק')} onClick={onClose}>
           <Icon name="close" />
         </button>
       </div>

@@ -2,6 +2,7 @@
 // its original, a check of the whole book for terms written differently (also full/defective
 // spelling), and, in translated books, chapters where the original uses a term the translation does not.
 
+import { tx } from '@shared/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { chapterRange } from '@shared/translation'
 import { checkTerms, inconsistencies, occurrences, KIND_ICON, KIND_ONE, namesOf, translationGaps, type GlossaryEntry, type Inconsistency, type TranslationGap } from '@shared/background'
@@ -23,7 +24,7 @@ export function GlossaryPane() {
   const save = async (list: GlossaryEntry[]) => {
     bg.onBook({ ...book, glossary: list })
     const r = await api.setGlossary(book.path, list)
-    if (!r.ok || !r.value) return bg.show(r.error ?? 'השמירה נכשלה', true)
+    if (!r.ok || !r.value) return bg.show(r.error ?? tx('השמירה נכשלה'), true)
     bg.onBook(r.value.book)
   }
   const patch = (id: string, p: Partial<GlossaryEntry>) => void save(book.glossary.map((g) => (g.id === id ? { ...g, ...p } : g)))
@@ -91,36 +92,36 @@ export function GlossaryPane() {
       <article className="paper sheet glossary">
         <div className="docfile">
           <Icon name="glossary" />
-          <span className="fname">חומרי רקע / מילון מונחים ושמות</span>
+          <span className="fname">{tx('חומרי רקע / מילון מונחים ושמות')}</span>
           <span className="grow" />
-          <label className="switch" title="קו גלי מתחת למונח שנכתב אחרת מהמילון, בכל הפרקים">
+          <label className="switch" title={tx('קו גלי מתחת למונח שנכתב אחרת מהמילון, בכל הפרקים')}>
             <input type="checkbox" checked={marks} onChange={(e) => setMarks(e.target.checked)} />
-            סימון בטקסט
+            {tx('סימון בטקסט')}
           </label>
         </div>
-        <h2 className="ch-title">מילון מונחים ושמות</h2>
-        <p className="lp-note">איך כל מונח נכתב בספר, ומה הוא במקור כשמתרגמים. הכריכייה מסמנת בפרקים מונח שנכתב אחרת, גם בכתיב מלא או חסר, ושמות הדמויות והמקומות מדפי הרקע נבדקים גם הם.</p>
+        <h2 className="ch-title">{tx('מילון מונחים ושמות')}</h2>
+        <p className="lp-note">{tx('איך כל מונח נכתב בספר, ומה הוא במקור כשמתרגמים. הכריכייה מסמנת בפרקים מונח שנכתב אחרת, גם בכתיב מלא או חסר, ושמות הדמויות והמקומות מדפי הרקע נבדקים גם הם.')}</p>
 
-        <div className="gl-table" role="table" aria-label="מונחים">
+        <div className="gl-table" role="table" aria-label={tx('מונחים')}>
           <div className="gl-row gl-head" role="row">
-            <span role="columnheader">בספר</span>
-            <span role="columnheader">במקור</span>
-            <span role="columnheader">כתיב שגוי לסימון</span>
-            <span role="columnheader">הערה</span>
-            <span role="columnheader">מופיע</span>
+            <span role="columnheader">{tx('בספר')}</span>
+            <span role="columnheader">{tx('במקור')}</span>
+            <span role="columnheader">{tx('כתיב שגוי לסימון')}</span>
+            <span role="columnheader">{tx('הערה')}</span>
+            <span role="columnheader">{tx('מופיע')}</span>
             <span />
           </div>
           {book.glossary.map((g) => (
             <div key={g.id} className="gl-entry">
               <div className="gl-row" role="row">
-                <TextInput value={g.term} aria-label="המונח בספר" placeholder="המונח" autoFocus={fresh === g.id || (bg.freshTerm === g.id && !g.term)} onDone={(term) => patch(g.id, { term: term.trim() })} />
-                <TextInput value={g.original} dir="auto" aria-label="המונח במקור" placeholder="—" autoFocus={bg.freshTerm === g.id && !!g.term && !g.original} onDone={(original) => patch(g.id, { original: original.trim() })} />
-                <ListInput value={g.variants} placeholder="בפסיקים" onDone={(variants) => patch(g.id, { variants })} />
-                <TextInput value={g.note} aria-label="הערה" placeholder="" onDone={(note) => patch(g.id, { note })} />
-                <button className="ib gl-occ" aria-expanded={openRow === g.id} disabled={!g.term.trim()} title="באילו פרקים המונח מופיע" onClick={() => setOpenRow(openRow === g.id ? null : g.id)}>
+                <TextInput value={g.term} aria-label={tx('המונח בספר')} placeholder={tx('המונח')} autoFocus={fresh === g.id || (bg.freshTerm === g.id && !g.term)} onDone={(term) => patch(g.id, { term: term.trim() })} />
+                <TextInput value={g.original} dir="auto" aria-label={tx('המונח במקור')} placeholder="—" autoFocus={bg.freshTerm === g.id && !!g.term && !g.original} onDone={(original) => patch(g.id, { original: original.trim() })} />
+                <ListInput value={g.variants} placeholder={tx('בפסיקים')} onDone={(variants) => patch(g.id, { variants })} />
+                <TextInput value={g.note} aria-label={tx('הערה')} placeholder="" onDone={(note) => patch(g.id, { note })} />
+                <button className="ib gl-occ" aria-expanded={openRow === g.id} disabled={!g.term.trim()} title={tx('באילו פרקים המונח מופיע')} onClick={() => setOpenRow(openRow === g.id ? null : g.id)}>
                   {texts && g.term.trim() ? <CountIn names={[g.term, ...g.accepted]} texts={texts.chapters} /> : '—'}
                 </button>
-                <button className="ib icon" title="מחיקת המונח" aria-label={`מחיקת ${g.term}`} onClick={() => void save(book.glossary.filter((x) => x.id !== g.id))}>
+                <button className="ib icon" title={tx('מחיקת המונח')} aria-label={tx('מחיקת {0}', g.term)} onClick={() => void save(book.glossary.filter((x) => x.id !== g.id))}>
                   <Icon name="trash" />
                 </button>
               </div>
@@ -132,20 +133,20 @@ export function GlossaryPane() {
             </div>
           ))}
           <button className="ib gl-add" onClick={add}>
-            <Icon name="plus" /> מונח חדש
+            <Icon name="plus" /> {tx('מונח חדש')}
           </button>
         </div>
 
         {names.length > 0 && (
           <section className="msec">
-            <h4>שמות מדפי הרקע</h4>
+            <h4>{tx('שמות מדפי הרקע')}</h4>
             <div className="gl-names">
               {names.map((m) => (
-                <button key={m.id} className="gl-name" title={`פתיחת הדף של ${m.name}`} onClick={() => bg.openMaterial(m.id)}>
+                <button key={m.id} className="gl-name" title={tx('פתיחת הדף של {0}', m.name)} onClick={() => bg.openMaterial(m.id)}>
                   <Icon name={KIND_ICON[m.kind]} />
                   <b dir="auto">{m.name}</b>
                   {m.original && <span dir="auto">{m.original}</span>}
-                  {m.aliases.length > 0 && <small dir="auto">גם: {m.aliases.join(', ')}</small>}
+                  {m.aliases.length > 0 && <small dir="auto">{tx('גם: {0}', m.aliases.join(', '))}</small>}
                   <small className="kind">{KIND_ONE[m.kind]}</small>
                 </button>
               ))}
@@ -155,39 +156,39 @@ export function GlossaryPane() {
 
         <section className="msec">
           <h4>
-            בדיקת עקביות
-            <button className="ib" title="לבדוק שוב את כל הפרקים" onClick={refresh}>
-              <Icon name="reload" /> בדיקה מחדש
+            {tx('בדיקת עקביות')}
+            <button className="ib" title={tx('לבדוק שוב את כל הפרקים')} onClick={refresh}>
+              <Icon name="reload" /> {tx('בדיקה מחדש')}
             </button>
           </h4>
           {!terms.length ? (
-            <div className="bempty">אחרי שמוסיפים מונחים, או דפים של דמויות ומקומות, כאן יופיעו מקומות שבהם הם נכתבו אחרת.</div>
+            <div className="bempty">{tx('אחרי שמוסיפים מונחים, או דפים של דמויות ומקומות, כאן יופיעו מקומות שבהם הם נכתבו אחרת.')}</div>
           ) : !issues ? (
-            <div className="bempty">בודק את הפרקים…</div>
+            <div className="bempty">{tx('בודק את הפרקים…')}</div>
           ) : !issues.length && !gaps.length ? (
-            <div className="bempty ok">הכול עקבי: לא נמצא מונח או שם שנכתב אחרת.</div>
+            <div className="bempty ok">{tx('הכול עקבי: לא נמצא מונח או שם שנכתב אחרת.')}</div>
           ) : (
             <ul className="issues">
               {issues.map((it) => (
                 <li key={`${it.termId}|${it.spelled}`}>
                   <div className="iss-t">
-                    <b dir="auto">"{it.spelled}"</b> במקום <b dir="auto">"{it.term}"</b>
-                    <small>{it.why === 'spelling' ? ' · כתיב מלא/חסר' : ' · כתיב שגוי מהמילון'}</small>
+                    <b dir="auto">"{it.spelled}"</b> {tx('במקום')} <b dir="auto">"{it.term}"</b>
+                    <small>{it.why === 'spelling' ? tx(' · כתיב מלא/חסר') : tx(' · כתיב שגוי מהמילון')}</small>
                   </div>
                   <div className="iss-where">
                     {it.places.map((p) => (
                       <button key={p.chapterId} className="chip" title={titleOf.get(p.chapterId)} onClick={() => texts && bg.goTo(p.chapterId, jumpFor(texts, p.chapterId, p.first))}>
-                        פרק {num.get(p.chapterId)}
+                        {tx('פרק')} {num.get(p.chapterId)}
                         {p.count > 1 ? ` (${p.count})` : ''}
                       </button>
                     ))}
                   </div>
                   <div className="iss-act">
-                    <button className="ib" title="פותח את החיפוש וההחלפה בכל הספר, מוכן להחלפה" onClick={() => bg.findReplace(it.spelled, it.term)}>
-                      החלפה…
+                    <button className="ib" title={tx('פותח את החיפוש וההחלפה בכל הספר, מוכן להחלפה')} onClick={() => bg.findReplace(it.spelled, it.term)}>
+                      {tx('החלפה…')}
                     </button>
-                    <button className="ib" title="הכתיב הזה בסדר (מילה אחרת, או צורה מקובלת): לא לסמן אותו" onClick={() => accept(it)}>
-                      זה בסדר
+                    <button className="ib" title={tx('הכתיב הזה בסדר (מילה אחרת, או צורה מקובלת): לא לסמן אותו')} onClick={() => accept(it)}>
+                      {tx('זה בסדר')}
                     </button>
                   </div>
                 </li>
@@ -195,19 +196,19 @@ export function GlossaryPane() {
               {gaps.map((g) => (
                 <li key={`${g.termId}|${g.chapterId}`} className="gap">
                   <div className="iss-t">
-                    <Icon name="translate" size={14} /> בפרק {num.get(g.chapterId)} המקור מזכיר את <b dir="auto">"{g.original}"</b> {g.inSource === 1 ? 'פעם אחת' : `${g.inSource} פעמים`}, ו<b dir="auto">"{g.term}"</b>{' '}
-                    {g.inChapter === 0 ? 'לא מופיע בתרגום' : `מופיע רק ${g.inChapter === 1 ? 'פעם אחת' : `${g.inChapter} פעמים`}`}
+                    <Icon name="translate" size={14} /> {tx('בפרק')} {num.get(g.chapterId)} {tx('המקור מזכיר את')} <b dir="auto">"{g.original}"</b> {tx('{0}, ו', g.inSource === 1 ? tx('פעם אחת') : tx('{0} פעמים', g.inSource))}<b dir="auto">"{g.term}"</b>{' '}
+                    {g.inChapter === 0 ? tx('לא מופיע בתרגום') : tx('מופיע רק {0}', g.inChapter === 1 ? tx('פעם אחת') : tx('{0} פעמים', g.inChapter))}
                   </div>
                   <div className="iss-act">
                     <button className="ib" onClick={() => bg.goTo(g.chapterId)}>
-                      מעבר לפרק
+                      {tx('מעבר לפרק')}
                     </button>
                   </div>
                 </li>
               ))}
             </ul>
           )}
-          {hasOriginals && Object.keys(book.sources).length > 0 && !sources && <div className="bempty">קורא את המקור כדי לבדוק גם את התרגום…</div>}
+          {hasOriginals && Object.keys(book.sources).length > 0 && !sources && <div className="bempty">{tx('קורא את המקור כדי לבדוק גם את התרגום…')}</div>}
         </section>
       </article>
     </main>
@@ -216,5 +217,5 @@ export function GlossaryPane() {
 
 function CountIn({ names, texts }: { names: string[]; texts: { id: string; paras: string[] }[] }) {
   const n = useMemo(() => occurrences(texts, names).length, [names.join('|'), texts]) // eslint-disable-line react-hooks/exhaustive-deps
-  return <>{n === 0 ? 'לא מופיע' : n === 1 ? 'בפרק אחד' : `ב־${n} פרקים`}</>
+  return <>{n === 0 ? tx('לא מופיע') : n === 1 ? tx('בפרק אחד') : tx('ב־{0} פרקים', n)}</>
 }

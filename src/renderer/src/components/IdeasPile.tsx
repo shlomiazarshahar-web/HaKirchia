@@ -2,6 +2,7 @@
 // chapters that have no place in the book yet. An idea is dragged onto the board (or the table)
 // when the writer decides where it goes, and becomes a chapter there.
 
+import { tx } from '@shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { Idea } from '@shared/plan'
 import { moveIdea } from '@shared/plan'
@@ -54,35 +55,35 @@ export function IdeasPile({ ideas, onSave, onToChapter, canPlace }: Props) {
 
   if (!open)
     return (
-      <aside className="ideas closed" aria-label="ערימת רעיונות">
-        <button className="ib ideas-open" title="ערימת הרעיונות: סצנות ופרקים שעוד אין להם מקום בספר" onClick={() => setOpen(true)}>
+      <aside className="ideas closed" aria-label={tx('ערימת רעיונות')}>
+        <button className="ib ideas-open" title={tx('ערימת הרעיונות: סצנות ופרקים שעוד אין להם מקום בספר')} onClick={() => setOpen(true)}>
           <Icon name="bulb" size={18} />
-          <span className="vt">רעיונות</span>
+          <span className="vt">{tx('רעיונות')}</span>
           {ideas.length > 0 && <span className="cnt">{ideas.length}</span>}
         </button>
       </aside>
     )
 
   return (
-    <aside className="ideas" aria-label="ערימת רעיונות">
+    <aside className="ideas" aria-label={tx('ערימת רעיונות')}>
       <div className="ideas-head">
         <Icon name="bulb" size={16} />
-        <h3>ערימת רעיונות</h3>
+        <h3>{tx('ערימת רעיונות')}</h3>
         {ideas.length > 0 && <span className="cnt">{ideas.length}</span>}
         <span className="grow" />
-        <button className="ib icon" title="רעיון חדש" aria-label="רעיון חדש" onClick={add}>
+        <button className="ib icon" title={tx('רעיון חדש')} aria-label={tx('רעיון חדש')} onClick={add}>
           <Icon name="plus" />
         </button>
-        <button className="ib icon" title="סגירת הערימה (הרעיונות נשמרים)" aria-label="סגירת הערימה" onClick={() => setOpen(false)}>
+        <button className="ib icon" title={tx('סגירת הערימה (הרעיונות נשמרים)')} aria-label={tx('סגירת הערימה')} onClick={() => setOpen(false)}>
           <Icon name="close" />
         </button>
       </div>
       {!ideas.length ? (
         <div className="ideas-empty">
-          <p>כאן שומרים סצנות ופרקים שעוד אין להם מקום בספר.</p>
-          <p>{canPlace ? 'כשמחליטים איפה, גוררים את הכרטיס ללוח או לטבלה, והוא הופך לפרק באותו מקום.' : 'כשמחליטים, הכפתור "לפרק" הופך את הרעיון לפרק בסוף הספר.'}</p>
+          <p>{tx('כאן שומרים סצנות ופרקים שעוד אין להם מקום בספר.')}</p>
+          <p>{canPlace ? tx('כשמחליטים איפה, גוררים את הכרטיס ללוח או לטבלה, והוא הופך לפרק באותו מקום.') : tx('כשמחליטים, הכפתור "לפרק" הופך את הרעיון לפרק בסוף הספר.')}</p>
           <button className="btn ghost" onClick={add}>
-            <Icon name="plus" size={14} /> רעיון ראשון
+            <Icon name="plus" size={14} /> {tx('רעיון ראשון')}
           </button>
         </div>
       ) : (
@@ -92,7 +93,7 @@ export function IdeasPile({ ideas, onSave, onToChapter, canPlace }: Props) {
               key={x.id}
               className={`idea${drag === i ? ' dragging' : ''}${over === i && drag !== null && drag !== i ? (drag < i ? ' over-after' : ' over-before') : ''}`}
               draggable={editing?.id !== x.id}
-              title={canPlace ? 'גרירה ללוח או לטבלה הופכת את הרעיון לפרק באותו מקום. גרירה בתוך הערימה משנה את הסדר.' : 'גרירה בתוך הערימה משנה את הסדר'}
+              title={canPlace ? tx('גרירה ללוח או לטבלה הופכת את הרעיון לפרק באותו מקום. גרירה בתוך הערימה משנה את הסדר.') : tx('גרירה בתוך הערימה משנה את הסדר')}
               onDragStart={(e) => {
                 setDrag(i)
                 e.dataTransfer.effectAllowed = 'move'
@@ -116,17 +117,17 @@ export function IdeasPile({ ideas, onSave, onToChapter, canPlace }: Props) {
               }}
             >
               {editing?.id === x.id && editing.field === 'title' ? (
-                <EditField className="idea-title" value={x.title} placeholder="רעיון" label="שם הרעיון" fresh={fresh === x.id} onDone={(title) => (setEditing(null), title !== x.title && patch(x.id, { title }))} />
+                <EditField className="idea-title" value={x.title} placeholder={tx('רעיון')} label={tx('שם הרעיון')} fresh={fresh === x.id} onDone={(title) => (setEditing(null), title !== x.title && patch(x.id, { title }))} />
               ) : (
-                <button className={`idea-title${x.title.trim() ? '' : ' empty'}`} dir="auto" title="לחיצה לעריכה" onClick={() => setEditing({ id: x.id, field: 'title' })}>
-                  {x.title.trim() || 'רעיון בלי שם'}
+                <button className={`idea-title${x.title.trim() ? '' : ' empty'}`} dir="auto" title={tx('לחיצה לעריכה')} onClick={() => setEditing({ id: x.id, field: 'title' })}>
+                  {x.title.trim() || tx('רעיון בלי שם')}
                 </button>
               )}
               {editing?.id === x.id && editing.field === 'text' ? (
-                <EditField multiline className="idea-text" value={x.text} placeholder="מה קורה בו? (לא חובה)" label="פרטי הרעיון" onDone={(text) => (setEditing(null), text !== x.text && patch(x.id, { text }))} />
+                <EditField multiline className="idea-text" value={x.text} placeholder={tx('מה קורה בו? (לא חובה)')} label={tx('פרטי הרעיון')} onDone={(text) => (setEditing(null), text !== x.text && patch(x.id, { text }))} />
               ) : (
-                <button className={`idea-text${x.text.trim() ? '' : ' empty'}`} dir="auto" title="לחיצה לעריכה" onClick={() => setEditing({ id: x.id, field: 'text' })}>
-                  {x.text.trim() || 'מה קורה בו? (לא חובה)'}
+                <button className={`idea-text${x.text.trim() ? '' : ' empty'}`} dir="auto" title={tx('לחיצה לעריכה')} onClick={() => setEditing({ id: x.id, field: 'text' })}>
+                  {x.text.trim() || tx('מה קורה בו? (לא חובה)')}
                 </button>
               )}
               <div className="idea-foot">
@@ -134,15 +135,15 @@ export function IdeasPile({ ideas, onSave, onToChapter, canPlace }: Props) {
                   <Icon name="grip" size={14} />
                 </span>
                 <span className="grow" />
-                <button className="ib" title="הרעיון הופך לפרק חדש בסוף הספר; השם שלו הוא שם הפרק והפרטים הם התקציר" onClick={() => onToChapter(x.id)}>
-                  <Icon name="file" size={14} /> לפרק
+                <button className="ib" title={tx('הרעיון הופך לפרק חדש בסוף הספר; השם שלו הוא שם הפרק והפרטים הם התקציר')} onClick={() => onToChapter(x.id)}>
+                  <Icon name="file" size={14} /> {tx('לפרק')}
                 </button>
                 {sure === x.id ? (
                   <button className="ib danger" onClick={() => (setSure(null), onSave(ideas.filter((y) => y.id !== x.id)))} onBlur={() => setSure(null)} autoFocus>
-                    למחוק?
+                    {tx('למחוק?')}
                   </button>
                 ) : (
-                  <button className="ib icon" title="מחיקת הרעיון" aria-label="מחיקת הרעיון" onClick={() => (x.title.trim() || x.text.trim() ? setSure(x.id) : onSave(ideas.filter((y) => y.id !== x.id)))}>
+                  <button className="ib icon" title={tx('מחיקת הרעיון')} aria-label={tx('מחיקת הרעיון')} onClick={() => (x.title.trim() || x.text.trim() ? setSure(x.id) : onSave(ideas.filter((y) => y.id !== x.id)))}>
                     <Icon name="trash" size={14} />
                   </button>
                 )}
@@ -151,7 +152,7 @@ export function IdeasPile({ ideas, onSave, onToChapter, canPlace }: Props) {
           ))}
         </ul>
       )}
-      {ideas.length > 0 && !canPlace && <p className="ideas-note">בזמן סדר ניסיוני, "לפרק" מוסיף את הפרק בסוף הספר.</p>}
+      {ideas.length > 0 && !canPlace && <p className="ideas-note">{tx('בזמן סדר ניסיוני, "לפרק" מוסיף את הפרק בסוף הספר.')}</p>}
     </aside>
   )
 }

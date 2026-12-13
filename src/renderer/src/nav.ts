@@ -1,5 +1,6 @@
 // Navigation round (features 24, 29, 30, 33): what the editors share for finding text, scenes,
 // bookmarks and jumping to a place in any chapter.
+import { tx } from '@shared/i18n'
 import { useSyncExternalStore } from 'react'
 import { Extension, InputRule, getSchema, type Editor } from '@tiptap/core'
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
@@ -470,7 +471,7 @@ function flag(label: string) {
   return () => {
     const el = document.createElement('span')
     el.className = 'bm-flag'
-    el.title = label ? `סימנייה: ${label}` : 'סימנייה: לחזור לכאן'
+    el.title = label ? tx('סימנייה: {0}', label) : tx('סימנייה: לחזור לכאן')
     el.setAttribute('aria-label', el.title)
     el.contentEditable = 'false'
     return el
@@ -525,5 +526,5 @@ export function bookmarkText(b: Bookmark): string {
   if (b.label) return b.label
   const before = b.before.split(/\s+/).slice(-3).join(' ')
   const after = b.after.split(/\s+/).slice(0, 3).join(' ')
-  return before || after ? `${before}│${after}`.trim() : 'לחזור לכאן'
+  return before || after ? `${before}│${after}`.trim() : tx('לחזור לכאן')
 }

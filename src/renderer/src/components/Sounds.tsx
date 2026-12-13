@@ -3,6 +3,7 @@
 // Lofi Girl stream) plays in a small player inside the panel. Closing the panel leaves everything
 // playing; "השתקת הכול" stops it all.
 
+import { tx } from '@shared/i18n'
 import { createElement, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { anyPlaying, setMaster, setVolume, setYoutube, setYoutubeOn, SOUNDS, stopAll, toggleSound, useSounds, volumeOf } from '../sounds'
 import { PLAYER_SCHEME, PLAYER_WAYS, youtubeParts, youtubePlayer, youtubeWatch } from '@shared/sounds'
@@ -14,9 +15,9 @@ export function SoundsButton({ open, onClick }: { open: boolean; onClick: () => 
   const s = useSounds()
   const on = anyPlaying(s)
   return (
-    <button className={`sb-btn${on ? ' playing' : ''}`} aria-pressed={open} title="מוזיקה וצלילי רקע בזמן הכתיבה" onClick={(e) => (e.stopPropagation(), onClick())}>
+    <button className={`sb-btn${on ? ' playing' : ''}`} aria-pressed={open} title={tx('מוזיקה וצלילי רקע בזמן הכתיבה')} onClick={(e) => (e.stopPropagation(), onClick())}>
       <Icon name="music" size={13} />
-      {on ? 'מתנגן' : 'צלילים'}
+      {on ? tx('מתנגן') : tx('צלילים')}
     </button>
   )
 }
@@ -50,9 +51,9 @@ const rememberWay = (way: number) => {
 
 /** What to tell the writer when YouTube refused to play in every way */
 function refusedNote(code: string): string {
-  if (code === '100') return 'הסרטון לא נמצא ביוטיוב (אולי נמחק או שהוא פרטי).'
-  if (code === '101' || code === '150') return 'בעלי הסרטון הזה לא מרשים לנגן אותו מחוץ ליוטיוב. אפשר לנסות סרטון אחר, או לפתוח אותו כדף יוטיוב רגיל.'
-  return `יוטיוב לא הסכים לנגן בנגן הקטן (קוד ${code}). אפשר לפתוח את הסרטון כדף יוטיוב רגיל.`
+  if (code === '100') return tx('הסרטון לא נמצא ביוטיוב (אולי נמחק או שהוא פרטי).')
+  if (code === '101' || code === '150') return tx('בעלי הסרטון הזה לא מרשים לנגן אותו מחוץ ליוטיוב. אפשר לנסות סרטון אחר, או לפתוח אותו כדף יוטיוב רגיל.')
+  return tx('יוטיוב לא הסכים לנגן בנגן הקטן (קוד {0}). אפשר לפתוח את הסרטון כדף יוטיוב רגיל.', code)
 }
 
 /**
@@ -81,7 +82,7 @@ export function SoundsPanel({ open, onClose, focus }: { open: boolean; onClose: 
     void api.musicPlayer(way).then((url) => {
       if (!live) return
       if (url) return setBase({ way, url })
-      if (tried + 1 >= PLAYER_WAYS) setNote('הנגן הקטן לא הצליח לעלות. אפשר לפתוח את הסרטון כדף יוטיוב רגיל.')
+      if (tried + 1 >= PLAYER_WAYS) setNote(tx('הנגן הקטן לא הצליח לעלות. אפשר לפתוח את הסרטון כדף יוטיוב רגיל.'))
       setTried(tried + 1)
     })
     return () => {
@@ -103,7 +104,7 @@ export function SoundsPanel({ open, onClose, focus }: { open: boolean; onClose: 
       }
       if (!what.startsWith('error:')) return
       const code = what.slice('error:'.length)
-      if (code === 'offline') return setNote('אין חיבור ליוטיוב. צריך אינטרנט כדי לנגן.')
+      if (code === 'offline') return setNote(tx('אין חיבור ליוטיוב. צריך אינטרנט כדי לנגן.'))
       // 100: no such video, 2: a bad link. Another way would not help.
       if (code === '100' || code === '2') return setNote(refusedNote(code))
       if (tried + 1 < PLAYER_WAYS) setTried(tried + 1)
@@ -134,8 +135,8 @@ export function SoundsPanel({ open, onClose, focus }: { open: boolean; onClose: 
 
   const play = (url = link) => {
     const u = url.trim()
-    if (!u) return setErr('הדביקו קישור ליוטיוב')
-    if (!youtubeParts(u)) return setErr('זה לא נראה כמו קישור ליוטיוב (למשל youtube.com/watch?v=…)')
+    if (!u) return setErr(tx('הדביקו קישור ליוטיוב'))
+    if (!youtubeParts(u)) return setErr(tx('זה לא נראה כמו קישור ליוטיוב (למשל youtube.com/watch?v=…)'))
     setErr(null)
     setNote(null)
     setPlain(false)
@@ -145,24 +146,24 @@ export function SoundsPanel({ open, onClose, focus }: { open: boolean; onClose: 
 
   if (!open && !s.youtubeOn) return null
   return (
-    <div className={`sounds-pop${open ? '' : ' away'}${focus && !place ? ' infocus' : ''}`} style={place} role="dialog" aria-label="מוזיקה וצלילי רקע" aria-hidden={!open} onClick={(e) => e.stopPropagation()}>
+    <div className={`sounds-pop${open ? '' : ' away'}${focus && !place ? ' infocus' : ''}`} style={place} role="dialog" aria-label={tx('מוזיקה וצלילי רקע')} aria-hidden={!open} onClick={(e) => e.stopPropagation()}>
       <div className="snd-head">
         <h3>
-          <Icon name="music" /> צלילים בזמן הכתיבה
+          <Icon name="music" /> {tx('צלילים בזמן הכתיבה')}
         </h3>
         <span className="grow" />
         {anyPlaying(s) && (
-          <button className="ib" title="עוצר את כל הצלילים ואת יוטיוב" onClick={stopAll}>
-            השתקת הכול
+          <button className="ib" title={tx('עוצר את כל הצלילים ואת יוטיוב')} onClick={stopAll}>
+            {tx('השתקת הכול')}
           </button>
         )}
-        <button className="ib icon" aria-label="סגירה (הצלילים ממשיכים)" title="סגירה. מה שמתנגן ממשיך" onClick={onClose}>
+        <button className="ib icon" aria-label={tx('סגירה (הצלילים ממשיכים)')} title={tx('סגירה. מה שמתנגן ממשיך')} onClick={onClose}>
           <Icon name="close" />
         </button>
       </div>
 
       <div className="snd-sec">
-        <div className="snd-label">צלילים מובנים <small>עובדים גם בלי אינטרנט, אפשר כמה ביחד</small></div>
+        <div className="snd-label">{tx('צלילים מובנים')} <small>{tx('עובדים גם בלי אינטרנט, אפשר כמה ביחד')}</small></div>
         <div className="snd-list">
           {SOUNDS.map((d) => {
             const on = !!s.playing[d.id]
@@ -172,28 +173,28 @@ export function SoundsPanel({ open, onClose, focus }: { open: boolean; onClose: 
                   <Icon name={on ? 'pause' : 'play'} size={13} />
                   {d.name}
                 </button>
-                <input type="range" min={0} max={1} step={0.01} value={s.settings.on[d.id] ?? volumeOf(d.id)} aria-label={`עוצמה: ${d.name}`} disabled={!on} onChange={(e) => setVolume(d.id, Number(e.target.value))} />
+                <input type="range" min={0} max={1} step={0.01} value={s.settings.on[d.id] ?? volumeOf(d.id)} aria-label={tx('עוצמה: {0}', d.name)} disabled={!on} onChange={(e) => setVolume(d.id, Number(e.target.value))} />
               </div>
             )
           })}
         </div>
         <label className="snd-master">
-          עוצמה כללית
+          {tx('עוצמה כללית')}
           <input type="range" min={0} max={1} step={0.01} value={s.settings.master} onChange={(e) => setMaster(Number(e.target.value))} />
         </label>
       </div>
 
       <div className="snd-sec">
-        <div className="snd-label">יוטיוב <small>קישור לסרטון, לשידור חי או לפלייליסט. צריך אינטרנט</small></div>
+        <div className="snd-label">{tx('יוטיוב')} <small>{tx('קישור לסרטון, לשידור חי או לפלייליסט. צריך אינטרנט')}</small></div>
         <form className="snd-yt" onSubmit={(e) => (e.preventDefault(), play())}>
-          <input dir="ltr" value={link} placeholder="https://www.youtube.com/watch?v=…" aria-label="קישור ליוטיוב" onChange={(e) => setLink(e.target.value)} />
+          <input dir="ltr" value={link} placeholder="https://www.youtube.com/watch?v=…" aria-label={tx('קישור ליוטיוב')} onChange={(e) => setLink(e.target.value)} />
           {s.youtubeOn ? (
             <button type="button" className="btn ghost" onClick={() => setYoutubeOn(false)}>
-              עצירה
+              {tx('עצירה')}
             </button>
           ) : (
             <button type="submit" className="btn">
-              ניגון
+              {tx('ניגון')}
             </button>
           )}
         </form>
@@ -211,7 +212,7 @@ export function SoundsPanel({ open, onClose, focus }: { open: boolean; onClose: 
           <>
             <div className="snd-note">{note}</div>
             <button className="ib snd-plain" onClick={() => (setNote(null), setPlain(true))}>
-              פתיחה כדף יוטיוב רגיל
+              {tx('פתיחה כדף יוטיוב רגיל')}
             </button>
           </>
         )}
@@ -230,14 +231,14 @@ export function SoundsPanel({ open, onClose, focus }: { open: boolean; onClose: 
             {note && <div className="snd-note">{note}</div>}
             <button
               className="ib snd-plain"
-              title="אם הסרטון לא מתנגן כאן, פותחים אותו כדף יוטיוב רגיל בתוך החלון"
+              title={tx('אם הסרטון לא מתנגן כאן, פותחים אותו כדף יוטיוב רגיל בתוך החלון')}
               onClick={() => {
                 setNote(null)
                 setTried(0)
                 setPlain(!plain)
               }}
             >
-              {plain ? 'חזרה לנגן הקטן' : 'לא מתנגן? פתיחה כדף יוטיוב רגיל'}
+              {plain ? tx('חזרה לנגן הקטן') : tx('לא מתנגן? פתיחה כדף יוטיוב רגיל')}
             </button>
           </>
         )}

@@ -1,6 +1,7 @@
 // Feature 42: importing an existing manuscript (one long Word file, e.g. a book downloaded from
 // Google Docs) and splitting it into chapters. Pure logic; the Word file is read by docxBlocks.
 
+import { tx } from './i18n'
 import type { PMNode } from './types'
 import { countWords, docText } from './docx'
 
@@ -90,13 +91,13 @@ export function findChapters(blocks: PMNode[], mode: SplitMode): ManuscriptChapt
     const d = describe(0, first, false)
     // split by page: the first page is simply the first chapter
     const front = !!starts.length && headingIsTitle(mode)
-    if (d.words > 0 || !starts.length) out.push({ start: 0, title: front ? 'פתיחה' : mode.kind === 'page' ? 'פרק 1' : '', ...(front ? { front } : {}), ...d })
+    if (d.words > 0 || !starts.length) out.push({ start: 0, title: front ? tx('פתיחה') : mode.kind === 'page' ? tx('פרק 1') : '', ...(front ? { front } : {}), ...d })
   }
   starts.forEach((s, k) => {
     const end = starts[k + 1] ?? blocks.length
     const own = headingIsTitle(mode)
     const d = describe(s, end, own)
-    const title = own ? blockText(blocks[s]).slice(0, 120) : `פרק ${out.filter((c) => !c.front).length + 1}`
+    const title = own ? blockText(blocks[s]).slice(0, 120) : tx('פרק {0}', out.filter((c) => !c.front).length + 1)
     out.push({ start: s, title, ...d })
   })
   if (!out.length) out.push({ start: 0, title: '', words: 0, preview: '' })
@@ -142,7 +143,7 @@ export function buildChapters(blocks: PMNode[], mode: SplitMode, chapters: Manus
   let n = 0
   return items.map((it) => {
     n++
-    return { title: it.title || `פרק ${n}`, doc: { type: 'doc', content: fixBody(it.body.filter((b) => b !== bookTitle)) } }
+    return { title: it.title || tx('פרק {0}', n), doc: { type: 'doc', content: fixBody(it.body.filter((b) => b !== bookTitle)) } }
   })
 }
 

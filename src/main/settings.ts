@@ -2,6 +2,7 @@
 // when the writer chooses a shared folder (Google Drive), the books list, where they stand in each
 // book and the writing settings also live in "מצב הכריכייה.json" in that folder, so every computer
 // that points at the same folder works with the same state (see shared/appstate.ts).
+import { tx } from '../shared/i18n'
 import { app } from 'electron'
 import { promises as fs, readFileSync, existsSync, statSync, mkdirSync, copyFileSync, readdirSync } from 'fs'
 import { join, basename } from 'path'
@@ -33,7 +34,7 @@ const exists = (p: string) => {
 }
 const sharedFile = () => (local?.syncFolder ? join(local.syncFolder, APP_STATE_FILE) : '')
 const pc = () => local!.pcId!
-const pcName = () => local!.pcName || hostname() || 'מחשב'
+const pcName = () => local!.pcName || hostname() || tx('מחשב')
 
 function readLocal(): Settings {
   try {
@@ -53,7 +54,7 @@ function readSharedSync(): AppState | null {
     lastError = ''
     return state
   } catch (e) {
-    lastError = exists(local!.syncFolder!) ? (exists(f) ? 'קובץ המצב בתיקייה המשותפת לא נקרא' : '') : 'התיקייה המשותפת לא זמינה במחשב הזה כרגע'
+    lastError = exists(local!.syncFolder!) ? (exists(f) ? tx('קובץ המצב בתיקייה המשותפת לא נקרא') : '') : tx('התיקייה המשותפת לא זמינה במחשב הזה כרגע')
     void e
     return null
   }
@@ -70,7 +71,7 @@ export function getSettings(): Settings {
   local = readLocal()
   if (!local.pcId) {
     local.pcId = randomUUID()
-    local.pcName = hostname() || 'מחשב'
+    local.pcName = hostname() || tx('מחשב')
     writeLocal()
   }
   shared = readSharedSync()
@@ -143,7 +144,7 @@ export function flushShared(): Promise<void> {
       shared = next
       lastError = ''
     } catch {
-      lastError = 'לא הצלחתי לשמור את קובץ המצב בתיקייה המשותפת'
+      lastError = tx('לא הצלחתי לשמור את קובץ המצב בתיקייה המשותפת')
       shared = next
     }
     recompute()
@@ -166,7 +167,7 @@ export async function reloadShared(): Promise<boolean> {
     const was = !!shared
     if (was) {
       shared = null
-      lastError = 'התיקייה המשותפת לא זמינה במחשב הזה כרגע'
+      lastError = tx('התיקייה המשותפת לא זמינה במחשב הזה כרגע')
       recompute()
     }
     return was

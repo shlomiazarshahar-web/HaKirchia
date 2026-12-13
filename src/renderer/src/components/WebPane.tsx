@@ -5,6 +5,7 @@
 // Only Google Translate may open here (checked in the main process too); any other link opens in
 // the normal browser.
 
+import { tx } from '@shared/i18n'
 import { createElement, useEffect, useRef, useState } from 'react'
 import { GOOGLE_TRANSLATE_HOME, googleTranslateUrl } from '@shared/translation'
 import { onSendToTranslate } from '../translate'
@@ -21,7 +22,7 @@ interface WebviewEl extends HTMLElement {
 export function WebPane({ online = navigator.onLine }: { online?: boolean }) {
   const [src, setSrc] = useState(GOOGLE_TRANSLATE_HOME)
   const [url, setUrl] = useState(GOOGLE_TRANSLATE_HOME)
-  const [error, setError] = useState<string | null>(online ? null : 'אין חיבור לאינטרנט. גוגל תרגום צריך אינטרנט.')
+  const [error, setError] = useState<string | null>(online ? null : tx('אין חיבור לאינטרנט. גוגל תרגום צריך אינטרנט.'))
   const ref = useRef<WebviewEl | null>(null)
 
   useEffect(
@@ -40,7 +41,7 @@ export function WebPane({ online = navigator.onLine }: { online?: boolean }) {
     const fail = (e: Event) => {
       const ev = e as Event & { errorCode: number; isMainFrame: boolean }
       // -3 = the load was replaced by a newer one, not an error
-      if (ev.isMainFrame && ev.errorCode !== -3) setError('גוגל תרגום לא נטען. אולי אין חיבור לאינטרנט.')
+      if (ev.isMainFrame && ev.errorCode !== -3) setError(tx('גוגל תרגום לא נטען. אולי אין חיבור לאינטרנט.'))
     }
     const ok = () => setError(null)
     wv.addEventListener('did-navigate', nav)
@@ -63,13 +64,13 @@ export function WebPane({ online = navigator.onLine }: { online?: boolean }) {
         <span className="u" dir="ltr" title={url}>
           {shown}
         </span>
-        <button className="ib icon" title="אחורה" aria-label="אחורה" onClick={() => ref.current?.canGoBack() && ref.current.goBack()}>
+        <button className="ib icon" title={tx('אחורה')} aria-label={tx('אחורה')} onClick={() => ref.current?.canGoBack() && ref.current.goBack()}>
           <Icon name="jump" />
         </button>
-        <button className="ib icon" title="טעינה מחדש" aria-label="טעינה מחדש" onClick={() => (setError(null), ref.current?.reload())}>
+        <button className="ib icon" title={tx('טעינה מחדש')} aria-label={tx('טעינה מחדש')} onClick={() => (setError(null), ref.current?.reload())}>
           <Icon name="reload" />
         </button>
-        <button className="ib icon" title="חזרה לדף הראשי של גוגל תרגום" aria-label="דף ראשי" onClick={() => setSrc(GOOGLE_TRANSLATE_HOME + '&t=' + Date.now())}>
+        <button className="ib icon" title={tx('חזרה לדף הראשי של גוגל תרגום')} aria-label={tx('דף ראשי')} onClick={() => setSrc(GOOGLE_TRANSLATE_HOME + '&t=' + Date.now())}>
           <Icon name="translate" />
         </button>
       </div>
@@ -77,12 +78,12 @@ export function WebPane({ online = navigator.onLine }: { online?: boolean }) {
         <div className="web-error">
           {error}{' '}
           <button className="btn" onClick={() => (setError(null), ref.current?.reload())}>
-            לנסות שוב
+            {tx('לנסות שוב')}
           </button>
         </div>
       )}
       {createElement('webview', { ref, src, partition: 'persist:translate', className: 'webview', webpreferences: 'contextIsolation=yes,sandbox=yes' })}
-      <div className="gthint">סימון טקסט ב־PDF ולחיצה על <b>לתרגום</b> (או Ctrl+Shift+T) שולחים אותו לכאן. התרגום לא נכנס לפרק מעצמו.</div>
+      <div className="gthint">{tx('סימון טקסט ב־PDF ולחיצה על')} <b>{tx('לתרגום')}</b> {tx('(או Ctrl+Shift+T) שולחים אותו לכאן. התרגום לא נכנס לפרק מעצמו.')}</div>
     </div>
   )
 }

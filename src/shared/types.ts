@@ -1,3 +1,4 @@
+import { tx } from './i18n'
 import type { AiSettings } from './review'
 // Types shared by the main process (disk, docx) and the window (UI).
 import type { PaneLayout } from './panes'
@@ -142,6 +143,8 @@ export type Theme = 'light' | 'dark'
 
 export interface Settings {
   theme: Theme
+  /** Feature 39: the interface language (this computer only). Missing = Hebrew */
+  language?: 'he' | 'en' | 'ru'
   recent: {
     path: string
     title: string
@@ -233,10 +236,10 @@ export interface SpellStatus {
 }
 
 export const STATUS_LABELS: Record<ChapterStatus, string> = {
-  draft: 'טיוטה',
-  writing: 'בכתיבה',
-  editing: 'בעריכה',
-  done: 'גמור'
+  draft: tx('טיוטה'),
+  writing: tx('בכתיבה'),
+  editing: tx('בעריכה'),
+  done: tx('גמור')
 }
 
 // ---------------------------------------------------------------------------

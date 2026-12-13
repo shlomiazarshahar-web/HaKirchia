@@ -1,3 +1,4 @@
+import { tx } from '@shared/i18n'
 import { useRef, useState } from 'react'
 import { useEditorState, type Editor } from '@tiptap/react'
 import { DEFAULT_FONT, DEFAULT_SIZE_PT } from '@shared/docx'
@@ -53,18 +54,18 @@ export function FormatBar({ editor, onBookmark, onNote, onDrawer }: { editor: Ed
   const sizes = s && !FONT_SIZES.includes(s.size) ? [...FONT_SIZES, s.size].sort((a, b) => a - b) : FONT_SIZES
 
   return (
-    <div className={`fmt${on ? '' : ' off'}`} role="toolbar" aria-label="עיצוב טקסט">
-      <button className="ib icon" title="ביטול (Ctrl+Z)" disabled={!s?.canUndo} onClick={() => chain().undo().run()}>
+    <div className={`fmt${on ? '' : ' off'}`} role="toolbar" aria-label={tx('עיצוב טקסט')}>
+      <button className="ib icon" title={tx('ביטול (Ctrl+Z)')} disabled={!s?.canUndo} onClick={() => chain().undo().run()}>
         <Icon name="undo" />
       </button>
-      <button className="ib icon" title="חזרה (Ctrl+Y)" disabled={!s?.canRedo} onClick={() => chain().redo().run()}>
+      <button className="ib icon" title={tx('חזרה (Ctrl+Y)')} disabled={!s?.canRedo} onClick={() => chain().redo().run()}>
         <Icon name="redo" />
       </button>
       <span className="sep" />
       <select
-        aria-label="סגנון פסקה"
+        aria-label={tx('סגנון פסקה')}
         value={s?.style ?? 'p'}
-        title="סגנון הפסקה. איך כל סגנון נראה נקבע פעם אחת לכל הספר (בסוף הרשימה)"
+        title={tx('סגנון הפסקה. איך כל סגנון נראה נקבע פעם אחת לכל הספר (בסוף הרשימה)')}
         onChange={(e) => {
           const v = e.target.value
           if (v === '__edit') {
@@ -76,10 +77,10 @@ export function FormatBar({ editor, onBookmark, onNote, onDrawer }: { editor: Ed
           else chain().setHeading({ level: v === 'h2' ? 2 : 3 }).run()
         }}
       >
-        <option value="p">גוף טקסט</option>
-        <option value="h2">כותרת</option>
-        <option value="h3">כותרת משנה</option>
-        <optgroup label="סגנונות לפרוזה">
+        <option value="p">{tx('גוף טקסט')}</option>
+        <option value="h2">{tx('כותרת')}</option>
+        <option value="h3">{tx('כותרת משנה')}</option>
+        <optgroup label={tx('סגנונות לפרוזה')}>
           {PARA_STYLES.map((p) => (
             <option key={p} value={p}>
               {PARA_LABEL[p]}
@@ -87,11 +88,11 @@ export function FormatBar({ editor, onBookmark, onNote, onDrawer }: { editor: Ed
           ))}
         </optgroup>
         <option disabled>──────────</option>
-        <option value="__edit">עיצוב הסגנונות…</option>
+        <option value="__edit">{tx('עיצוב הסגנונות…')}</option>
       </select>
       <select
         ref={fontRef}
-        aria-label="גופן"
+        aria-label={tx('גופן')}
         style={{ width: 160, fontFamily: s?.font }}
         value={s?.font ?? DEFAULT_FONT}
         onChange={(e) => {
@@ -105,7 +106,7 @@ export function FormatBar({ editor, onBookmark, onNote, onDrawer }: { editor: Ed
             {unknown}
           </option>
         )}
-        <optgroup label="מובנים">
+        <optgroup label={tx('מובנים')}>
           {EDITOR_FONTS.map((f) => (
             <option key={f} value={f} style={{ fontFamily: f }}>
               {f}
@@ -113,7 +114,7 @@ export function FormatBar({ editor, onBookmark, onNote, onDrawer }: { editor: Ed
           ))}
         </optgroup>
         {added.length > 0 && (
-          <optgroup label="שהוספתי">
+          <optgroup label={tx('שהוספתי')}>
             {added.map((f) => (
               <option key={f} value={f} style={{ fontFamily: `"${f}"` }}>
                 {f}
@@ -122,10 +123,10 @@ export function FormatBar({ editor, onBookmark, onNote, onDrawer }: { editor: Ed
           </optgroup>
         )}
         <option disabled>──────────</option>
-        <option value="__add">הוספת גופן…</option>
+        <option value="__add">{tx('הוספת גופן…')}</option>
       </select>
       <select
-        aria-label="גודל"
+        aria-label={tx('גודל')}
         style={{ width: 62 }}
         value={s?.size ?? DEFAULT_SIZE_PT}
         onChange={(e) => {
@@ -141,66 +142,66 @@ export function FormatBar({ editor, onBookmark, onNote, onDrawer }: { editor: Ed
         ))}
       </select>
       <span className="sep" />
-      <button className="ib icon" title="מודגש (Ctrl+B)" aria-pressed={!!s?.bold} onClick={() => chain().toggleBold().run()}>
-        <span className="b">ב</span>
+      <button className="ib icon" title={tx('מודגש (Ctrl+B)')} aria-pressed={!!s?.bold} onClick={() => chain().toggleBold().run()}>
+        <span className="b">{tx('ב')}</span>
       </button>
-      <button className="ib icon" title="נטוי (Ctrl+I)" aria-pressed={!!s?.italic} onClick={() => chain().toggleItalic().run()}>
-        <span className="i">נ</span>
+      <button className="ib icon" title={tx('נטוי (Ctrl+I)')} aria-pressed={!!s?.italic} onClick={() => chain().toggleItalic().run()}>
+        <span className="i">{tx('נ')}</span>
       </button>
-      <button className="ib icon" title="קו תחתון (Ctrl+U)" aria-pressed={!!s?.underline} onClick={() => chain().toggleUnderline().run()}>
-        <span className="u">ק</span>
+      <button className="ib icon" title={tx('קו תחתון (Ctrl+U)')} aria-pressed={!!s?.underline} onClick={() => chain().toggleUnderline().run()}>
+        <span className="u">{tx('ק')}</span>
       </button>
       <span className="sep" />
-      <button className="ib icon" title="יישור לימין (Ctrl+R)" aria-pressed={s?.align === 'right'} onClick={() => setAlign('right')}>
+      <button className="ib icon" title={tx('יישור לימין (Ctrl+R)')} aria-pressed={s?.align === 'right'} onClick={() => setAlign('right')}>
         <Icon name="align-r" />
       </button>
-      <button className="ib icon" title="מרכוז (Ctrl+E)" aria-pressed={s?.align === 'center'} onClick={() => setAlign('center')}>
+      <button className="ib icon" title={tx('מרכוז (Ctrl+E)')} aria-pressed={s?.align === 'center'} onClick={() => setAlign('center')}>
         <Icon name="align-c" />
       </button>
-      <button className="ib icon" title="יישור לשמאל (Ctrl+L)" aria-pressed={s?.align === 'left'} onClick={() => setAlign('left')}>
+      <button className="ib icon" title={tx('יישור לשמאל (Ctrl+L)')} aria-pressed={s?.align === 'left'} onClick={() => setAlign('left')}>
         <Icon name="align-l" />
       </button>
-      <button className="ib icon" title="יישור לשני הצדדים (Ctrl+J)" aria-pressed={s?.align === 'justify'} onClick={() => setAlign('justify')}>
+      <button className="ib icon" title={tx('יישור לשני הצדדים (Ctrl+J)')} aria-pressed={s?.align === 'justify'} onClick={() => setAlign('justify')}>
         <Icon name="align-j" />
       </button>
-      <button className="ib" title="כיוון הפסקה. Ctrl+Shift ימני: מימין לשמאל, Ctrl+Shift שמאלי: משמאל לימין" onClick={toggleDir}>
+      <button className="ib" title={tx('כיוון הפסקה. Ctrl+Shift ימני: מימין לשמאל, Ctrl+Shift שמאלי: משמאל לימין')} onClick={toggleDir}>
         <Icon name="dir" />
         {s?.dir === 'ltr' ? 'LTR' : 'RTL'}
       </button>
       <span className="sep" />
-      <button ref={nqRef} className="ib" title={`ניקוד, מקף, גרש וסימני כיוון (${NIQQUD_SHORTCUT}, ואז האות הראשונה של שם הסימן)`} aria-pressed={pop === 'niqqud'} onClick={() => setPop(pop === 'niqqud' ? null : 'niqqud')}>
-        <span className="nq-btn">נִקּוּד</span>
+      <button ref={nqRef} className="ib" title={tx('ניקוד, מקף, גרש וסימני כיוון ({0}, ואז האות הראשונה של שם הסימן)', NIQQUD_SHORTCUT)} aria-pressed={pop === 'niqqud'} onClick={() => setPop(pop === 'niqqud' ? null : 'niqqud')}>
+        <span className="nq-btn">{tx('נִקּוּד')}</span>
       </button>
       <span className="sep" />
-      <button className="ib" title="מעבר סצנה: * * * באמצע השורה (Ctrl+Shift+Enter, או להקליד *** בשורה ריקה). מעבר בין סצנות: Alt+PageDown / Alt+PageUp" onClick={() => chain().insertSceneBreak().run()}>
+      <button className="ib" title={tx('מעבר סצנה: * * * באמצע השורה (Ctrl+Shift+Enter, או להקליד *** בשורה ריקה). מעבר בין סצנות: Alt+PageDown / Alt+PageUp')} onClick={() => chain().insertSceneBreak().run()}>
         <Icon name="scene" />
-        סצנה
+        {tx('סצנה')}
       </button>
 {onBookmark && (
-      <button className="ib" title="סימנייה: לחזור לכאן אחר כך (Ctrl+Shift+ל). באותו מקום שוב: הסרה" disabled={!editor} onMouseDown={(e) => e.preventDefault()} onClick={onBookmark}>
+      <button className="ib" title={tx('סימנייה: לחזור לכאן אחר כך (Ctrl+Shift+ל). באותו מקום שוב: הסרה')} disabled={!editor} onMouseDown={(e) => e.preventDefault()} onClick={onBookmark}>
         <Icon name="bookmark" />
-        סימנייה
+        {tx('סימנייה')}
       </button>
 )}
       <span className="sep" />
-      <button className="ib" title="הערת שוליים במקום הסמן; הטקסט שלה נכתב מתחת לפרק (Ctrl+Alt+F, כמו ב-Word). נשמרת כהערת שוליים אמיתית של Word" disabled={!on} onMouseDown={(e) => e.preventDefault()} onClick={() => chain().insertFootnote().run()}>
+      <button className="ib" title={tx('הערת שוליים במקום הסמן; הטקסט שלה נכתב מתחת לפרק (Ctrl+Alt+F, כמו ב-Word). נשמרת כהערת שוליים אמיתית של Word')} disabled={!on} onMouseDown={(e) => e.preventDefault()} onClick={() => chain().insertFootnote().run()}>
         <Icon name="footnote" />
-        <span className="lbl">הערת שוליים</span>
+        <span className="lbl">{tx('הערת שוליים')}</span>
       </button>
 {onNote && onDrawer && (
 <>
-      <button className="ib" title="הערה פרטית לעצמך, על המילים המסומנות או על הפרק (Ctrl+Alt+M). לא נכנסת לקובץ ולא לייצוא" disabled={!editor} onMouseDown={(e) => e.preventDefault()} onClick={onNote}>
+      <button className="ib" title={tx('הערה פרטית לעצמך, על המילים המסומנות או על הפרק (Ctrl+Alt+M). לא נכנסת לקובץ ולא לייצוא')} disabled={!editor} onMouseDown={(e) => e.preventDefault()} onClick={onNote}>
         <Icon name="note" />
-        <span className="lbl">הערה</span>
+        <span className="lbl">{tx('הערה')}</span>
       </button>
-      <button className="ib" title="העברת הטקסט המסומן למגירה (Ctrl+Shift+M). בלי סימון: פתיחת המגירה" disabled={!editor} onMouseDown={(e) => e.preventDefault()} onClick={onDrawer}>
+      <button className="ib" title={tx('העברת הטקסט המסומן למגירה (Ctrl+Shift+M). בלי סימון: פתיחת המגירה')} disabled={!editor} onMouseDown={(e) => e.preventDefault()} onClick={onDrawer}>
         <Icon name="drawer" />
-        <span className="lbl">למגירה</span>
+        <span className="lbl">{tx('למגירה')}</span>
       </button>
 </>
 )}
       {pop === 'font' && (
-        <Popover anchor={fontRef.current} label="הוספת גופן" width={330} onClose={() => setPop(null)}>
+        <Popover anchor={fontRef.current} label={tx('הוספת גופן')} width={330} onClose={() => setPop(null)}>
           <FontPanel
             onPick={(f) => {
               setPop(null)
@@ -210,7 +211,7 @@ export function FormatBar({ editor, onBookmark, onNote, onDrawer }: { editor: Ed
         </Popover>
       )}
       {pop === 'niqqud' && editor && (
-        <Popover anchor={nqRef.current} label="ניקוד" width={NIQQUD_WIDTH} onClose={() => setPop(null)}>
+        <Popover anchor={nqRef.current} label={tx('ניקוד')} width={NIQQUD_WIDTH} onClose={() => setPop(null)}>
           <NiqqudPanel editor={editor} />
         </Popover>
       )}

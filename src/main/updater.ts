@@ -1,3 +1,4 @@
+import { tx } from '../shared/i18n'
 import { app, BrowserWindow, net } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import { downloadBase, pickRelease, RELEASES_PAGE, REPO_API, type GhRelease, type UpdateState } from '../shared/update'
@@ -26,9 +27,9 @@ export const updateState = (): UpdateState => state
 function friendlyError(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e)
   console.error('update failed:', m)
-  if (/ENOTFOUND|ETIMEDOUT|ECONNREFUSED|ECONNRESET|EAI_AGAIN|net::ERR_/i.test(m)) return 'אין חיבור לאינטרנט, אז לא בדקתי אם יש גרסה חדשה.'
-  if (/404|latest\.yml|No published versions/i.test(m)) return 'עדיין אין גרסה שפורסמה לעדכון אוטומטי.'
-  return 'לא הצלחתי לבדוק אם יש גרסה חדשה. אפשר לנסות שוב מאוחר יותר.'
+  if (/ENOTFOUND|ETIMEDOUT|ECONNREFUSED|ECONNRESET|EAI_AGAIN|net::ERR_/i.test(m)) return tx('אין חיבור לאינטרנט, אז לא בדקתי אם יש גרסה חדשה.')
+  if (/404|latest\.yml|No published versions/i.test(m)) return tx('עדיין אין גרסה שפורסמה לעדכון אוטומטי.')
+  return tx('לא הצלחתי לבדוק אם יש גרסה חדשה. אפשר לנסות שוב מאוחר יותר.')
 }
 
 /**

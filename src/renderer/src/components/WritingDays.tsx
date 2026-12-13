@@ -2,6 +2,7 @@
 // A small "today" figure in the status bar opens the window with the last month as bars, half a
 // year as a calendar, and the days as a table.
 
+import { tx, intlLocale, getLocale } from '@shared/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { dayKey, lastDays, parseDay, summarize, type WritingLog } from '@shared/writinglog'
 import { api } from '../api'
@@ -24,23 +25,23 @@ export function useWritingLog(bookPath: string | null, tick = 0): WritingLog | n
   return log
 }
 
-const fmt = (n: number) => n.toLocaleString('he-IL')
+const fmt = (n: number) => n.toLocaleString(intlLocale())
 // the sign stays in front of the number in right-to-left text (LRI … PDI)
 const signed = (n: number) => `\u2066${n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0'}\u2069`
-const daysWord = (n: number) => (n === 1 ? 'יום כתיבה אחד' : `${n} ימי כתיבה`)
-const DAY_NAMES = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳']
+const daysWord = (n: number) => (n === 1 ? tx('יום כתיבה אחד') : tx('{0} ימי כתיבה', n))
+const DAY_NAMES = getLocale() === 'he' ? ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'] : [0, 1, 2, 3, 4, 5, 6].map((i) => new Date(2024, 0, 7 + i).toLocaleDateString(intlLocale(), { weekday: 'short' }))
 function dateLabel(key: string, withYear = false): string {
   const d = parseDay(key)
-  return `יום ${DAY_NAMES[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}${withYear ? `.${d.getFullYear()}` : ''}`
+  return tx('יום {0} {1}.{2}{3}', DAY_NAMES[d.getDay()], d.getDate(), d.getMonth() + 1, withYear ? `.${d.getFullYear()}` : '')
 }
 
 /** The status bar's figure */
 export function TodayWords({ log, onOpen }: { log: WritingLog | null; onOpen: () => void }) {
   const today = log?.[dayKey()]
   return (
-    <button className="sb-btn" title="ימי כתיבה: כמה נכתב בכל יום (סטטיסטיקה בלבד)" onClick={onOpen}>
+    <button className="sb-btn" title={tx('ימי כתיבה: כמה נכתב בכל יום (סטטיסטיקה בלבד)')} onClick={onOpen}>
       <Icon name="chart" size={13} />
-      היום: {today ? signed(today.net) : '0'} מילים
+      {tx('היום: {0} מילים', today ? signed(today.net) : '0')}
     </button>
   )
 }
@@ -64,35 +65,35 @@ export function WritingDaysDialog({ bookPath, bookTitle, onClose }: { bookPath: 
 
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog wdays" role="dialog" aria-label="ימי כתיבה" tabIndex={-1}>
+      <div className="dialog wdays" role="dialog" aria-label={tx('ימי כתיבה')} tabIndex={-1}>
         <div className="wd-head">
-          <h2>ימי כתיבה · {bookTitle}</h2>
+          <h2>{tx('ימי כתיבה · {0}', bookTitle)}</h2>
           <span className="grow" />
-          <button className="ib icon" aria-label="סגירה" onClick={onClose}>
+          <button className="ib icon" aria-label={tx('סגירה')} onClick={onClose}>
             <Icon name="close" />
           </button>
         </div>
-        <p>כמה מילים נוספו לספר בכל יום. סטטיסטיקה בלבד, בלי יעדים. נספר מכל שמירה בהכריכייה (שינויים שנעשו ב-Word לא נספרים).</p>
+        <p>{tx('כמה מילים נוספו לספר בכל יום. סטטיסטיקה בלבד, בלי יעדים. נספר מכל שמירה בהכריכייה (שינויים שנעשו ב-Word לא נספרים).')}</p>
         {!log ? (
-          <p>טוען…</p>
+          <p>{tx('טוען…')}</p>
         ) : (
           <>
             <div className="wd-tiles">
-              <Tile label="היום" value={t ? signed(t.net) : '0'} sub={t && t.added !== t.net ? `נכתבו ${fmt(t.added)}, השאר נמחק או שוכתב` : 'מילים'} />
-              <Tile label="7 הימים האחרונים" value={signed(week!.words)} sub={daysWord(week!.days)} />
-              <Tile label="30 הימים האחרונים" value={signed(last30!.words)} sub={daysWord(last30!.days)} />
-              <Tile label="מאז שהתחילה הספירה" value={signed(all!.words)} sub={all!.best ? `היום הכי פורה: ${dateLabel(all!.best.day, true)}, ${fmt(all!.best.net)}` : 'עדיין אין ימים'} />
+              <Tile label={tx('היום')} value={t ? signed(t.net) : '0'} sub={t && t.added !== t.net ? tx('נכתבו {0}, השאר נמחק או שוכתב', fmt(t.added)) : tx('מילים')} />
+              <Tile label={tx('7 הימים האחרונים')} value={signed(week!.words)} sub={daysWord(week!.days)} />
+              <Tile label={tx('30 הימים האחרונים')} value={signed(last30!.words)} sub={daysWord(last30!.days)} />
+              <Tile label={tx('מאז שהתחילה הספירה')} value={signed(all!.words)} sub={all!.best ? tx('היום הכי פורה: {0}, {1}', dateLabel(all!.best.day, true), fmt(all!.best.net)) : tx('עדיין אין ימים')} />
             </div>
             <section className="wd-sec">
-              <h3>30 הימים האחרונים</h3>
+              <h3>{tx('30 הימים האחרונים')}</h3>
               <MonthBars days={month} onHover={setHover} />
             </section>
             <section className="wd-sec">
-              <h3>חצי שנה</h3>
+              <h3>{tx('חצי שנה')}</h3>
               <Calendar log={log} today={today} onHover={setHover} />
             </section>
             <button className="ib wd-tbl" aria-expanded={table} onClick={() => setTable(!table)}>
-              <Icon name="chev" size={12} /> {table ? 'הסתרת הטבלה' : 'כל הימים כטבלה'}
+              <Icon name="chev" size={12} /> {table ? tx('הסתרת הטבלה') : tx('כל הימים כטבלה')}
             </button>
             {table && <DayTable log={log} />}
           </>
@@ -100,8 +101,8 @@ export function WritingDaysDialog({ bookPath, bookTitle, onClose }: { bookPath: 
         {hover && (
           <div className="wd-tip" style={{ top: hover.y, left: hover.x }} role="tooltip">
             <b>{dateLabel(hover.day, true)}</b>
-            <span>{signed(hover.net)} מילים</span>
-            {hover.added !== hover.net && hover.added > 0 && <small>נכתבו {fmt(hover.added)}</small>}
+            <span>{tx('{0} מילים', signed(hover.net))}</span>
+            {hover.added !== hover.net && hover.added > 0 && <small>{tx('נכתבו {0}', fmt(hover.added))}</small>}
           </div>
         )}
       </div>
@@ -139,7 +140,7 @@ function MonthBars({ days, onHover }: { days: { day: string; net: number; added:
   const bw = Math.max(4, slot - 6)
   const y = (v: number) => base - ((H - 28) * v) / span
   return (
-    <svg className="wd-bars" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="מילים בכל יום ב-30 הימים האחרונים" onMouseLeave={() => onHover(null)}>
+    <svg className="wd-bars" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tx('מילים בכל יום ב-30 הימים האחרונים')} onMouseLeave={() => onHover(null)}>
       <line x1="0" x2={W} y1={base} y2={base} className="wd-base" />
       <text x={W - 2} y={14} className="wd-ax" textAnchor="end">
         {fmt(max)}
@@ -164,7 +165,7 @@ function MonthBars({ days, onHover }: { days: { day: string; net: number; added:
             {path && <path d={path} className={up ? 'wd-bar' : 'wd-bar neg'} />}
             {(d0.getDate() === 1 || isToday || i === 0) && (
               <text x={x + bw / 2} y={H - 4} className={`wd-ax${isToday ? ' today' : ''}`} textAnchor="middle">
-                {isToday ? 'היום' : `${d0.getDate()}.${d0.getMonth() + 1}`}
+                {isToday ? tx('היום') : `${d0.getDate()}.${d0.getMonth() + 1}`}
               </text>
             )}
           </g>
@@ -195,7 +196,7 @@ function Calendar({ log, today, onHover }: { log: WritingLog; today: Date; onHov
   let lastMonth = -1
   return (
     <div className="wd-cal-wrap">
-      <svg className="wd-cal" viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="ימי כתיבה בחצי השנה האחרונה" onMouseLeave={() => onHover(null)}>
+      <svg className="wd-cal" viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={tx('ימי כתיבה בחצי השנה האחרונה')} onMouseLeave={() => onHover(null)}>
         {[0, 2, 4, 6].map((r) => (
           <text key={r} x={W - 2} y={18 + r * (S + G) + S - 3} className="wd-ax" textAnchor="end">
             {DAY_NAMES[r]}
@@ -210,7 +211,7 @@ function Calendar({ log, today, onHover }: { log: WritingLog; today: Date; onHov
             lastMonth = d.getMonth()
             label = (
               <text x={x + S} y={11} className="wd-ax" textAnchor="end">
-                {d.toLocaleDateString('he-IL', { month: 'short' })}
+                {d.toLocaleDateString(intlLocale(), { month: 'short' })}
               </text>
             )
           }
@@ -233,11 +234,11 @@ function Calendar({ log, today, onHover }: { log: WritingLog; today: Date; onHov
         })}
       </svg>
       <div className="wd-legend" aria-hidden="true">
-        פחות <i className="wd-c l0" />
+        {tx('פחות')} <i className="wd-c l0" />
         <i className="wd-c l1" />
         <i className="wd-c l2" />
         <i className="wd-c l3" />
-        <i className="wd-c l4" /> יותר
+        <i className="wd-c l4" /> {tx('יותר')}
       </div>
     </div>
   )
@@ -247,15 +248,15 @@ function DayTable({ log }: { log: WritingLog }) {
   const rows = Object.entries(log)
     .filter(([, e]) => e.net || e.added)
     .sort((a, b) => (a[0] < b[0] ? 1 : -1))
-  if (!rows.length) return <p>עדיין אין ימים רשומים.</p>
+  if (!rows.length) return <p>{tx('עדיין אין ימים רשומים.')}</p>
   return (
     <div className="wd-table-wrap">
       <table className="wd-table">
         <thead>
           <tr>
-            <th>יום</th>
-            <th>מילים (נטו)</th>
-            <th>נכתבו</th>
+            <th>{tx('יום')}</th>
+            <th>{tx('מילים (נטו)')}</th>
+            <th>{tx('נכתבו')}</th>
           </tr>
         </thead>
         <tbody>

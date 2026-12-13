@@ -4,6 +4,7 @@
 // phrase of five words or more, with how they were translated. A phrase marked in the original can
 // be looked up too ("בזיכרון" in the pane's bar). Claude can point at the words that render the phrase.
 
+import { tx } from '@shared/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import type { Book, Chapter } from '@shared/types'
@@ -164,13 +165,13 @@ export function TranslationMemory({ book, chapter, editor, paras, from, to, pick
   const titleOf = (id: string) => book.chapters.find((c) => c.id === id)?.title ?? ''
 
   const insert = (text: string) => {
-    if (!editor || editor.isDestroyed) return onNotice('פתחו את הפרק בחלון כדי להכניס אליו טקסט')
+    if (!editor || editor.isDestroyed) return onNotice(tx('פתחו את הפרק בחלון כדי להכניס אליו טקסט'))
     editor.chain().focus().insertContent(text).run()
   }
   const copy = (text: string) => {
     void navigator.clipboard.writeText(text).then(
-      () => onNotice('הועתק'),
-      () => onError('ההעתקה נכשלה')
+      () => onNotice(tx('הועתק')),
+      () => onError(tx('ההעתקה נכשלה'))
     )
   }
   const ask = async (m: TmMatch) => {
@@ -178,37 +179,37 @@ export function TranslationMemory({ book, chapter, editor, paras, from, to, pick
     setAsking(k)
     const r = await api.tmPhrase(m.pair.source, m.phrase, m.pair.target)
     setAsking(null)
-    if (!r.ok) return onError(r.error ?? 'Claude לא ענה')
+    if (!r.ok) return onError(r.error ?? tx('Claude לא ענה'))
     setRendered((x) => ({ ...x, [k]: r.value || '' }))
-    if (!r.value) onNotice('Claude לא מצא בתרגום מילים שמתרגמות את הביטוי')
+    if (!r.value) onNotice(tx('Claude לא מצא בתרגום מילים שמתרגמות את הביטוי'))
   }
 
   const count = matches.length
   return (
     <div className={`tm${open ? ' open' : ''}`}>
       <div className="tm-head">
-        <button className="ib" onClick={toggle} aria-expanded={open} title="תרגומים קודמים שלכם לשורות ולביטויים שחוזרים במקור">
+        <button className="ib" onClick={toggle} aria-expanded={open} title={tx('תרגומים קודמים שלכם לשורות ולביטויים שחוזרים במקור')}>
           <Icon name="history" />
-          זיכרון תרגום
+          {tx('זיכרון תרגום')}
           {count > 0 && <span className="tm-count">{count}</span>}
         </button>
         {query && (
-          <span className="tm-query" title="הביטוי שסומן במקור">
+          <span className="tm-query" title={tx('הביטוי שסומן במקור')}>
             "{query.length > 40 ? query.slice(0, 40) + '…' : query}"
-            <button className="ib icon" aria-label="ביטול החיפוש" title="חזרה להצעות לפסקה הנוכחית" onClick={onClearQuery}>
+            <button className="ib icon" aria-label={tx('ביטול החיפוש')} title={tx('חזרה להצעות לפסקה הנוכחית')} onClick={onClearQuery}>
               <Icon name="close" />
             </button>
           </span>
         )}
         <span className="grow" />
-        {open && !query && inRange && <small className="pstat">לפסקה "{paras[target].text.split(/\s+/).slice(0, 5).join(' ')}…"</small>}
+        {open && !query && inRange && <small className="pstat">{tx('לפסקה "{0}…"', paras[target].text.split(/\s+/).slice(0, 5).join(' '))}</small>}
       </div>
       {open && (
         <div className="tm-list">
-          {!others && <div className="tm-empty">קורא את הפרקים שכבר תורגמו…</div>}
+          {!others && <div className="tm-empty">{tx('קורא את הפרקים שכבר תורגמו…')}</div>}
           {others && !count && (
             <div className="tm-empty">
-              {query ? 'הביטוי הזה לא מופיע בפסקאות שכבר תרגמתם.' : 'אין כאן חזרה על משהו שכבר תרגמתם. כשפסקה במקור חוזרת על שורה או על ביטוי של חמש מילים ומעלה, התרגום הקודם יופיע כאן. אפשר גם לסמן ביטוי במקור וללחוץ "בזיכרון".'}
+              {query ? tx('הביטוי הזה לא מופיע בפסקאות שכבר תרגמתם.') : tx('אין כאן חזרה על משהו שכבר תרגמתם. כשפסקה במקור חוזרת על שורה או על ביטוי של חמש מילים ומעלה, התרגום הקודם יופיע כאן. אפשר גם לסמן ביטוי במקור וללחוץ "בזיכרון".')}
             </div>
           )}
           {matches.map((m) => {
@@ -226,25 +227,25 @@ export function TranslationMemory({ book, chapter, editor, paras, from, to, pick
                 </div>
                 <div className="tm-tools">
                   <small className="pstat">
-                    {m.whole ? 'אותה שורה בדיוק' : `${m.words} מילים זהות`} · {m.pair.chapterId === chapter.id ? 'בפרק הזה' : titleOf(m.pair.chapterId)}
+                    {m.whole ? tx('אותה שורה בדיוק') : tx('{0} מילים זהות', m.words)} · {m.pair.chapterId === chapter.id ? tx('בפרק הזה') : titleOf(m.pair.chapterId)}
                   </small>
                   <span className="grow" />
                   {r && (
-                    <span className="tm-render" dir="auto" title="המילים שתרגמו את הביטוי, לפי Claude">
+                    <span className="tm-render" dir="auto" title={tx('המילים שתרגמו את הביטוי, לפי Claude')}>
                       {r}
                     </span>
                   )}
                   {!m.whole && r === undefined && (
-                    <button className="ib" disabled={asking === k} onClick={() => void ask(m)} title="Claude מוצא בתרגום הקודם את המילים שתרגמו את הביטוי המסומן">
+                    <button className="ib" disabled={asking === k} onClick={() => void ask(m)} title={tx('Claude מוצא בתרגום הקודם את המילים שתרגמו את הביטוי המסומן')}>
                       <Icon name="spark" />
-                      {asking === k ? 'שואל…' : 'איך תרגמתי את הביטוי?'}
+                      {asking === k ? tx('שואל…') : tx('איך תרגמתי את הביטוי?')}
                     </button>
                   )}
-                  <button className="ib" onClick={() => copy(r || m.pair.target)} title={r ? 'העתקת תרגום הביטוי' : 'העתקת התרגום הקודם'}>
-                    העתקה
+                  <button className="ib" onClick={() => copy(r || m.pair.target)} title={r ? tx('העתקת תרגום הביטוי') : tx('העתקת התרגום הקודם')}>
+                    {tx('העתקה')}
                   </button>
-                  <button className="ib" onClick={() => insert(r || m.pair.target)} title="הכנסה לפרק, במקום הסמן">
-                    הכנסה לפרק
+                  <button className="ib" onClick={() => insert(r || m.pair.target)} title={tx('הכנסה לפרק, במקום הסמן')}>
+                    {tx('הכנסה לפרק')}
                   </button>
                 </div>
               </div>
