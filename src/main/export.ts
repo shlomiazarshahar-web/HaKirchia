@@ -6,7 +6,7 @@
 // once to find on which page each chapter starts, adds empty pages where a chapter must start on a
 // left-hand page, fills in the page numbers of the table of contents, and prints again.
 
-import { tx } from '../shared/i18n'
+import { getLocale, tx, uiDir } from '../shared/i18n'
 import { BrowserWindow, ipcMain, type WebContents } from 'electron'
 import { promises as fs } from 'fs'
 import { basename, extname, join } from 'path'
@@ -170,7 +170,7 @@ export async function exportManuscript(bookPath: string, out: string): Promise<v
 
 const xhtml = (title: string, body: string) => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="he" lang="he" dir="rtl">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${getLocale()}" lang="${getLocale()}" dir="${uiDir()}">
 <head><meta charset="UTF-8"/><title>${esc(title)}</title><link rel="stylesheet" type="text/css" href="book.css"/></head>
 <body>
 ${body}
@@ -241,16 +241,16 @@ export async function exportEpub(bookPath: string, out: string): Promise<void> {
   add(
     'OEBPS/content.opf',
     `<?xml version="1.0" encoding="UTF-8"?>
-<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="he" dir="rtl">
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="${getLocale()}" dir="${uiDir()}">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
 <dc:identifier id="bookid">urn:uuid:${randomUUID()}</dc:identifier>
 <dc:title>${esc(printedTitle(book.title, book.publish.info))}</dc:title>
-<dc:language>he</dc:language>
+<dc:language>${getLocale()}</dc:language>
 ${info.author.trim() ? `<dc:creator>${esc(info.author.trim())}</dc:creator>` : ''}
 <meta property="dcterms:modified">${modified}</meta>
 </metadata>
 <manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="book.css" media-type="text/css"/>${image ? `<item id="scene-img" href="${imageFile}" media-type="${image.mime}"/>` : ''}${manifest}</manifest>
-<spine page-progression-direction="rtl">${spine}</spine>
+<spine page-progression-direction="${uiDir()}">${spine}</spine>
 </package>`
   )
   await fs.writeFile(out, await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', mimeType: 'application/epub+zip' }))

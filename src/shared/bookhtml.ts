@@ -3,7 +3,7 @@
 // same book. The output is also valid XHTML (ePub needs that): every tag is closed and only the
 // five XML entities are used.
 
-import { tx } from './i18n'
+import { isRtl, tx } from './i18n'
 import type { OutlineNode, PMMark, PMNode } from './types'
 import { isSceneBreak } from './scenes'
 import { isIndented, guessDir } from './docx'
@@ -549,14 +549,17 @@ export function printCss(layout: BookLayout, sections: Section[], bookTitle: str
   ]
   if (layout.runningHeads) {
     const head = (text: string) => `@top-center { content: ${cssString(text)}; ${box} }`
+    const odd = isRtl() ? 'left' : 'right'
+    const even = isRtl() ? 'right' : 'left'
     if (layout.chapterNewPage) {
       sections.forEach((s, i) => {
         if (s.kind !== 'chapter') return
-        rules.push(`@page ch${i}:left { ${head(s.title)} }`, `@page ch${i}:right { ${head(bookTitle)} }`)
+        // the chapter's name on odd pages (left in a Hebrew book, right in a left-to-right one), the book's on even ones
+        rules.push(`@page ch${i}:${odd} { ${head(s.title)} }`, `@page ch${i}:${even} { ${head(bookTitle)} }`)
         rules.push(`[data-sec="${i}"] { page: ch${i}; }`)
       })
     } else {
-      rules.push(`@page body:right { ${head(bookTitle)} }`, `.bk-chapter { page: body; }`)
+      rules.push(`@page body:${even} { ${head(bookTitle)} }`, `.bk-chapter { page: body; }`)
     }
   }
   return rules.join('\n')

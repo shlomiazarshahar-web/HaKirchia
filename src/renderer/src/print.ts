@@ -9,6 +9,7 @@ import { api } from './api'
 import { registerFonts } from './prefs'
 import { fixPageStarts, PAGE_SLACK, placeFootnotes } from './footnotes'
 import { numberLines } from './linenumbers'
+import { getLocale, uiDir } from '@shared/i18n'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 
@@ -31,8 +32,9 @@ export async function runPrint(): Promise<void> {
   const job = await api.printJob()
   if (!job) return
   try {
-    document.documentElement.lang = 'he'
-    document.documentElement.dir = 'rtl'
+    // the book runs right to left, or left to right with the English or Russian interface
+    document.documentElement.lang = getLocale()
+    document.documentElement.dir = uiDir()
     const style = document.createElement('style')
     style.textContent = job.css
     document.head.append(style)

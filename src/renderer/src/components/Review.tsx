@@ -724,7 +724,7 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
           </small>
         </div>
         {rv.summary && (
-          <div className="rv-summary" dir="rtl">
+          <div className="rv-summary" dir="auto">
             {rv.summary}
           </div>
         )}
@@ -780,30 +780,30 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
                 {rv.scope === 'book' && chapterTitle(f.chapterId) && <small>{chapterTitle(f.chapterId)}</small>}
               </div>
               {f.quote && (
-                <button className={`rv-quote${missing.has(f.id) ? ' missing' : ''}`} dir="rtl" title={missing.has(f.id) ? tx('לא נמצא בטקסט') : tx('קפיצה למקום בטקסט')} onClick={() => void jump(f)}>
+                <button className={`rv-quote${missing.has(f.id) ? ' missing' : ''}`} dir="auto" title={missing.has(f.id) ? tx('לא נמצא בטקסט') : tx('קפיצה למקום בטקסט')} onClick={() => void jump(f)}>
                   “{f.quote}”
                 </button>
               )}
               {f.quote && !!f.more?.length && (
-                <div className="rv-more" dir="rtl">
+                <div className="rv-more" dir="auto">
                   <small>{tx('ועוד {0}:', f.more.length === 1 ? tx('מקום אחד') : tx('{0} מקומות', f.more.length))}</small>
                   {f.more.map((m, i) => (
-                    <button key={i} className={`rv-quote small${missing.has(`${f.id}:${m.quote}`) ? ' missing' : ''}`} dir="rtl" title={`${m.quote}${rv.scope === 'book' && chapterTitle(m.chapterId) ? ` · ${chapterTitle(m.chapterId)}` : ''}`} onClick={() => void jump(f, m)}>
+                    <button key={i} className={`rv-quote small${missing.has(`${f.id}:${m.quote}`) ? ' missing' : ''}`} dir="auto" title={`${m.quote}${rv.scope === 'book' && chapterTitle(m.chapterId) ? ` · ${chapterTitle(m.chapterId)}` : ''}`} onClick={() => void jump(f, m)}>
                       “{m.quote}”
                     </button>
                   ))}
                 </div>
               )}
-              <div className="rv-comment" dir="rtl">
+              <div className="rv-comment" dir="auto">
                 {f.comment}
               </div>
               {f.suggestion && (
-                <div className="rv-suggest" dir="rtl">
+                <div className="rv-suggest" dir="auto">
                   ← {f.suggestion}
                 </div>
               )}
               {f.decision && !openThreads.has(f.id) && (
-                <div className="rv-decision" dir="rtl">
+                <div className="rv-decision" dir="auto">
                   <b>{tx('הוחלט:')}</b> {f.decision}
                 </div>
               )}
@@ -843,25 +843,25 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
         {rv.lessons && (
           <div className="rv-section">
             <b>{tx('מה זה מלמד על הכתיבה שלך')}</b>
-            <div dir="rtl">{rv.lessons}</div>
+            <div dir="auto">{rv.lessons}</div>
           </div>
         )}
         {rv.next && (
           <div className="rv-section">
             <b>{tx('מה הייתי עושה עכשיו')}</b>
-            <div dir="rtl">{rv.next}</div>
+            <div dir="auto">{rv.next}</div>
           </div>
         )}
         {(rv.chat.length > 0 || job.jobId) && (
           <div className="rv-chat">
             {rv.chat.map((t, i) => (
-              <div key={i} className={`rv-msg ${t.role}`} dir="rtl">
+              <div key={i} className={`rv-msg ${t.role}`} dir="auto">
                 {t.text}
                 <MsgCost t={t} />
               </div>
             ))}
             {job.jobId && !replyFor && (
-              <div className="rv-msg assistant pending" dir="rtl">
+              <div className="rv-msg assistant pending" dir="auto">
                 {partialReply(job.partial) || tx('Claude חושב…')}
               </div>
             )}
@@ -871,7 +871,7 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
       </div>
       <div className="rv-ask">
         <textarea
-          dir="rtl"
+          dir="auto"
           rows={2}
           value={q}
           disabled={!!job.jobId}
@@ -944,20 +944,20 @@ function FindingThread({
   return (
     <div className="rv-thread">
       {thread.map((t, i) => (
-        <div key={i} className={`rv-msg ${t.role}`} dir="rtl">
+        <div key={i} className={`rv-msg ${t.role}`} dir="auto">
           {t.text}
           <MsgCost t={t} />
         </div>
       ))}
       {busy && (
-        <div className="rv-msg assistant pending" dir="rtl">
+        <div className="rv-msg assistant pending" dir="auto">
           {partial || tx('Claude חושב…')}
         </div>
       )}
       <div className="rv-ask">
         <textarea
           ref={box}
-          dir="rtl"
+          dir="auto"
           rows={2}
           value={draft}
           disabled={locked}
@@ -983,7 +983,7 @@ function FindingThread({
       <label className="rv-decision-edit">
         <span>{tx('מה הוחלט')}</span>
         <input
-          dir="rtl"
+          dir="auto"
           value={decision}
           placeholder={tx('Claude ימלא אחרי השיחה, ואפשר לכתוב בעצמך')}
           title={tx('ביקורות הבאות יתחשבו בהחלטה הזו')}

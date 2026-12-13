@@ -6,7 +6,7 @@
 // How: the whole book is one multi-column box whose columns are exactly the pages' text areas.
 // Columns run from right to left; the box is moved sideways to show one spread at a time.
 
-import { tx } from '@shared/i18n'
+import { isRtl, tx } from '@shared/i18n'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Book, PMNode } from '@shared/types'
 import { bookCss, bookSections, oddPagePlan, pageGeometry, sectionTag, tocEntries, type Section } from '@shared/bookhtml'
@@ -18,6 +18,8 @@ import { usePrefs } from '../prefs'
 import { Icon } from './Icons'
 
 const MM = 96 / 25.4
+/** Hebrew books open from the right; with the English or Russian interface the book reads left to right */
+const LTR = !isRtl()
 
 interface Props {
   book: Book
@@ -160,10 +162,10 @@ function Pages({ book, sections, layout, startId, onOpenChapter, panelOpen, onPa
     return () => document.fonts.removeEventListener('loadingdone', on)
   }, [])
 
-  /** The page an element starts on: its column, counted from the right */
+  /** The page an element starts on: its column, counted from the side the book opens on */
   const pageOf = (el: HTMLElement): number => {
     const f = flow.current!
-    return Math.max(0, Math.round((f.clientWidth - colW - el.offsetLeft) / stride))
+    return Math.max(0, Math.round((LTR ? el.offsetLeft : f.clientWidth - colW - el.offsetLeft) / stride))
   }
 
   useLayoutEffect(() => {
@@ -233,13 +235,15 @@ function Pages({ book, sections, layout, startId, onOpenChapter, panelOpen, onPa
     if (measure && spread > lastSpread) setSpread(lastSpread)
   }, [measure, lastSpread])
 
-  // Keys: left = forward (like turning a page of a Hebrew book)
+  // Keys: left = forward (like turning a page of a Hebrew book), right = forward in a left-to-right book
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (t.closest('input, select, textarea, [contenteditable="true"]')) return
-      if (e.key === 'ArrowLeft' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) go(spread + 1)
-      else if (e.key === 'ArrowRight' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) go(spread - 1)
+      const fwd = LTR ? 'ArrowRight' : 'ArrowLeft'
+      const back = LTR ? 'ArrowLeft' : 'ArrowRight'
+      if (e.key === fwd || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) go(spread + 1)
+      else if (e.key === back || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) go(spread - 1)
       else if (e.key === 'Home') go(0)
       else if (e.key === 'End') go(lastSpread)
       else return
@@ -276,10 +280,13 @@ function Pages({ book, sections, layout, startId, onOpenChapter, panelOpen, onPa
     return { head, num: layout.pageNumbers ? String(p) : '' }
   }
 
-  const right = spread * 2
-  const left = spread * 2 + 1
+  // the spread's two pages: the earlier one is on the right in a Hebrew book, on the left in a left-to-right one
+  const first = spread * 2
+  const second = spread * 2 + 1
+  const right = LTR ? second : first
+  const left = LTR ? first : second
   const toc = useMemo(() => tocEntries({ title: book.title, chapters: book.chapters.map((c) => ({ id: c.id, title: c.title, doc: { type: 'doc' } })), outline: book.outline, publish: book.publish }), [book])
-  const here = sectionAt(left <= (measure?.pages ?? 0) ? left : right)
+  const here = sectionAt(second <= (measure?.pages ?? 0) ? second : first)
   const hereId = sections[here]?.kind === 'matter' ? '' : (sections[here]?.id ?? '')
 
   // Links inside the book (contents, notes) turn to the page instead of scrolling
@@ -293,12 +300,12 @@ function Pages({ book, sections, layout, startId, onOpenChapter, panelOpen, onPa
     }
     const sel = window.getSelection()
     if (sel && !sel.isCollapsed) return
-    // a click on the left page turns forward, on the right page back
+    // a click on the left page turns forward, on the right page back (the other way in a left-to-right book)
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
     if (e.detail === 1) {
       const x = e.clientX - r.left
-      if (x < r.width * 0.25) go(spread + 1)
-      else if (x > r.width * 0.75) go(spread - 1)
+      if (x < r.width * 0.25) go(spread + (LTR ? -1 : 1))
+      else if (x > r.width * 0.75) go(spread + (LTR ? 1 : -1))
     }
   }
   const onDoubleClick = (e: React.MouseEvent) => {
@@ -307,7 +314,7 @@ function Pages({ book, sections, layout, startId, onOpenChapter, panelOpen, onPa
     if (s?.kind === 'chapter') onOpenChapter(s.id)
   }
 
-  const pageInfo = measure ? (spread === 0 ? tx('עמוד 1 מתוך {0}', measure.pages) : left <= measure.pages ? tx('עמודים {0}–{1} מתוך {2}', right, left, measure.pages) : tx('עמוד {0} מתוך {1}', right, measure.pages)) : tx('מעמד את הספר…')
+  const pageInfo = measure ? (spread === 0 ? tx('עמוד 1 מתוך {0}', measure.pages) : second <= measure.pages ? tx('עמודים {0}–{1} מתוך {2}', first, second, measure.pages) : tx('עמוד {0} מתוך {1}', first, measure.pages)) : tx('מעמד את הספר…')
   const dRight = decor(right)
   const dLeft = decor(left)
   const hs = elStyle(layout, 'heads')
@@ -316,7 +323,7 @@ function Pages({ book, sections, layout, startId, onOpenChapter, panelOpen, onPa
     p >= 1 && (!measure || p <= measure.pages) ? (
       <div className={`rd-paper ${side}`} style={{ width: pageW, height: pageH }}>
         {d.head && (
-          <div className="rd-head" style={{ ...headFont, top: (g.top * MM) / 2 - 8, insetInline: side === 'right' ? `${g.outer * MM}px ${g.inner * MM}px` : `${g.inner * MM}px ${g.outer * MM}px` }}>
+          <div className="rd-head" style={{ ...headFont, top: (g.top * MM) / 2 - 8, left: (side === 'right' ? g.inner : g.outer) * MM, right: (side === 'right' ? g.outer : g.inner) * MM }}>
             {d.head}
           </div>
         )}
@@ -348,11 +355,11 @@ function Pages({ book, sections, layout, startId, onOpenChapter, panelOpen, onPa
         </select>
         <span className="grow" />
         <button className="ib icon" title={tx('אחורה (חץ ימינה)')} aria-label={tx('עמודים קודמים')} disabled={spread === 0} onClick={() => go(spread - 1)}>
-          <Icon name="prev" />
+          <Icon name={LTR ? 'next' : 'prev'} />
         </button>
         <small className="rd-info">{pageInfo}</small>
         <button className="ib icon" title={tx('קדימה (חץ שמאלה)')} aria-label={tx('עמודים הבאים')} disabled={spread >= lastSpread} onClick={() => go(spread + 1)}>
-          <Icon name="next" />
+          <Icon name={LTR ? 'prev' : 'next'} />
         </button>
         <span className="grow" />
         <button className="ib" aria-pressed={panelOpen} title={tx('גודל עמוד, גופן וגודל האות, כותרות הפרקים, ומתגי עימוד')} onClick={onPanel}>
@@ -371,8 +378,8 @@ function Pages({ book, sections, layout, startId, onOpenChapter, panelOpen, onPa
             <div
               ref={flow}
               className={`rd-flow${measure ? '' : ' measuring'}`}
-              dir="rtl"
-              style={{ width: 2 * colW + gap, height: colH, columnWidth: colW, columnGap: gap, transform: `translateX(${spread * 2 * stride}px)` }}
+              dir={LTR ? 'ltr' : 'rtl'}
+              style={{ width: 2 * colW + gap, height: colH, columnWidth: colW, columnGap: gap, transform: `translateX(${(LTR ? -1 : 1) * spread * 2 * stride}px)` }}
             />
           </div>
         </div>
