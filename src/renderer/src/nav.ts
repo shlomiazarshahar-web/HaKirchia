@@ -7,6 +7,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { Node as PMDoc } from '@tiptap/pm/model'
 import type { Bookmark, PMNode } from '@shared/types'
 import { findInText, type SearchOptions } from '@shared/search'
+import { withEmphasis, type Run } from '@shared/emphasis'
 import { isSceneBreak, scenesOf, SCENE_BREAK_TEXT } from '@shared/scenes'
 import { centerCursor, contextAt, editorExtensions, locatePlace } from './editor'
 import { api } from './api'
@@ -101,18 +102,24 @@ export function reviewParas(doc: PMDoc, from = 0, to = doc.content.size): { para
   const notes: string[] = []
   doc.nodesBetween(from, to, (node, pos) => {
     if (!node.isTextblock) return true
-    let s = ''
+    // italic and bold go as *…* and **…** (they used to be lost, and Claude could not see them)
+    const runs: Run[] = []
     node.forEach((child, off) => {
       const a = pos + 1 + off
       const b = a + child.nodeSize
       if (b <= from || a >= to) return
-      if (child.isText) s += (child.text ?? '').slice(Math.max(0, from - a), Math.min(child.nodeSize, to - a))
+      if (child.isText)
+        runs.push({
+          text: (child.text ?? '').slice(Math.max(0, from - a), Math.min(child.nodeSize, to - a)),
+          b: child.marks.some((m) => m.type.name === 'bold'),
+          i: child.marks.some((m) => m.type.name === 'italic')
+        })
       else if (child.type.name === 'footnote') {
         notes.push(String(child.attrs.text ?? '').trim())
-        s += `[^${notes.length}]`
-      } else if (child.type.name === 'hardBreak') s += '\n'
+        runs.push({ text: `[^${notes.length}]`, keep: true })
+      } else if (child.type.name === 'hardBreak') runs.push({ text: '\n' })
     })
-    paras.push(s)
+    paras.push(withEmphasis(runs))
     return false
   })
   return { paras, notes }

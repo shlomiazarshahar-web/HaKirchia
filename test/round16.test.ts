@@ -171,6 +171,6 @@ describe('round 16: a review remembers the text it reviewed', () => {
   })
   it('does not keep a copy of a huge text', () => {
     expect(snapshotTexts([{ title: 'x', paras: ['א'.repeat(700_000)] }])).toBeUndefined()
-    expect(snapshotTexts([{ title: 'x', paras: ['א'], source: ['a'] }])).toEqual([{ title: 'x', paras: ['א'] }])
+    expect(snapshotTexts([{ title: 'x', paras: ['א'], source: ['a'] }])).toEqual([{ title: 'x', paras: ['א'], fmt: 1 }])
   })
 })
