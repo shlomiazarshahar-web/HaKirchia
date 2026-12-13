@@ -1,5 +1,6 @@
 // Translation (features 12, 13, 28), the window's side: loading the original PDF once per book,
 // finding its paragraphs, the live paragraph counts of the chapters, and "send to Google Translate".
+import { tx } from '@shared/i18n'
 import { useSyncExternalStore } from 'react'
 import * as pdfjs from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -31,7 +32,7 @@ export function loadPdf(bookPath: string, name: string): Promise<LoadedPdf> {
   if (!p) {
     p = (async () => {
       const r = await api.readSourcePdf(bookPath, name)
-      if (!r.ok || !r.value) throw new Error(r.error ?? 'לא ניתן לקרוא את הקובץ')
+      if (!r.ok || !r.value) throw new Error(r.error ?? tx('לא ניתן לקרוא את הקובץ'))
       const base = (d: string) => new URL(`./pdfjs/${d}/`, document.baseURI).href
       const doc = await pdfjs.getDocument({ data: r.value, cMapUrl: base('cmaps'), standardFontDataUrl: base('standard_fonts'), wasmUrl: base('wasm'), fontExtraProperties: true }).promise
       const sizes: LoadedPdf['sizes'] = []

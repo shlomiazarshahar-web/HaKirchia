@@ -1,5 +1,6 @@
 // Round 11: the side bars can be made wider or narrower by dragging their edge (שלומי: the binder
 // could not be resized). The width is a CSS variable on the app, kept on this computer.
+import { tx } from '@shared/i18n'
 import { useEffect, useRef } from 'react'
 
 const read = (k: string): number | null => {
@@ -43,7 +44,7 @@ export function SideResizer({ cssVar, storageKey, min, max, side, label }: { css
       role="separator"
       aria-orientation="vertical"
       aria-label={label}
-      title={`${label}. לחיצה כפולה: רוחב רגיל`}
+      title={tx('{0}. לחיצה כפולה: רוחב רגיל', label)}
       tabIndex={0}
       onPointerDown={(e) => {
         e.preventDefault()

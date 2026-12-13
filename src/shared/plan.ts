@@ -1,6 +1,7 @@
 // Round 14 "תכנון מראש": the idea pile (feature 59), the table's own columns (feature 60) and the
 // trial chapter order (feature 61). Pure functions, used by the main process and the window.
 
+import { tx } from './i18n'
 import type { Chapter, OutlineNode } from './types'
 import { normalizeOutline } from './outline'
 
@@ -49,7 +50,7 @@ export function normalizeColumns(raw: unknown): TableColumn[] {
     const o = x as Record<string, unknown>
     if (typeof o.id !== 'string' || !o.id || seen.has(o.id)) continue
     seen.add(o.id)
-    out.push({ id: o.id, name: str(o.name, 80).trim() || 'עמודה' })
+    out.push({ id: o.id, name: str(o.name, 80).trim() || tx('עמודה') })
   }
   return out.slice(0, 30)
 }

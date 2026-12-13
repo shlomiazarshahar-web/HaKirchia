@@ -1,3 +1,4 @@
+import { tx } from './i18n'
 // Hebrew text helpers: direction of mixed text, niqqud, and the automatic Hebrew typography
 // (quotes, geresh/gershayim, maqaf, dashes, ellipsis). Pure functions, used by the editor and docx.
 
@@ -73,23 +74,23 @@ export interface NiqqudMark {
  * pressing the same letter again swaps the mark just typed for the next one (ח → חיריק, ח again → חולם).
  */
 export const NIQQUD_MARKS: NiqqudMark[] = [
-  { char: '\u05B8', name: 'קמץ', letter: 'ק' },
-  { char: '\u05B7', name: 'פתח', letter: 'פ' },
-  { char: '\u05B5', name: 'צירה', letter: 'צ' },
-  { char: '\u05B6', name: 'סגול', letter: 'ס' },
-  { char: '\u05B0', name: 'שווא', letter: 'ש' },
-  { char: '\u05B4', name: 'חיריק', letter: 'ח' },
-  { char: '\u05B9', name: 'חולם', letter: 'ח' },
-  { char: '\u05BB', name: 'קובוץ', letter: 'ק' },
-  { char: '\u05BC', name: 'דגש / שורוק', letter: 'ד' },
-  { char: '\u05B2', name: 'חטף פתח', letter: 'ח' },
-  { char: '\u05B1', name: 'חטף סגול', letter: 'ח' },
-  { char: '\u05B3', name: 'חטף קמץ', letter: 'ח' },
-  { char: '\u05C1', name: 'שי״ן ימנית', letter: 'ש' },
-  { char: '\u05C2', name: 'שי״ן שמאלית', letter: 'ש' },
-  { char: '\u05C7', name: 'קמץ קטן', letter: 'ק' },
-  { char: '\u05BF', name: 'רפה', letter: 'ר' },
-  { char: '\u05BD', name: 'מתג', letter: 'מ' }
+  { char: '\u05B8', name: tx('קמץ'), letter: 'ק' },
+  { char: '\u05B7', name: tx('פתח'), letter: 'פ' },
+  { char: '\u05B5', name: tx('צירה'), letter: 'צ' },
+  { char: '\u05B6', name: tx('סגול'), letter: 'ס' },
+  { char: '\u05B0', name: tx('שווא'), letter: 'ש' },
+  { char: '\u05B4', name: tx('חיריק'), letter: 'ח' },
+  { char: '\u05B9', name: tx('חולם'), letter: 'ח' },
+  { char: '\u05BB', name: tx('קובוץ'), letter: 'ק' },
+  { char: '\u05BC', name: tx('דגש / שורוק'), letter: 'ד' },
+  { char: '\u05B2', name: tx('חטף פתח'), letter: 'ח' },
+  { char: '\u05B1', name: tx('חטף סגול'), letter: 'ח' },
+  { char: '\u05B3', name: tx('חטף קמץ'), letter: 'ח' },
+  { char: '\u05C1', name: tx('שי״ן ימנית'), letter: 'ש' },
+  { char: '\u05C2', name: tx('שי״ן שמאלית'), letter: 'ש' },
+  { char: '\u05C7', name: tx('קמץ קטן'), letter: 'ק' },
+  { char: '\u05BF', name: tx('רפה'), letter: 'ר' },
+  { char: '\u05BD', name: tx('מתג'), letter: 'מ' }
 ]
 
 /** The marks a letter types, in the order that repeated presses go through them. */
@@ -186,10 +187,10 @@ export const DEFAULT_TYPOGRAPHY: TypographySettings = {
 }
 
 export const QUOTE_STYLES: { id: QuoteStyle; label: string; sample: string }[] = [
-  { id: 'books', label: 'כמו בספרים', sample: '”שלום”' },
-  { id: 'academy', label: 'לפי האקדמיה ללשון', sample: '„שלום”' },
-  { id: 'gershayim', label: 'גרשיים', sample: '״שלום״' },
-  { id: 'off', label: 'בלי שינוי', sample: '"שלום"' }
+  { id: 'books', label: tx('כמו בספרים'), sample: '”שלום”' },
+  { id: 'academy', label: tx('לפי האקדמיה ללשון'), sample: '„שלום”' },
+  { id: 'gershayim', label: tx('גרשיים'), sample: '״שלום״' },
+  { id: 'off', label: tx('בלי שינוי'), sample: '"שלום"' }
 ]
 
 export const GERESH = '׳'

@@ -2,6 +2,7 @@
 // dialog where the writer makes and edits labels, and the small marks shown in the binder and on
 // the planning cards.
 
+import { tx } from '@shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { Book, Chapter } from '@shared/types'
 import { chapterLabels, LABEL_COLOR_NAMES, LABEL_COLORS, newLabelId, nextLabelColor, type ChapterLabel, type LabelColor } from '@shared/labels'
@@ -12,7 +13,7 @@ export function LabelDots({ book, chapter }: { book: Book; chapter: Chapter }) {
   const ls = chapterLabels(chapter.labels, book.labels ?? [])
   if (!ls.length) return null
   return (
-    <span className="ldots" title={ls.map((l) => l.name || LABEL_COLOR_NAMES[l.color]).join(', ')} aria-label={`תוויות: ${ls.map((l) => l.name).join(', ')}`}>
+    <span className="ldots" title={ls.map((l) => l.name || LABEL_COLOR_NAMES[l.color]).join(', ')} aria-label={tx('תוויות: {0}', ls.map((l) => l.name).join(', '))}>
       {ls.map((l) => (
         <i key={l.id} className={`ldot lc-${l.color}`} />
       ))}
@@ -42,13 +43,13 @@ export function LabelsSubmenu({ book, chapter, toRight, onToggle, onManage }: { 
   const count = labels.filter((l) => on.has(l.id)).length
   return (
     <div className={`msub${toRight ? ' to-right' : ''}`}>
-      <button role="menuitem" aria-haspopup="menu" title="תוויות צבע לפרק: דמות מספרת, קו עלילה, כל מה שתרצו" onClick={labels.length ? undefined : onManage}>
+      <button role="menuitem" aria-haspopup="menu" title={tx('תוויות צבע לפרק: דמות מספרת, קו עלילה, כל מה שתרצו')} onClick={labels.length ? undefined : onManage}>
         <Icon name="tag" />
-        תוויות{count ? ` (${count})` : ''}
+        {tx('תוויות{0}', count ? ` (${count})` : '')}
         <span className="grow" />
         <Icon name="chev" size={12} />
       </button>
-      <div className="submenu" role="menu" aria-label="תוויות">
+      <div className="submenu" role="menu" aria-label={tx('תוויות')}>
         {labels.map((l) => (
           <button key={l.id} role="menuitemcheckbox" aria-checked={on.has(l.id)} onClick={() => onToggle(l.id)}>
             <span className="lcheck">{on.has(l.id) && <Icon name="check" size={13} />}</span>
@@ -59,7 +60,7 @@ export function LabelsSubmenu({ book, chapter, toRight, onToggle, onManage }: { 
         {labels.length > 0 && <div className="msep" />}
         <button role="menuitem" onClick={onManage}>
           <Icon name={labels.length ? 'gear' : 'plus'} />
-          {labels.length ? 'עריכת התוויות…' : 'תווית חדשה…'}
+          {labels.length ? tx('עריכת התוויות…') : tx('תווית חדשה…')}
         </button>
       </div>
     </div>
@@ -112,19 +113,19 @@ export function LabelsDialog({ book, onSave, onClose }: { book: Book; onSave: (l
       <form
         className="dialog labels-dialog"
         role="dialog"
-        aria-label="תוויות צבע לפרקים"
+        aria-label={tx('תוויות צבע לפרקים')}
         onSubmit={(e) => (e.preventDefault(), void save())}
         onClick={() => picking && setPicking(null)}
       >
-        <h2>תוויות צבע לפרקים</h2>
-        <p>למשל הדמות שמספרת את הפרק, או קו עלילה. לכל פרק אפשר לתת כמה תוויות, בלחיצה ימנית על הפרק בעץ או על הכרטיס בתכנון.</p>
+        <h2>{tx('תוויות צבע לפרקים')}</h2>
+        <p>{tx('למשל הדמות שמספרת את הפרק, או קו עלילה. לכל פרק אפשר לתת כמה תוויות, בלחיצה ימנית על הפרק בעץ או על הכרטיס בתכנון.')}</p>
         <div className="lrows">
           {list.map((l, i) => (
             <div key={l.id} className="lrow">
               <span className="lswatch-wrap">
-                <button type="button" className={`lswatch lc-${l.color}`} aria-label={`צבע: ${LABEL_COLOR_NAMES[l.color]}. לחיצה לשינוי`} title="שינוי הצבע" onClick={(e) => (e.stopPropagation(), setPicking(picking === l.id ? null : l.id))} />
+                <button type="button" className={`lswatch lc-${l.color}`} aria-label={tx('צבע: {0}. לחיצה לשינוי', LABEL_COLOR_NAMES[l.color])} title={tx('שינוי הצבע')} onClick={(e) => (e.stopPropagation(), setPicking(picking === l.id ? null : l.id))} />
                 {picking === l.id && (
-                  <span className="lpalette" role="listbox" aria-label="צבע התווית" onClick={(e) => e.stopPropagation()}>
+                  <span className="lpalette" role="listbox" aria-label={tx('צבע התווית')} onClick={(e) => e.stopPropagation()}>
                     {LABEL_COLORS.map((c: LabelColor) => (
                       <button type="button" key={c} role="option" aria-selected={c === l.color} className={`lswatch lc-${c}`} title={LABEL_COLOR_NAMES[c]} aria-label={LABEL_COLOR_NAMES[c]} onClick={() => (patch(l.id, { color: c }), setPicking(null))} />
                     ))}
@@ -136,22 +137,22 @@ export function LabelsDialog({ book, onSave, onClose }: { book: Book; onSave: (l
                 autoFocus={fresh === l.id}
                 dir="auto"
                 value={l.name}
-                placeholder="שם התווית, למשל: נועה מספרת"
-                aria-label="שם התווית"
+                placeholder={tx('שם התווית, למשל: נועה מספרת')}
+                aria-label={tx('שם התווית')}
                 onChange={(e) => patch(l.id, { name: e.target.value })}
               />
-              <small className="lused">{used(l.id) === 1 ? 'פרק אחד' : used(l.id) ? `${used(l.id)} פרקים` : ''}</small>
-              <button type="button" className="ib icon" title="למעלה ברשימה" aria-label="למעלה" disabled={i === 0} onClick={() => move(i, -1)}>
+              <small className="lused">{used(l.id) === 1 ? tx('פרק אחד') : used(l.id) ? tx('{0} פרקים', used(l.id)) : ''}</small>
+              <button type="button" className="ib icon" title={tx('למעלה ברשימה')} aria-label={tx('למעלה')} disabled={i === 0} onClick={() => move(i, -1)}>
                 <Icon name="up" />
               </button>
-              <button type="button" className="ib icon" title="למטה ברשימה" aria-label="למטה" disabled={i === list.length - 1} onClick={() => move(i, 1)}>
+              <button type="button" className="ib icon" title={tx('למטה ברשימה')} aria-label={tx('למטה')} disabled={i === list.length - 1} onClick={() => move(i, 1)}>
                 <Icon name="down" />
               </button>
               <button
                 type="button"
                 className="ib icon"
-                title={used(l.id) ? `מחיקת התווית (היא תוסר מ-${used(l.id)} פרקים)` : 'מחיקת התווית'}
-                aria-label="מחיקת התווית"
+                title={used(l.id) ? tx('מחיקת התווית (היא תוסר מ-{0} פרקים)', used(l.id)) : tx('מחיקת התווית')}
+                aria-label={tx('מחיקת התווית')}
                 onClick={() => setList((x) => x.filter((y) => y.id !== l.id))}
               >
                 <Icon name="trash" />
@@ -160,14 +161,14 @@ export function LabelsDialog({ book, onSave, onClose }: { book: Book; onSave: (l
           ))}
         </div>
         <button type="button" className="btn ghost ladd" onClick={add}>
-          <Icon name="plus" /> תווית חדשה
+          <Icon name="plus" /> {tx('תווית חדשה')}
         </button>
         <div className="actions">
           <button type="button" className="btn ghost" onClick={onClose}>
-            ביטול
+            {tx('ביטול')}
           </button>
           <button type="submit" className="btn">
-            שמירה
+            {tx('שמירה')}
           </button>
         </div>
       </form>

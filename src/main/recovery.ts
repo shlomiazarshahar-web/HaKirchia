@@ -1,6 +1,7 @@
 // Feature 41: crash recovery (see shared/recovery.ts). The files live in the app's own folder on
 // this computer (AppData), one small JSON file per document with unsaved typing.
 
+import { tx } from '../shared/i18n'
 import { app, dialog, type BrowserWindow } from 'electron'
 import { promises as fs, existsSync } from 'fs'
 import { join } from 'path'
@@ -82,24 +83,24 @@ async function target(e: RecoveryEntry): Promise<Target> {
   if (e.kind === 'exercise') {
     const w = await workshop.openWorkshop()
     const ex = w.exercises.find((x) => x.id === e.id)
-    if (!ex) throw new Error('התרגיל נמחק מהסדנה')
-    return { bookTitle: 'סדנה', title: ex.title, disk: (await workshop.loadExercise(e.id)).doc }
+    if (!ex) throw new Error(tx('התרגיל נמחק מהסדנה'))
+    return { bookTitle: tx('סדנה'), title: ex.title, disk: (await workshop.loadExercise(e.id)).doc }
   }
-  if (!project.isBookFolder(e.bookPath)) throw new Error('תיקיית הספר לא נמצאה כרגע (אולי הכונן לא מחובר, או שהספר הועבר)')
+  if (!project.isBookFolder(e.bookPath)) throw new Error(tx('תיקיית הספר לא נמצאה כרגע (אולי הכונן לא מחובר, או שהספר הועבר)'))
   const book = await project.openBook(e.bookPath)
   if (e.kind === 'chapter') {
     const ch = book.chapters.find((c) => c.id === e.id)
-    if (!ch) throw new Error('הפרק נמחק מהספר')
+    if (!ch) throw new Error(tx('הפרק נמחק מהספר'))
     return { bookTitle: book.title, title: ch.title, disk: (await project.loadChapter(e.bookPath, e.id)).doc }
   }
   if (e.kind === 'alt') {
     const a = book.alts.find((x) => x.id === e.id)
     const ch = a && book.chapters.find((c) => c.id === a.chapterId)
-    if (!a || !ch) throw new Error('הטיוטה החלופית נמחקה')
+    if (!a || !ch) throw new Error(tx('הטיוטה החלופית נמחקה'))
     return { bookTitle: book.title, title: `${ch.title}: ${a.name}`, disk: (await project.loadAlt(e.bookPath, e.id)).doc }
   }
   const m = book.materials.find((x) => x.id === e.id)
-  if (!m) throw new Error('דף הרקע נמחק')
+  if (!m) throw new Error(tx('דף הרקע נמחק'))
   return { bookTitle: book.title, title: m.name, disk: (await project.loadMaterial(e.bookPath, e.id)).doc }
 }
 
@@ -178,12 +179,12 @@ export async function saveEntryAs(win: BrowserWindow, key: string, name: string)
   const e = await find(key)
   if (!e) return null
   const res = await dialog.showSaveDialog(win, {
-    title: 'שמירת הטקסט ששוחזר כקובץ Word',
-    defaultPath: join(app.getPath('documents'), `${project.safeName(name || 'טקסט ששוחזר')} (שוחזר).docx`),
+    title: tx('שמירת הטקסט ששוחזר כקובץ Word'),
+    defaultPath: join(app.getPath('documents'), `${project.safeName(name || tx('טקסט ששוחזר'))} (שוחזר).docx`),
     filters: [{ name: 'Word', extensions: ['docx'] }]
   })
   if (res.canceled || !res.filePath) return null
-  await fs.writeFile(res.filePath, await docToDocx(e.doc, name || 'טקסט ששוחזר'))
+  await fs.writeFile(res.filePath, await docToDocx(e.doc, name || tx('טקסט ששוחזר')))
   await clearFile(key)
   return res.filePath
 }

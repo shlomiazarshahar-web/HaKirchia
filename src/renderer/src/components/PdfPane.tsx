@@ -6,6 +6,7 @@
 // Which paragraphs belong to the chapter is set right here: click a paragraph of the PDF and press
 // "כאן מתחיל הפרק" / "כאן נגמר הפרק". The paragraphs are then counted for the progress (feature 28).
 
+import { tx } from '@shared/i18n'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { TextLayer } from 'pdfjs-dist'
 import type { Editor } from '@tiptap/react'
@@ -64,7 +65,7 @@ export function PdfPane({ book, chapter, onBook, onError, onNotice, onNeedTransl
   const save = async (next: ChapterSource | null) => {
     if (!chapter) return
     const r = await api.setSource(book.path, chapter.id, next)
-    if (!r.ok || !r.value) return onError(r.error ?? 'השמירה נכשלה')
+    if (!r.ok || !r.value) return onError(r.error ?? tx('השמירה נכשלה'))
     onBook(r.value)
   }
 
@@ -86,7 +87,7 @@ export function PdfPane({ book, chapter, onBook, onError, onNotice, onNeedTransl
   const addFile = async () => {
     setBusyAdd(true)
     const r = await api.addSourcePdf(book.path).finally(() => setBusyAdd(false))
-    if (!r.ok) return onError(r.error ?? 'לא ניתן להוסיף את הקובץ')
+    if (!r.ok) return onError(r.error ?? tx('לא ניתן להוסיף את הקובץ'))
     if (!r.value) return
     await refreshFiles()
     link(r.value)
@@ -97,7 +98,7 @@ export function PdfPane({ book, chapter, onBook, onError, onNotice, onNeedTransl
       <div className="pdfpane">
         <div className="pdf-empty">
           <Icon name="pdf" size={28} />
-          <p>חלון המקור מציג את ה־PDF של הפרק שנמצא בחלון הפעיל. פתחו פרק באחד החלונות כדי להתחיל.</p>
+          <p>{tx('חלון המקור מציג את ה־PDF של הפרק שנמצא בחלון הפעיל. פתחו פרק באחד החלונות כדי להתחיל.')}</p>
         </div>
       </div>
     )
@@ -109,7 +110,7 @@ export function PdfPane({ book, chapter, onBook, onError, onNotice, onNeedTransl
         <div className="pdf-empty">
           <Icon name="pdf" size={28} />
           <p>
-            לפרק <b>{chapter.title}</b> עוד לא נבחר מקור. בוחרים את הספר המקורי (PDF, ePub או Word), וההעתק שלו נשמר בתיקיית הספר (בתיקייה "מקור"). ePub ו־Word הופכים ל־PDF פעם אחת, כשמוסיפים אותם.
+            {tx('לפרק')} <b>{chapter.title}</b> {tx('עוד לא נבחר מקור. בוחרים את הספר המקורי (PDF, ePub או Word), וההעתק שלו נשמר בתיקיית הספר (בתיקייה "מקור"). ePub ו־Word הופכים ל־PDF פעם אחת, כשמוסיפים אותם.')}
           </p>
           {files && files.length > 0 && (
             <div className="pdf-files">
@@ -123,7 +124,7 @@ export function PdfPane({ book, chapter, onBook, onError, onNotice, onNeedTransl
           )}
           <button className="btn" disabled={busyAdd} onClick={() => void addFile()}>
             <Icon name="plus" />
-            {busyAdd ? 'מכין את הקובץ…' : files && files.length ? 'קובץ מקור אחר…' : 'בחירת קובץ מקור…'}
+            {busyAdd ? tx('מכין את הקובץ…') : files && files.length ? tx('קובץ מקור אחר…') : tx('בחירת קובץ מקור…')}
           </button>
         </div>
       </div>
@@ -263,7 +264,7 @@ function PdfReader({ book, chapter, src, files, onSave, onBook, onLink, onAddFil
     if (suggestion.end >= 0) next.end = paras[suggestion.end].ref
     else delete next.end
     void onSave(next)
-    onNotice(`גבולות הפרק נקבעו: מ"${opening(paras[suggestion.start].text)}"${suggestion.end >= 0 ? ` עד "${opening(paras[suggestion.end].text)}"` : ' עד סוף הקובץ'}`)
+    onNotice(tx('גבולות הפרק נקבעו: מ"{0}"{1}', opening(paras[suggestion.start].text), suggestion.end >= 0 ? tx(' עד "{0}"', opening(paras[suggestion.end].text)) : tx(' עד סוף הקובץ')))
   }
   // The whole book by its original: one chapter file per chapter found in the PDF
   const [splitOpen, setSplitOpen] = useState(false)
@@ -281,13 +282,13 @@ function PdfReader({ book, chapter, src, files, onSave, onBook, onLink, onAddFil
     const reuse = chapterParas <= 1 && src.pdf ? chapter.id : undefined
     await flushAll()
     const r = await api.splitBySource(book.path, src.pdf, items, reuse)
-    if (!r.ok || !r.value) return onError(r.error ?? 'יצירת הפרקים נכשלה')
+    if (!r.ok || !r.value) return onError(r.error ?? tx('יצירת הפרקים נכשלה'))
     onBook(r.value)
     if (reuse) notifyDiskChange(book.path, reuse)
     void loadParagraphCounts(book.path)
     setSplitOpen(false)
     const made = items.length - (reuse ? 1 : 0)
-    onNotice(`${made === 1 ? 'נוצר פרק חדש אחד' : `נוצרו ${made} פרקים חדשים`}${reuse ? ` (והפרק "${chapter.title}" הפך לראשון)` : ''}, כל אחד מקושר לחלק שלו במקור ועם מעברי הסצנה שלו`)
+    onNotice(tx('{0}{1}, כל אחד מקושר לחלק שלו במקור ועם מעברי הסצנה שלו', made === 1 ? tx('נוצר פרק חדש אחד') : tx('נוצרו {0} פרקים חדשים', made), reuse ? tx(' (והפרק "{0}" הפך לראשון)', chapter.title) : ''))
     if (r.notice) onNotice(r.notice)
   }
 
@@ -514,14 +515,14 @@ function PdfReader({ book, chapter, src, files, onSave, onBook, onLink, onAddFil
     const next: ChapterSource = { ...src, start: paras[i].ref }
     if (next.end && to >= 0 && i > to) delete next.end
     void onSave(next)
-    onNotice(`הפרק מתחיל ב: "${opening(paras[i].text)}"`)
+    onNotice(tx('הפרק מתחיל ב: "{0}"', opening(paras[i].text)))
   }
   const setEnd = () => {
     const i = target()
     if (i === null || !paras?.[i]) return
-    if (i < from) return onError('סוף הפרק לא יכול להיות לפני תחילתו')
+    if (i < from) return onError(tx('סוף הפרק לא יכול להיות לפני תחילתו'))
     void onSave({ ...src, end: paras[i].ref })
-    onNotice(`הפרק נגמר ב: "${opening(paras[i].text)}"`)
+    onNotice(tx('הפרק נגמר ב: "{0}"', opening(paras[i].text)))
   }
 
   // translation memory (feature 46): a phrase marked in the original, looked up among earlier translations
@@ -529,7 +530,7 @@ function PdfReader({ book, chapter, src, files, onSave, onBook, onLink, onAddFil
   const lookUp = () => {
     const sel = window.getSelection()
     const text = sel && !sel.isCollapsed && view.current?.contains(sel.anchorNode) ? sel.toString().replace(/\s+/g, ' ').trim() : ''
-    if (!text) return onNotice('סמנו ביטוי ב־PDF, ואז "בזיכרון" מראה איך תרגמתם אותו קודם')
+    if (!text) return onNotice(tx('סמנו ביטוי ב־PDF, ואז "בזיכרון" מראה איך תרגמתם אותו קודם'))
     setTmQuery(text)
   }
 
@@ -541,7 +542,7 @@ function PdfReader({ book, chapter, src, files, onSave, onBook, onLink, onAddFil
       const i = target()
       text = i !== null && paras?.[i] ? paras[i].text : ''
     }
-    if (!text.trim()) return onNotice('סמנו טקסט ב־PDF או לחצו על פסקה, ואז "לתרגום"')
+    if (!text.trim()) return onNotice(tx('סמנו טקסט ב־PDF או לחצו על פסקה, ואז "לתרגום"'))
     if (!sendToTranslate(text)) onNeedTranslatePane()
   }
 
@@ -556,8 +557,8 @@ function PdfReader({ book, chapter, src, files, onSave, onBook, onLink, onAddFil
     <div className="pdf-bar">
       <select
         className="ppick"
-        aria-label="קובץ המקור"
-        title="קובץ המקור של הפרק"
+        aria-label={tx('קובץ המקור')}
+        title={tx('קובץ המקור של הפרק')}
         value={src.pdf}
         onChange={(e) => {
           const v = e.target.value
@@ -571,34 +572,34 @@ function PdfReader({ book, chapter, src, files, onSave, onBook, onLink, onAddFil
             {f}
           </option>
         ))}
-        <option value="+">קובץ מקור אחר (PDF, ePub, Word)…</option>
-        <option value="-">ניתוק הפרק מהמקור</option>
+        <option value="+">{tx('קובץ מקור אחר (PDF, ePub, Word)…')}</option>
+        <option value="-">{tx('ניתוק הפרק מהמקור')}</option>
       </select>
       {pdf && (
         <small className="pstat">
-          עמ' {page} מתוך {pdf.doc.numPages}
+          {tx('עמ\' {0} מתוך {1}', page, pdf.doc.numPages)}
         </small>
       )}
       <span className="grow" />
       <button
         className={`ib${synced ? ' on' : ''}`}
         aria-pressed={synced}
-        title="גלילה מסונכרנת לפי פסקאות: הפסקה שבראש הפרק מביאה את בת הזוג שלה במקור"
+        title={tx('גלילה מסונכרנת לפי פסקאות: הפסקה שבראש הפרק מביאה את בת הזוג שלה במקור')}
         onClick={() => {
           setSynced(!synced)
           writePref(SYNC_KEY, synced ? '0' : '1')
         }}
       >
         <Icon name="link" />
-        <span className="lbl2">{synced ? 'מסונכרן' : 'לא מסונכרן'}</span>
+        <span className="lbl2">{synced ? tx('מסונכרן') : tx('לא מסונכרן')}</span>
       </button>
-      <button className="ib" title="איך תרגמתם קודם את הביטוי המסומן ב־PDF (זיכרון תרגום)" onMouseDown={(e) => e.preventDefault()} onClick={lookUp}>
+      <button className="ib" title={tx('איך תרגמתם קודם את הביטוי המסומן ב־PDF (זיכרון תרגום)')} onMouseDown={(e) => e.preventDefault()} onClick={lookUp}>
         <Icon name="history" />
-        <span className="lbl2">בזיכרון</span>
+        <span className="lbl2">{tx('בזיכרון')}</span>
       </button>
-      <button className="ib" title="שליחת הטקסט המסומן (או הפסקה שנבחרה) לגוגל תרגום (Ctrl+Shift+T)" onClick={send}>
+      <button className="ib" title={tx('שליחת הטקסט המסומן (או הפסקה שנבחרה) לגוגל תרגום (Ctrl+Shift+T)')} onClick={send}>
         <Icon name="send" />
-        <span className="lbl2">לתרגום</span>
+        <span className="lbl2">{tx('לתרגום')}</span>
       </button>
     </div>
   )
@@ -607,50 +608,50 @@ function PdfReader({ book, chapter, src, files, onSave, onBook, onLink, onAddFil
     <div className="pdfpane">
       {head}
       <div className="pdf-bar sub">
-        <button className="ib" title="הפסקה שנבחרה (לחיצה על פסקה ב־PDF), או זו שבראש החלון, היא תחילת הפרק" onClick={setStart} disabled={!paras?.length}>
+        <button className="ib" title={tx('הפסקה שנבחרה (לחיצה על פסקה ב־PDF), או זו שבראש החלון, היא תחילת הפרק')} onClick={setStart} disabled={!paras?.length}>
           <Icon name="start" />
-          כאן מתחיל הפרק
+          {tx('כאן מתחיל הפרק')}
         </button>
-        <button className="ib" title="הפסקה שנבחרה, או זו שבראש החלון, היא הפסקה האחרונה של הפרק" onClick={setEnd} disabled={!paras?.length}>
+        <button className="ib" title={tx('הפסקה שנבחרה, או זו שבראש החלון, היא הפסקה האחרונה של הפרק')} onClick={setEnd} disabled={!paras?.length}>
           <Icon name="end" />
-          כאן נגמר הפרק
+          {tx('כאן נגמר הפרק')}
         </button>
-        <button className="ib" title="מראה אילו פרקים זוהו ב־PDF ומאפשר לבחור ולתקן, ואז ליצור מסמך לכל פרק" onClick={() => setSplitOpen(true)} disabled={!paras?.length}>
+        <button className="ib" title={tx('מראה אילו פרקים זוהו ב־PDF ומאפשר לבחור ולתקן, ואז ליצור מסמך לכל פרק')} onClick={() => setSplitOpen(true)} disabled={!paras?.length}>
           <Icon name="part-plus" />
-          זיהוי פרקים
+          {tx('זיהוי פרקים')}
         </button>
         <span className="grow" />
         {scenesHere > 0 && (
-          <small className="pstat" title="מעברי סצנה שזוהו במקור בתוך הפרק: שורת כוכביות, כוכבית אחת או קישוט קטן בין פסקאות">
-            {scenesHere} מעברי סצנה
+          <small className="pstat" title={tx('מעברי סצנה שזוהו במקור בתוך הפרק: שורת כוכביות, כוכבית אחת או קישוט קטן בין פסקאות')}>
+            {tx('{0} מעברי סצנה', scenesHere)}
           </small>
         )}
         {progress ? (
-          <small className="pdf-progress" title="כמה פסקאות של הפרק המקורי כבר יש בתרגום (נתון בלבד)">
+          <small className="pdf-progress" title={tx('כמה פסקאות של הפרק המקורי כבר יש בתרגום (נתון בלבד)')}>
             <i style={{ width: `${progress.percent}%` }} />
             <span>
-              {progress.done}/{progress.total} פסקאות · {progress.percent}%
+              {tx('{0}/{1} פסקאות · {2}%', progress.done, progress.total, progress.percent)}
             </span>
           </small>
         ) : !paras ? (
-          <small className="pstat">קורא את הפסקאות…</small>
+          <small className="pstat">{tx('קורא את הפסקאות…')}</small>
         ) : null}
-        <button className="ib icon" title="הקטנה" aria-label="הקטנת ה־PDF" onClick={() => setZoomKept(zoom - 0.1)}>
+        <button className="ib icon" title={tx('הקטנה')} aria-label={tx('הקטנת ה־PDF')} onClick={() => setZoomKept(zoom - 0.1)}>
           <Icon name="minus" />
         </button>
-        <button className="ib icon" title="הגדלה" aria-label="הגדלת ה־PDF" onClick={() => setZoomKept(zoom + 0.1)}>
+        <button className="ib icon" title={tx('הגדלה')} aria-label={tx('הגדלת ה־PDF')} onClick={() => setZoomKept(zoom + 0.1)}>
           <Icon name="plus" />
         </button>
       </div>
       {offerSplit && (
         <div className="pdf-suggest" role="status">
           <span>
-            זוהו ב־PDF <b>{plan.length} פרקים</b>. אפשר ליצור מסמך לכל פרק, מקושר לחלק שלו במקור ועם מעברי הסצנה שלו.
+            {tx('זוהו ב־PDF')} <b>{tx('{0} פרקים', plan.length)}</b>{tx('. אפשר ליצור מסמך לכל פרק, מקושר לחלק שלו במקור ועם מעברי הסצנה שלו.')}
           </span>
           <button className="btn" onClick={() => setSplitOpen(true)}>
-            חלוקה לפרקים…
+            {tx('חלוקה לפרקים…')}
           </button>
-          <button className="ib icon" aria-label="לא עכשיו" title="לא עכשיו" onClick={dismissSplit}>
+          <button className="ib icon" aria-label={tx('לא עכשיו')} title={tx('לא עכשיו')} onClick={dismissSplit}>
             <Icon name="close" />
           </button>
         </div>
@@ -670,29 +671,29 @@ function PdfReader({ book, chapter, src, files, onSave, onBook, onLink, onAddFil
       {!offerSplit && suggestion && !dismissed.includes(sgKey) && paras && (
         <div className="pdf-suggest" role="status">
           <span>
-            נראה שהפרק מתחיל ב<b>"{opening(paras[suggestion.start].text)}"</b> (עמ' {paras[suggestion.start].boxes[0].page})
+            {tx('נראה שהפרק מתחיל ב')}<b>"{opening(paras[suggestion.start].text)}"</b> {tx('(עמ\' {0})', paras[suggestion.start].boxes[0].page)}
             {suggestion.end >= 0 ? (
               <>
-                {' '}ונגמר לפני <b>"{opening(paras[suggestion.end + 1].text)}"</b> (עמ' {paras[suggestion.end + 1].boxes[0].page})
+                {tx('{0}ונגמר לפני', ' ')} <b>"{opening(paras[suggestion.end + 1].text)}"</b> {tx('(עמ\' {0})', paras[suggestion.end + 1].boxes[0].page)}
               </>
             ) : (
-              ' וממשיך עד סוף הקובץ'
+              tx(' וממשיך עד סוף הקובץ')
             )}
           </span>
           <button className="btn" onClick={applySuggestion}>
-            לקבוע כך
+            {tx('לקבוע כך')}
           </button>
           <button className="ib" onClick={() => scrollToPara(suggestion.start)}>
-            להראות
+            {tx('להראות')}
           </button>
-          <button className="ib icon" aria-label="לא עכשיו" title="לא עכשיו" onClick={dismiss}>
+          <button className="ib icon" aria-label={tx('לא עכשיו')} title={tx('לא עכשיו')} onClick={dismiss}>
             <Icon name="close" />
           </button>
         </div>
       )}
       <div className="pdfview" ref={view} dir="ltr" onScroll={onPdfScroll}>
-        {failed && <div className="pdf-empty">לא ניתן לפתוח את הקובץ: {failed}</div>}
-        {!pdf && !failed && <div className="pdf-empty">פותח את הקובץ…</div>}
+        {failed && <div className="pdf-empty">{tx('לא ניתן לפתוח את הקובץ: {0}', failed)}</div>}
+        {!pdf && !failed && <div className="pdf-empty">{tx('פותח את הקובץ…')}</div>}
         {pdf &&
           pdf.sizes.map((s, k) => {
             const n = k + 1
@@ -721,9 +722,9 @@ function PdfReader({ book, chapter, src, files, onSave, onBook, onLink, onAddFil
                   const cls = ['sp', inside ? 'in' : 'out', hover === b.i ? 'pair' : '', picked === b.i ? 'picked' : '', b.i === reached && inside ? 'here' : ''].filter(Boolean).join(' ')
                   return (
                     <div key={`${b.i}-${b.y}`} className={cls} style={{ left: b.x * scale - 4, top: b.y * scale - 2, width: b.w * scale + 8, height: b.h * scale + 4 }}>
-                      {b.i === from && b.k === 0 && <span className="sp-flag start" title="כאן מתחיל הפרק">התחלה</span>}
-                      {b.i === to && b.last && src.end && <span className="sp-flag end" title="כאן נגמר הפרק">סוף</span>}
-                      {b.i === reached && inside && b.k === 0 && <span className="sp-flag here" title="התרגום הגיע עד כאן">עד כאן</span>}
+                      {b.i === from && b.k === 0 && <span className="sp-flag start" title={tx('כאן מתחיל הפרק')}>{tx('התחלה')}</span>}
+                      {b.i === to && b.last && src.end && <span className="sp-flag end" title={tx('כאן נגמר הפרק')}>{tx('סוף')}</span>}
+                      {b.i === reached && inside && b.k === 0 && <span className="sp-flag here" title={tx('התרגום הגיע עד כאן')}>{tx('עד כאן')}</span>}
                     </div>
                   )
                 })}
@@ -736,21 +737,21 @@ function PdfReader({ book, chapter, src, files, onSave, onBook, onLink, onAddFil
                         key={`ch${i}`}
                         className="sp-guess"
                         style={{ left: 4, top: b.y * scale - 2 }}
-                        title="נראה כמו תחילת פרק. לחיצה בוחרת את הפסקה, ואז אפשר ללחוץ &quot;כאן מתחיל הפרק&quot;"
+                        title={tx('נראה כמו תחילת פרק. לחיצה בוחרת את הפסקה, ואז אפשר ללחוץ "כאן מתחיל הפרק"')}
                         onClick={(e) => {
                           e.stopPropagation()
                           setPicked(i)
                         }}
                       >
-                        פרק?
+                        {tx('פרק?')}
                       </button>
                     )
                   })}
                 {scenes
                   .filter((m) => m.page === n)
                   .map((m) => (
-                    <div key={`sc${m.y}`} className="sp-scene" style={{ top: m.y * scale }} title={m.kind === 'image' ? 'מעבר סצנה (קישוט בין פסקאות)' : 'מעבר סצנה'}>
-                      <span>סצנה</span>
+                    <div key={`sc${m.y}`} className="sp-scene" style={{ top: m.y * scale }} title={m.kind === 'image' ? tx('מעבר סצנה (קישוט בין פסקאות)') : tx('מעבר סצנה')}>
+                      <span>{tx('סצנה')}</span>
                     </div>
                   ))}
               </div>
@@ -859,7 +860,7 @@ interface SplitProps {
 }
 
 type RowMode = 'new' | 'cont' | 'skip'
-const MODE_LABEL: Record<RowMode, string> = { new: 'פרק חדש', cont: 'לא כותרת', skip: 'לא לתרגם' }
+const MODE_LABEL: Record<RowMode, string> = { new: tx('פרק חדש'), cont: tx('לא כותרת'), skip: tx('לא לתרגם') }
 
 /** The chapters as the rows say: each "new" or "skip" row starts a range up to the next one */
 function planFromRows(paras: SourcePara[], rows: { i: number; mode: RowMode }[], scenes: SceneMark[]) {
@@ -896,62 +897,60 @@ function SplitDialog({ structure, scenes, picked, imagesReady, reuseTitle, onCan
   const found = structure.chapters.length
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <div className="dialog split" role="dialog" aria-label="זיהוי פרקים במקור" onKeyDown={(e) => e.key === 'Escape' && onCancel()}>
-        <h2>זיהוי פרקים במקור</h2>
+      <div className="dialog split" role="dialog" aria-label={tx('זיהוי פרקים במקור')} onKeyDown={(e) => e.key === 'Escape' && onCancel()}>
+        <h2>{tx('זיהוי פרקים במקור')}</h2>
         <p>
-          {found >= 2 ? `זוהו ${found} פרקים.` : found === 1 ? 'זוהה רק פרק אחד בוודאות.' : 'לא זוהו פרקים בוודאות.'} ברשימה גם שורות קצרות שאולי הן כותרות: בוחרים לכל אחת אם היא מתחילה פרק חדש. לכל פרק נוצר מסמך משלו, מקושר לחלק שלו ב־PDF, עם שורת * * * בכל מעבר סצנה.
-          {reuseTitle ? ` הפרק הריק "${reuseTitle}" יהיה הראשון.` : ' הפרקים מתווספים בסוף הספר.'} חלק שמסומן "לא לתרגם" (למשל תודות) לא מקושר לאף פרק.
+          {tx('{0} ברשימה גם שורות קצרות שאולי הן כותרות: בוחרים לכל אחת אם היא מתחילה פרק חדש. לכל פרק נוצר מסמך משלו, מקושר לחלק שלו ב־PDF, עם שורת * * * בכל מעבר סצנה.{1} חלק שמסומן "לא לתרגם" (למשל תודות) לא מקושר לאף פרק.', found >= 2 ? tx('זוהו {0} פרקים.', found) : found === 1 ? tx('זוהה רק פרק אחד בוודאות.') : tx('לא זוהו פרקים בוודאות.'), reuseTitle ? tx(' הפרק הריק "{0}" יהיה הראשון.', reuseTitle) : tx(' הפרקים מתווספים בסוף הספר.'))}
         </p>
         <div className="split-list">
-          {rows.length === 0 && <p className="split-empty">לא נמצאו שורות שנראות כמו כותרות. לוחצים על הכותרת של פרק ב־PDF ואז על "להוסיף".</p>}
+          {rows.length === 0 && <p className="split-empty">{tx('לא נמצאו שורות שנראות כמו כותרות. לוחצים על הכותרת של פרק ב־PDF ואז על "להוסיף".')}</p>}
           {rows.map((r) => {
             const it = byStart.get(r.i)
             const n = it && it.mode === 'new' ? made.indexOf(it) + 1 : 0
             return (
               <div key={r.i} className={`split-row ${r.mode}`}>
-                <select value={r.mode} aria-label="מה השורה הזאת" onChange={(e) => setMode(r.i, e.target.value as RowMode)}>
+                <select value={r.mode} aria-label={tx('מה השורה הזאת')} onChange={(e) => setMode(r.i, e.target.value as RowMode)}>
                   {(['new', 'cont', 'skip'] as RowMode[]).map((m) => (
                     <option key={m} value={m}>
                       {MODE_LABEL[m]}
                     </option>
                   ))}
                 </select>
-                <b>{n ? `פרק ${n}` : r.mode === 'skip' ? 'בלי מסמך' : ''}</b>
+                <b>{n ? tx('פרק {0}', n) : r.mode === 'skip' ? tx('בלי מסמך') : ''}</b>
                 <span className="split-h" dir="auto" title={paras[r.i].text}>
                   {paras[r.i].text}
                 </span>
                 <small>
-                  עמ׳ {paras[r.i].boxes[0].page}
-                  {it ? ` · ${it.to - it.from + 1} פסקאות${it.scenes ? ` · ${it.scenes} מעברי סצנה` : ''}` : ''}
+                  {tx('עמ׳ {0}{1}', paras[r.i].boxes[0].page, it ? tx(' · {0} פסקאות{1}', it.to - it.from + 1, it.scenes ? tx(' · {0} מעברי סצנה', it.scenes) : '') : '')}
                 </small>
                 <button type="button" className="ib" onClick={() => onShow(r.i)}>
-                  להראות
+                  {tx('להראות')}
                 </button>
               </div>
             )
           })}
         </div>
         <div className="split-add">
-          <button className="ib" onClick={add} disabled={!canAdd} title="כותרת שחסרה ברשימה: סוגרים את החלון, לוחצים עליה ב־PDF, ופותחים שוב את זיהוי הפרקים">
+          <button className="ib" onClick={add} disabled={!canAdd} title={tx('כותרת שחסרה ברשימה: סוגרים את החלון, לוחצים עליה ב־PDF, ופותחים שוב את זיהוי הפרקים')}>
             <Icon name="plus" />
-            {canAdd ? `להוסיף כתחילת פרק: "${paras[picked!].text.split(/\s+/).slice(0, 6).join(' ')}"` : 'כותרת חסרה? לוחצים עליה ב־PDF ופותחים שוב את החלון'}
+            {canAdd ? tx('להוסיף כתחילת פרק: "{0}"', paras[picked!].text.split(/\s+/).slice(0, 6).join(' ')) : tx('כותרת חסרה? לוחצים עליה ב־PDF ופותחים שוב את החלון')}
           </button>
         </div>
-        {!imagesReady && <p className="lp-note">עדיין מחפש קישוטים שמסמנים מעברי סצנה…</p>}
+        {!imagesReady && <p className="lp-note">{tx('עדיין מחפש קישוטים שמסמנים מעברי סצנה…')}</p>}
         <div className="actions">
           <button className="btn ghost" onClick={onCancel}>
-            ביטול
+            {tx('ביטול')}
           </button>
           <button
             className="btn"
             disabled={!made.length || busy || !imagesReady}
             onClick={async () => {
               setBusy(true)
-              await onCreate(made.map(({ from: _f, to: _t, page: _p, mode: _m, ...item }, n) => ({ ...item, title: `פרק ${n + 1}` })))
+              await onCreate(made.map(({ from: _f, to: _t, page: _p, mode: _m, ...item }, n) => ({ ...item, title: tx('פרק {0}', n + 1) })))
               setBusy(false)
             }}
           >
-            {busy ? 'יוצר…' : made.length === 1 ? 'יצירת פרק אחד' : `יצירת ${made.length} פרקים`}
+            {busy ? tx('יוצר…') : made.length === 1 ? tx('יצירת פרק אחד') : tx('יצירת {0} פרקים', made.length)}
           </button>
         </div>
       </div>

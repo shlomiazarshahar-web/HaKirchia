@@ -1,8 +1,13 @@
+import { tx, intlLocale, getLocale } from '@shared/i18n'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { RecentBook } from '@shared/types'
 import { Icon } from './Icons'
 import { RenameField } from './Binder'
-import wordmark from '../assets/wordmark.svg'
+import wordmarkHe from '../assets/wordmark.svg'
+import wordmarkEn from '../assets/wordmark-en.svg'
+import wordmarkRu from '../assets/wordmark-ru.svg'
+// feature 39: the logo follows the interface language
+const wordmark = { he: wordmarkHe, en: wordmarkEn, ru: wordmarkRu }[getLocale()]
 import { UpdateStatus } from './Update'
 
 const COVER_COLORS = ['#0F3B33', '#6B2E3A', '#2D3F63', '#5A4A2A', '#3E2F57', '#2F5A4E']
@@ -16,12 +21,12 @@ function coverColor(path: string): string {
 function when(ts: number): string {
   const d = new Date(ts)
   const today = new Date()
-  const time = d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })
-  if (d.toDateString() === today.toDateString()) return `נפתח היום ב־${time}`
+  const time = d.toLocaleTimeString(intlLocale(), { hour: '2-digit', minute: '2-digit' })
+  if (d.toDateString() === today.toDateString()) return tx('נפתח היום ב־{0}', time)
   const y = new Date(today)
   y.setDate(today.getDate() - 1)
-  if (d.toDateString() === y.toDateString()) return 'נפתח אתמול'
-  return `נפתח ב־${d.getDate()}.${d.getMonth() + 1}`
+  if (d.toDateString() === y.toDateString()) return tx('נפתח אתמול')
+  return tx('נפתח ב־{0}.{1}', d.getDate(), d.getMonth() + 1)
 }
 
 interface Props {
@@ -83,7 +88,7 @@ export function Home({ books, onOpen, onNew, onOpenFolder, onImport, onForget, o
     <div key={b.path} className={`book${b.exists ? '' : ' missing'}${b.archived ? ' archived' : ''}`}>
       <button
         className="book-btn"
-        title={b.exists ? `${b.path}\nקליק ימני: שינוי שם, ארכוב` : `התיקייה לא זמינה במחשב הזה:\n${b.path}\nלחיצה: בחירת המקום שלה במחשב הזה. קליק ימני: עוד אפשרויות`}
+        title={b.exists ? tx('{0}\nקליק ימני: שינוי שם, ארכוב', b.path) : tx('התיקייה לא זמינה במחשב הזה:\n{0}\nלחיצה: בחירת המקום שלה במחשב הזה. קליק ימני: עוד אפשרויות', b.path)}
         onClick={() => (b.exists ? onOpen(b.path) : onRelocate(b.path))}
         onContextMenu={(e) => {
           e.preventDefault()
@@ -96,14 +101,14 @@ export function Home({ books, onOpen, onNew, onOpenFolder, onImport, onForget, o
             <div className="ct">{b.title}</div>
             <div className="band" />
           </div>
-          <div className="cs">{b.chapterCount} פרקים</div>
+          <div className="cs">{tx('{0} פרקים', b.chapterCount)}</div>
         </div>
       </button>
       <div className="meta">
         {renaming === b.path ? (
           <RenameField
             initial={b.title}
-            label="שם הספר"
+            label={tx('שם הספר')}
             onDone={(t) => {
               setRenaming(null)
               if (t && t !== b.title) onRename(b.path, t)
@@ -112,28 +117,28 @@ export function Home({ books, onOpen, onNew, onOpenFolder, onImport, onForget, o
         ) : (
           <b>{b.title}</b>
         )}
-        {b.exists ? when(b.lastOpened) : 'לא זמין במחשב הזה. לחיצה לבחירת המקום'}
+        {b.exists ? when(b.lastOpened) : tx('לא זמין במחשב הזה. לחיצה לבחירת המקום')}
       </div>
     </div>
   )
   return (
     <section className="home">
-      <img className="wordmark" src={wordmark} alt="הַכְּרִיכִיָּה" />
-      <div className="app-version">גרסה {__APP_VERSION__}</div>
+      <img className="wordmark" src={wordmark} alt={tx('הַכְּרִיכִיָּה')} />
+      <div className="app-version">{tx('גרסה')} {__APP_VERSION__}</div>
       <UpdateStatus />
       <div className="hhead">
-        <h2>הספרים שלי</h2>
+        <h2>{tx('הספרים שלי')}</h2>
         <span className="grow" />
-        <button className="btn ghost" title="ספר חדש מקובץ Word ארוך (למשל ספר שהורד מגוגל דוקס), מחולק לפרקים לפי הכותרות" onClick={onImport}>
-          ייבוא כתב יד מ־Word
+        <button className="btn ghost" title={tx('ספר חדש מקובץ Word ארוך (למשל ספר שהורד מגוגל דוקס), מחולק לפרקים לפי הכותרות')} onClick={onImport}>
+          {tx('ייבוא כתב יד מ־Word')}
         </button>
         <button className="btn ghost" onClick={onOpenFolder}>
-          פתיחת תיקיית ספר קיימת
+          {tx('פתיחת תיקיית ספר קיימת')}
         </button>
       </div>
       {books.length === 0 && (
         <div className="welcome">
-          ברוכים הבאים ל<b>הכריכייה</b>. כל ספר הוא תיקייה במחשב, וכל פרק בו הוא קובץ Word נפרד בתוך התיקייה "פרקים". אפשר להתחיל ב<b>ספר חדש</b>.
+          {tx('ברוכים הבאים ל')}<b>{tx('הכריכייה')}</b>{tx('. כל ספר הוא תיקייה במחשב, וכל פרק בו הוא קובץ Word נפרד בתוך התיקייה "פרקים". אפשר להתחיל ב')}<b>{tx('ספר חדש')}</b>.
         </div>
       )}
       <div className="shelf">
@@ -141,10 +146,10 @@ export function Home({ books, onOpen, onNew, onOpenFolder, onImport, onForget, o
         <button className="book new" onClick={onNew}>
           <div className="cover">
             <Icon name="plus" size={28} />
-            <span>ספר חדש</span>
+            <span>{tx('ספר חדש')}</span>
           </div>
           <div className="meta">
-            <b>&nbsp;</b>תיקייה חדשה עם פרק ראשון
+            <b>&nbsp;</b>{tx('תיקייה חדשה עם פרק ראשון')}
           </div>
         </button>
       </div>
@@ -154,7 +159,7 @@ export function Home({ books, onOpen, onNew, onOpenFolder, onImport, onForget, o
             <span className={`chev${archOpen ? '' : ' closed'}`}>
               <Icon name="chev" size={12} />
             </span>
-            ארכיון <span className="count">{archived.length}</span>
+            {tx('ארכיון')} <span className="count">{archived.length}</span>
           </button>
           {archOpen && <div className="shelf">{archived.map(card)}</div>}
         </div>
@@ -163,24 +168,24 @@ export function Home({ books, onOpen, onNew, onOpenFolder, onImport, onForget, o
         <div ref={menuRef} className="menu" role="menu" style={{ position: 'fixed', left: menu.x, top: menu.y, visibility: 'hidden' }} onClick={(e) => e.stopPropagation()}>
           {!menu.book.exists && (
             <button role="menuitem" onClick={() => (setMenu(null), onRelocate(menu.book.path))}>
-              <Icon name="folder" /> בחירת נתיב מחדש (במחשב הזה)…
+              <Icon name="folder" /> {tx('בחירת נתיב מחדש (במחשב הזה)…')}
             </button>
           )}
           {menu.book.exists && (
             <button role="menuitem" onClick={() => (setMenu(null), onOpen(menu.book.path))}>
-              <Icon name="book" /> פתיחה
+              <Icon name="book" /> {tx('פתיחה')}
             </button>
           )}
           {menu.book.exists && (
             <button role="menuitem" onClick={() => (setMenu(null), setRenaming(menu.book.path))}>
-              <Icon name="rename" /> שינוי שם (גם שם התיקייה)
+              <Icon name="rename" /> {tx('שינוי שם (גם שם התיקייה)')}
             </button>
           )}
           <button role="menuitem" onClick={() => (setMenu(null), onArchive(menu.book.path, !menu.book.archived))}>
-            <Icon name="folder" /> {menu.book.archived ? 'החזרה מהארכיון למדף' : 'העברה לארכיון'}
+            <Icon name="folder" /> {menu.book.archived ? tx('החזרה מהארכיון למדף') : tx('העברה לארכיון')}
           </button>
           <button role="menuitem" onClick={() => (setMenu(null), onForget(menu.book.path))}>
-            <Icon name="close" /> הסרה מהרשימה (הקבצים נשארים)
+            <Icon name="close" /> {tx('הסרה מהרשימה (הקבצים נשארים)')}
           </button>
         </div>
       )}

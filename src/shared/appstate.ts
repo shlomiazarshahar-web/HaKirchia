@@ -9,6 +9,7 @@
 //
 // Pure logic only (no disk): the main process reads and writes the file (main/settings.ts).
 
+import { tx } from './i18n'
 import type { PaneLayout } from './panes'
 import type { Settings } from './types'
 
@@ -60,7 +61,7 @@ const strMap = (v: unknown): Record<string, string> => (isObj(v) ? Object.fromEn
 
 /** Reads the file's JSON, keeping only what makes sense. Throws when it is not an app-state file. */
 export function normalizeState(raw: unknown): AppState {
-  if (!isObj(raw) || raw.kind !== 'app-state') throw new Error('זה לא קובץ מצב של הכריכייה')
+  if (!isObj(raw) || raw.kind !== 'app-state') throw new Error(tx('זה לא קובץ מצב של הכריכייה'))
   const s = emptyState()
   s.saved = typeof raw.saved === 'number' ? raw.saved : 0
   s.savedBy = typeof raw.savedBy === 'string' ? raw.savedBy : ''
@@ -73,7 +74,7 @@ export function normalizeState(raw: unknown): AppState {
     seen.add(b.id)
     s.books.push({
       id: b.id,
-      title: typeof b.title === 'string' ? b.title : 'ספר',
+      title: typeof b.title === 'string' ? b.title : tx('ספר'),
       chapterCount: Number(b.chapterCount) || 0,
       lastOpened: Number(b.lastOpened) || 0,
       ...(b.archived ? { archived: true } : {}),

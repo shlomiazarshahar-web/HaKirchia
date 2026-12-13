@@ -1,3 +1,4 @@
+import { tx, intlLocale } from '@shared/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Node as PMDoc } from '@tiptap/pm/model'
 import { EditorState } from '@tiptap/pm/state'
@@ -156,7 +157,7 @@ export function SearchPanel({ book, replace, seed, currentId, onGo, onClose, onC
     }
     const s = await api.saveChapter(book.path, h.id, tr.doc.toJSON() as PMNode)
     if (!s.ok) {
-      onError(s.error ?? 'השמירה נכשלה')
+      onError(s.error ?? tx('השמירה נכשלה'))
       return null
     }
     return { count: list.length, before: r.value.doc }
@@ -198,8 +199,8 @@ export function SearchPanel({ book, replace, seed, currentId, onGo, onClose, onC
     setUndo(count ? { count, chapters: changed } : null)
     setNote(
       count
-        ? `הוחלפו ${count.toLocaleString('he-IL')} מופעים ב־${changed.length} ${changed.length === 1 ? 'פרק' : 'פרקים'}.` + (skipped ? ` ${skipped} פרקים שפתוחים לקריאה בלבד דולגו.` : '')
-        : 'לא הוחלף כלום.'
+        ? tx('הוחלפו {0} מופעים ב־{1} {2}.', count.toLocaleString(intlLocale()), changed.length, changed.length === 1 ? tx('פרק') : tx('פרקים')) + (skipped ? tx(' {0} פרקים שפתוחים לקריאה בלבד דולגו.', skipped) : '')
+        : tx('לא הוחלף כלום.')
     )
     onChanged()
     await search()
@@ -216,10 +217,10 @@ export function SearchPanel({ book, replace, seed, currentId, onGo, onClose, onC
         ed.view.dispatch(ed.state.tr.replaceWith(0, ed.state.doc.content.size, content).setMeta('noDrawer', true))
       } else {
         const s = await api.saveChapter(book.path, c.id, c.before)
-        if (!s.ok) onError(s.error ?? 'השמירה נכשלה')
+        if (!s.ok) onError(s.error ?? tx('השמירה נכשלה'))
       }
     }
-    setNote('ההחלפה בוטלה.')
+    setNote(tx('ההחלפה בוטלה.'))
     setUndo(null)
     onChanged()
     await search()
@@ -230,10 +231,10 @@ export function SearchPanel({ book, replace, seed, currentId, onGo, onClose, onC
   let k = -1
 
   return (
-    <aside className="findpanel" aria-label="חיפוש והחלפה" onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onClose())}>
+    <aside className="findpanel" aria-label={tx('חיפוש והחלפה')} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onClose())}>
       <div className="fp-head">
-        <h3>{showRep ? 'חיפוש והחלפה' : 'חיפוש'}</h3>
-        <button className="ib icon" title="סגירה (Esc)" aria-label="סגירת החיפוש" onClick={onClose}>
+        <h3>{showRep ? tx('חיפוש והחלפה') : tx('חיפוש')}</h3>
+        <button className="ib icon" title={tx('סגירה (Esc)')} aria-label={tx('סגירת החיפוש')} onClick={onClose}>
           <Icon name="close" />
         </button>
       </div>
@@ -245,8 +246,8 @@ export function SearchPanel({ book, replace, seed, currentId, onGo, onClose, onC
             ref={qRef}
             value={query}
             dir="auto"
-            placeholder={onlyChapter ? 'חיפוש בפרק הזה' : 'חיפוש בכל הספר'}
-            aria-label="מה לחפש"
+            placeholder={onlyChapter ? tx('חיפוש בפרק הזה') : tx('חיפוש בכל הספר')}
+            aria-label={tx('מה לחפש')}
             onChange={(e) => {
               setQuery(e.target.value)
               setNote(null)
@@ -265,8 +266,8 @@ export function SearchPanel({ book, replace, seed, currentId, onGo, onClose, onC
             <input
               value={rep}
               dir="auto"
-              placeholder="להחליף ב…"
-              aria-label="להחליף ב"
+              placeholder={tx('להחליף ב…')}
+              aria-label={tx('להחליף ב')}
               onChange={(e) => setRep(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), void replaceOne())}
             />
@@ -275,46 +276,46 @@ export function SearchPanel({ book, replace, seed, currentId, onGo, onClose, onC
       </div>
 
       <div className="fp-opts">
-        <label title="אָב ימצא גם אב, ולהפך">
+        <label title={tx('אָב ימצא גם אב, ולהפך')}>
           <input type="checkbox" checked={opts.ignoreNiqqud} onChange={() => toggle('ignoreNiqqud')} />
-          בלי להתחשב בניקוד
+          {tx('בלי להתחשב בניקוד')}
         </label>
-        <label title="דני לא ימצא את דניאל">
+        <label title={tx('דני לא ימצא את דניאל')}>
           <input type="checkbox" checked={opts.wholeWord} onChange={() => toggle('wholeWord')} />
-          מילה שלמה
+          {tx('מילה שלמה')}
         </label>
         {opts.wholeWord && (
-          <label className="sub" title="דני ימצא גם ודני, לדני, שדני. רק המילה עצמה מוחלפת">
+          <label className="sub" title={tx('דני ימצא גם ודני, לדני, שדני. רק המילה עצמה מוחלפת')}>
             <input type="checkbox" checked={opts.prefixes} onChange={() => toggle('prefixes')} />
-            גם עם ו, ה, ב, כ, ל, מ, ש לפניה
+            {tx('גם עם ו, ה, ב, כ, ל, מ, ש לפניה')}
           </label>
         )}
-        <label title="לאותיות באנגלית: A שונה מ־a">
+        <label title={tx('לאותיות באנגלית: A שונה מ־a')}>
           <input type="checkbox" checked={opts.matchCase} onChange={() => toggle('matchCase')} />
-          אותיות גדולות וקטנות
+          {tx('אותיות גדולות וקטנות')}
         </label>
         {currentId && (
           <label>
             <input type="checkbox" checked={onlyChapter} onChange={() => setOnlyChapter((v) => !v)} />
-            רק בפרק הפתוח
+            {tx('רק בפרק הפתוח')}
           </label>
         )}
       </div>
 
       <div className="fp-bar">
         <span className="fp-count" aria-live="polite">
-          {busy ? 'מחפש…' : hits === null ? '' : total === 0 ? 'לא נמצא' : `${cursor >= 0 ? `${cursor + 1} מתוך ` : ''}${total.toLocaleString('he-IL')} ${total === 1 ? 'מופע' : 'מופעים'}${hits.length > 1 ? ` ב־${hits.length} פרקים` : ''}`}
+          {busy ? tx('מחפש…') : hits === null ? '' : total === 0 ? tx('לא נמצא') : `${cursor >= 0 ? tx('{0} מתוך ', cursor + 1) : ''}${total.toLocaleString(intlLocale())} ${total === 1 ? tx('מופע') : tx('מופעים')}${hits.length > 1 ? tx(' ב־{0} פרקים', hits.length) : ''}`}
         </span>
         <span className="grow" />
-        <button className="ib icon" title="הקודם (Shift+Enter)" aria-label="המופע הקודם" disabled={!total} onClick={() => go(cursor - 1)}>
+        <button className="ib icon" title={tx('הקודם (Shift+Enter)')} aria-label={tx('המופע הקודם')} disabled={!total} onClick={() => go(cursor - 1)}>
           <Icon name="up" />
         </button>
-        <button className="ib icon" title="הבא (Enter)" aria-label="המופע הבא" disabled={!total} onClick={() => go(cursor + 1)}>
+        <button className="ib icon" title={tx('הבא (Enter)')} aria-label={tx('המופע הבא')} disabled={!total} onClick={() => go(cursor + 1)}>
           <Icon name="chev" />
         </button>
         {!showRep && (
-          <button className="ib" title="החלפה (Ctrl+H)" onClick={() => setShowRep(true)}>
-            החלפה…
+          <button className="ib" title={tx('החלפה (Ctrl+H)')} onClick={() => setShowRep(true)}>
+            {tx('החלפה…')}
           </button>
         )}
       </div>
@@ -322,20 +323,20 @@ export function SearchPanel({ book, replace, seed, currentId, onGo, onClose, onC
       {showRep && (
         <div className="fp-actions">
           <button className="btn ghost" disabled={!total || busy} onClick={replaceOne}>
-            החלפה
+            {tx('החלפה')}
           </button>
           <button className="btn" disabled={!total || busy} onClick={replaceAll}>
-            {onlyChapter ? 'החלפת הכול בפרק' : 'החלפת הכול בספר'}
+            {onlyChapter ? tx('החלפת הכול בפרק') : tx('החלפת הכול בספר')}
           </button>
         </div>
       )}
 
       {(note || undo) && (
         <div className="fp-note" role="status">
-          <span>{note ?? `הוחלפו ${undo!.count} מופעים.`}</span>
+          <span>{note ?? tx('הוחלפו {0} מופעים.', undo!.count)}</span>
           {undo && (
             <button className="ib" onClick={takeBack}>
-              ביטול ההחלפה
+              {tx('ביטול ההחלפה')}
             </button>
           )}
         </div>
@@ -351,7 +352,7 @@ export function SearchPanel({ book, replace, seed, currentId, onGo, onClose, onC
               </span>
               <span className="fp-n">{h.matches.length}</span>
             </div>
-            {h.locked && <div className="lp-note">הפרק פתוח לקריאה בלבד, ולא יוחלף בו כלום.</div>}
+            {h.locked && <div className="lp-note">{tx('הפרק פתוח לקריאה בלבד, ולא יוחלף בו כלום.')}</div>}
             {h.matches.map((m) => {
               k++
               if (++shown > SHOW_MAX) return null
@@ -367,8 +368,8 @@ export function SearchPanel({ book, replace, seed, currentId, onGo, onClose, onC
             })}
           </section>
         ))}
-        {total > SHOW_MAX && <div className="lp-note">מוצגים {SHOW_MAX} המופעים הראשונים. "החלפת הכול" מחליפה את כולם.</div>}
-        {hits !== null && total === 0 && !busy && !note && <div className="lp-note fp-empty">לא נמצא בספר. אפשר לנסות בלי "מילה שלמה", או בלי להתחשב בניקוד.</div>}
+        {total > SHOW_MAX && <div className="lp-note">{tx('מוצגים {0} המופעים הראשונים. "החלפת הכול" מחליפה את כולם.', SHOW_MAX)}</div>}
+        {hits !== null && total === 0 && !busy && !note && <div className="lp-note fp-empty">{tx('לא נמצא בספר. אפשר לנסות בלי "מילה שלמה", או בלי להתחשב בניקוד.')}</div>}
       </div>
     </aside>
   )

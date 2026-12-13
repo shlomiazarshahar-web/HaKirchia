@@ -1,3 +1,4 @@
+import { tx } from '@shared/i18n'
 import { useMemo, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import type { Book, Bookmark } from '@shared/types'
@@ -22,24 +23,24 @@ export function BookmarkNamer({ editor, bookmark, onClose }: { editor: Editor; b
     editor.commands.focus()
   }
   return (
-    <Popover anchor={null} at={at} label="סימנייה חדשה" width={320} onClose={() => done(true)}>
+    <Popover anchor={null} at={at} label={tx('סימנייה חדשה')} width={320} onClose={() => done(true)}>
       <div className="bm-namer">
         <div className="lp-h">
-          <Icon name="bookmark" /> נוספה סימנייה
+          <Icon name="bookmark" /> {tx('נוספה סימנייה')}
         </div>
         <input
           autoFocus
           value={v}
           dir="auto"
-          placeholder="על מה לחזור לכאן? (לא חובה)"
-          aria-label="שם הסימנייה"
+          placeholder={tx('על מה לחזור לכאן? (לא חובה)')}
+          aria-label={tx('שם הסימנייה')}
           onChange={(e) => setV(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') e.preventDefault(), done(true)
             if (e.key === 'Escape') e.preventDefault(), e.stopPropagation(), done(false)
           }}
         />
-        <div className="lp-note">Enter שומר. הסימנייה מופיעה ברשימה שבעמודה הימנית וב־Ctrl+P. Ctrl+Shift+ל באותו מקום מסירה אותה.</div>
+        <div className="lp-note">{tx('Enter שומר. הסימנייה מופיעה ברשימה שבעמודה הימנית וב־Ctrl+P. Ctrl+Shift+ל באותו מקום מסירה אותה.')}</div>
       </div>
     </Popover>
   )
@@ -52,11 +53,11 @@ export function BookmarkList({ book, list, onGo, onRemove }: { book: Book; list:
   const titles = new Map(book.chapters.map((c) => [c.id, c.title]))
   const shown = list.filter((b) => titles.has(b.chapterId))
   return (
-    <div className="bsec bmarks" role="group" aria-label="סימניות">
+    <div className="bsec bmarks" role="group" aria-label={tx('סימניות')}>
       <div className="bhead">
-        <span>סימניות{shown.length ? ` (${shown.length})` : ''}</span>
+        <span>{tx('סימניות{0}', shown.length ? ` (${shown.length})` : '')}</span>
       </div>
-      {!shown.length && <div className="lp-note bm-empty">Ctrl+Shift+ל מסמן מקום בטקסט לחזור אליו.</div>}
+      {!shown.length && <div className="lp-note bm-empty">{tx('Ctrl+Shift+ל מסמן מקום בטקסט לחזור אליו.')}</div>}
       {shown.map((b) =>
         editing === b.id ? (
           <input
@@ -65,8 +66,8 @@ export function BookmarkList({ book, list, onGo, onRemove }: { book: Book; list:
             autoFocus
             value={val}
             dir="auto"
-            placeholder="על מה לחזור לכאן?"
-            aria-label="שם הסימנייה"
+            placeholder={tx('על מה לחזור לכאן?')}
+            aria-label={tx('שם הסימנייה')}
             onChange={(e) => setVal(e.target.value)}
             onBlur={() => (renameBookmark(b.id, val), setEditing(null))}
             onKeyDown={(e) => {
@@ -80,7 +81,7 @@ export function BookmarkList({ book, list, onGo, onRemove }: { book: Book; list:
             className="bitem bm-item"
             role="button"
             tabIndex={0}
-            title={`${titles.get(b.chapterId)} · לחיצה כפולה לשינוי השם`}
+            title={tx('{0} · לחיצה כפולה לשינוי השם', titles.get(b.chapterId))}
             onClick={() => onGo(b)}
             onDoubleClick={() => (setEditing(b.id), setVal(b.label))}
             onKeyDown={(e) => {
@@ -98,8 +99,8 @@ export function BookmarkList({ book, list, onGo, onRemove }: { book: Book; list:
             </span>
             <button
               className="ib icon bm-x"
-              title="הסרת הסימנייה"
-              aria-label="הסרת הסימנייה"
+              title={tx('הסרת הסימנייה')}
+              aria-label={tx('הסרת הסימנייה')}
               onClick={(e) => {
                 e.stopPropagation()
                 onRemove(b)

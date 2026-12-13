@@ -1,3 +1,4 @@
+import { tx } from '@shared/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { rankItems, type QuickItem } from '@shared/quickopen'
 import { Icon } from './Icons'
@@ -8,7 +9,7 @@ export interface QuickEntry extends QuickItem {
   run: () => void
 }
 
-const KIND_LABEL: Record<QuickEntry['kind'], string> = { chapter: 'פרק', part: 'חלק', bookmark: 'סימנייה', scene: 'סצנה', view: 'תצוגה', material: 'חומרי רקע' }
+const KIND_LABEL: Record<QuickEntry['kind'], string> = { chapter: tx('פרק'), part: tx('חלק'), bookmark: tx('סימנייה'), scene: tx('סצנה'), view: tx('תצוגה'), material: tx('חומרי רקע') }
 const KIND_ICON: Record<QuickEntry['kind'], string> = { chapter: 'file', part: 'part', bookmark: 'bookmark', scene: 'scene', view: 'master', material: 'person' }
 
 /** Ctrl+P (feature 33): a box in the middle of the screen; type a few letters, Enter jumps there. */
@@ -32,15 +33,15 @@ export function QuickOpen({ entries, onClose }: { entries: QuickEntry[]; onClose
 
   return (
     <div className="scrim quick-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="quick" role="dialog" aria-label="מעבר מהיר">
+      <div className="quick" role="dialog" aria-label={tx('מעבר מהיר')}>
         <div className="quick-in">
           <Icon name="search" />
           <input
             autoFocus
             value={q}
             dir="auto"
-            placeholder="לאן לעבור? שם של פרק, חלק או סימנייה…"
-            aria-label="לאן לעבור"
+            placeholder={tx('לאן לעבור? שם של פרק, חלק או סימנייה…')}
+            aria-label={tx('לאן לעבור')}
             role="combobox"
             aria-expanded="true"
             aria-controls="quick-list"
@@ -65,9 +66,9 @@ export function QuickOpen({ entries, onClose }: { entries: QuickEntry[]; onClose
               <span className="qi-kind">{KIND_LABEL[e.kind]}</span>
             </button>
           ))}
-          {!list.length && <div className="lp-note quick-empty">לא נמצא. אפשר לחפש בתוך הטקסט עם Ctrl+F.</div>}
+          {!list.length && <div className="lp-note quick-empty">{tx('לא נמצא. אפשר לחפש בתוך הטקסט עם Ctrl+F.')}</div>}
         </div>
-        <div className="quick-foot">↑↓ לבחירה · Enter למעבר · דמויות ומקומות יצטרפו כשיהיו חומרי רקע</div>
+        <div className="quick-foot">{tx('↑↓ לבחירה · Enter למעבר · דמויות ומקומות יצטרפו כשיהיו חומרי רקע')}</div>
       </div>
     </div>
   )

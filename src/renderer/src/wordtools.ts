@@ -5,6 +5,7 @@
 //    here, and the synonyms panel opens for it.
 //  - Automatic niqqud (55): the text of the selection with a map back to the document, and placing
 //    the nakdan's words back.
+import { tx } from '@shared/i18n'
 import { useSyncExternalStore } from 'react'
 import { Extension, type Editor } from '@tiptap/core'
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state'
@@ -75,7 +76,7 @@ function ghost(view: EditorView, st: AcState): HTMLElement {
   }
   const hint = document.createElement('span')
   hint.className = 'ac-hint'
-  hint.textContent = st.items.length > 1 ? 'Tab להשלמה · ↑↓ בחירה · Esc' : 'Tab להשלמה · Esc'
+  hint.textContent = st.items.length > 1 ? tx('Tab להשלמה · ↑↓ בחירה · Esc') : tx('Tab להשלמה · Esc')
   box.appendChild(hint)
   span.appendChild(box)
   return span

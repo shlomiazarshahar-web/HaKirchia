@@ -1,5 +1,6 @@
 // Writing review with Claude (feature 19), the window's side: review settings (a small store, like
 // prefs), whether there is a key, and running a request while showing its progress.
+import { tx } from '@shared/i18n'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { Settings } from '@shared/types'
 import { newId, normalizeAi, type AiSettings } from '@shared/review'
@@ -32,7 +33,7 @@ export function setAi(patch: Partial<AiSettings>): void {
 }
 export async function saveKey(k: string): Promise<string | null> {
   const r = await api.setAiKey(k)
-  if (!r.ok || !r.value) return r.error ?? 'לא הצלחתי לשמור את המפתח'
+  if (!r.ok || !r.value) return r.error ?? tx('לא הצלחתי לשמור את המפתח')
   key = r.value
   emit()
   return null

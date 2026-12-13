@@ -1,5 +1,6 @@
 // Writing review with Claude (feature 19): the side panel (new review, findings, follow-up questions,
 // earlier reviews) and the review settings (API key, model, instructions, review kinds).
+import { tx, txData, intlLocale } from '@shared/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import type { Book, Chapter } from '@shared/types'
@@ -48,11 +49,11 @@ export type ReviewTarget =
   | { mode: 'book'; book: Book; chapter: Chapter | null; editor: Editor | null; goTo: (chapterId: string, t?: JumpTarget) => void }
   | { mode: 'exercise'; exercise: Exercise; editor: Editor | null; onSaved: (list: Review[]) => void }
 
-const SCOPE_LABEL: Record<ReviewScope, string> = { selection: 'הקטע המסומן', chapter: 'הפרק', book: 'כל הספר', exercise: 'התרגיל' }
+const SCOPE_LABEL: Record<ReviewScope, string> = { selection: tx('הקטע המסומן'), chapter: tx('הפרק'), book: tx('כל הספר'), exercise: tx('התרגיל') }
 
 function when(ts: number): string {
   const d = new Date(ts)
-  return `${d.getDate()}.${d.getMonth() + 1}.${String(d.getFullYear()).slice(2)} ${d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}`
+  return `${d.getDate()}.${d.getMonth() + 1}.${String(d.getFullYear()).slice(2)} ${d.toLocaleTimeString(intlLocale(), { hour: '2-digit', minute: '2-digit' })}`
 }
 
 /** Selected words in the editor, with the chapter they are in */
@@ -97,11 +98,11 @@ export function ReviewPanel({ target, onClose, show }: { target: ReviewTarget; o
   const save = async (rv: Review, remove = false) => {
     if (target.mode === 'book') {
       const r = await api.putReview(target.book.path, rv, remove)
-      if (!r.ok || !r.value) return show(r.error ?? 'לא הצלחתי לשמור את הביקורת', true)
+      if (!r.ok || !r.value) return show(r.error ?? tx('לא הצלחתי לשמור את הביקורת'), true)
       setList(r.value)
     } else {
       const r = await api.putExerciseReview(target.exercise.id, rv, remove)
-      if (!r.ok || !r.value) return show(r.error ?? 'לא הצלחתי לשמור את הביקורת', true)
+      if (!r.ok || !r.value) return show(r.error ?? tx('לא הצלחתי לשמור את הביקורת'), true)
       const ex = r.value.workshop.exercises.find((e) => e.id === target.exercise.id)
       setList(ex?.reviews ?? [])
       target.onSaved(ex?.reviews ?? [])
@@ -122,13 +123,13 @@ export function ReviewPanel({ target, onClose, show }: { target: ReviewTarget; o
           if (!r.ok || !r.value || r.value.state === 'waiting') continue
           if (r.value.state === 'failed') {
             await save(rv, true)
-            show(`הביקורת בחצי מחיר על "${rv.title}" לא הצליחה: ${r.value.error}`, true)
+            show(tx('הביקורת בחצי מחיר על "{0}" לא הצליחה: {1}', rv.title, r.value.error), true)
             continue
           }
           const texts: ReviewText[] = rv.reviewed?.length ? rv.reviewed : (rv.pending!.ids ?? []).map((id) => ({ id, title: '', paras: [] }))
           const { pending: _p, ...rest } = rv
           await save({ ...rest, model: r.value.model, ...parseReview(r.value.json, texts), usage: r.value.usage })
-          show(`הביקורת בחצי מחיר על "${rv.title}" מוכנה`)
+          show(tx('הביקורת בחצי מחיר על "{0}" מוכנה', rv.title))
         }
       } finally {
         checking.current = false
@@ -150,24 +151,24 @@ export function ReviewPanel({ target, onClose, show }: { target: ReviewTarget; o
   const open = list.find((r) => r.id === openId) ?? null
 
   return (
-    <aside className="findpanel reviewpanel" aria-label="ביקורת כתיבה" onKeyDown={(e) => e.key === 'Escape' && !settingsOpen && (e.stopPropagation(), onClose())}>
+    <aside className="findpanel reviewpanel" aria-label={tx('ביקורת כתיבה')} onKeyDown={(e) => e.key === 'Escape' && !settingsOpen && (e.stopPropagation(), onClose())}>
       <div className="fp-head">
         <h3>
-          <Icon name="review" /> ביקורת · Claude
+          <Icon name="review" /> {tx('ביקורת · Claude')}
         </h3>
         <span className="grow" />
-        <button className="ib icon" title="הגדרות ביקורת: מפתח, מודל, הנחיות וסוגי ביקורת" aria-label="הגדרות ביקורת" onClick={() => setSettingsOpen(true)}>
+        <button className="ib icon" title={tx('הגדרות ביקורת: מפתח, מודל, הנחיות וסוגי ביקורת')} aria-label={tx('הגדרות ביקורת')} onClick={() => setSettingsOpen(true)}>
           <Icon name="gear" />
         </button>
-        <button className="ib icon" title="סגירה (Esc)" aria-label="סגירת הביקורת" onClick={onClose}>
+        <button className="ib icon" title={tx('סגירה (Esc)')} aria-label={tx('סגירת הביקורת')} onClick={onClose}>
           <Icon name="close" />
         </button>
       </div>
       {!key.has ? (
         <div className="rv-nokey">
-          <p>כדי לקבל ביקורת מ־Claude צריך מפתח API אישי של Anthropic. מגדירים אותו פעם אחת.</p>
+          <p>{tx('כדי לקבל ביקורת מ־Claude צריך מפתח API אישי של Anthropic. מגדירים אותו פעם אחת.')}</p>
           <button className="btn" onClick={() => setSettingsOpen(true)}>
-            הגדרת מפתח
+            {tx('הגדרת מפתח')}
           </button>
         </div>
       ) : open ? (
@@ -176,10 +177,10 @@ export function ReviewPanel({ target, onClose, show }: { target: ReviewTarget; o
         <>
           <div className="rv-tabs" role="tablist">
             <button role="tab" aria-selected={tab === 'new'} onClick={() => setTab('new')}>
-              ביקורת חדשה
+              {tx('ביקורת חדשה')}
             </button>
             <button role="tab" aria-selected={tab === 'list'} onClick={() => setTab('list')}>
-              ביקורות קודמות{relevant.length ? ` (${relevant.length})` : ''}
+              {tx('ביקורות קודמות{0}', relevant.length ? ` (${relevant.length})` : '')}
             </button>
           </div>
           {tab === 'new' ? (
@@ -194,7 +195,7 @@ export function ReviewPanel({ target, onClose, show }: { target: ReviewTarget; o
                 const id = job.start()
                 const r = await api.review(id, req)
                 job.done()
-                if (!r.ok || !r.value) return show(r.error ?? 'הביקורת נכשלה', true)
+                if (!r.ok || !r.value) return show(r.error ?? tx('הביקורת נכשלה'), true)
                 const parsed = parseReview(r.value.json, req.texts)
                 const reviewed = meta.scope === 'selection' ? undefined : snapshotTexts(req.texts)
                 const rv: Review = { id: newId(), at: Date.now(), ...meta, model: r.value.model, ...parsed, chat: [], usage: r.value.usage, ...(reviewed ? { reviewed } : {}) }
@@ -203,7 +204,7 @@ export function ReviewPanel({ target, onClose, show }: { target: ReviewTarget; o
               }}
               onRunHalf={async (req, meta) => {
                 const r = await api.startBatch(req)
-                if (!r.ok || !r.value) return show(r.error ?? 'הביקורת לא נשלחה', true)
+                if (!r.ok || !r.value) return show(r.error ?? tx('הביקורת לא נשלחה'), true)
                 const reviewed = snapshotTexts(req.texts)
                 const rv: Review = {
                   id: newId(),
@@ -219,21 +220,21 @@ export function ReviewPanel({ target, onClose, show }: { target: ReviewTarget; o
                 }
                 await save(rv)
                 setTab('list')
-                show('הביקורת נשלחה בחצי מחיר. היא תופיע ברשימה כשתהיה מוכנה, בדרך כלל תוך חצי שעה.')
+                show(tx('הביקורת נשלחה בחצי מחיר. היא תופיע ברשימה כשתהיה מוכנה, בדרך כלל תוך חצי שעה.'))
               }}
             />
           ) : (
             <div className="rv-list">
-              {list.length === 0 && <div className="lp-note">עדיין אין ביקורות{target.mode === 'book' ? ' בספר הזה' : ' לתרגיל הזה'}.</div>}
+              {list.length === 0 && <div className="lp-note">{tx('עדיין אין ביקורות{0}.', target.mode === 'book' ? tx(' בספר הזה') : tx(' לתרגיל הזה'))}</div>}
               {list.map((r) => {
                 const left = r.findings.filter((f) => f.status === 'open').length
                 if (r.pending)
                   return (
                     <div key={r.id} className="rv-item pending">
                       <b>{r.title}</b>
-                      <small>ביקורת בחצי מחיר · נשלחה {when(r.pending.since)} · Claude עוד כותב אותה (נבדק כל דקה כשחלון הביקורת פתוח)</small>
+                      <small>{tx('ביקורת בחצי מחיר · נשלחה {0} · Claude עוד כותב אותה (נבדק כל דקה כשחלון הביקורת פתוח)', when(r.pending.since))}</small>
                       <button className="ib" onClick={() => void cancelHalf(r)}>
-                        ביטול
+                        {tx('ביטול')}
                       </button>
                     </div>
                   )
@@ -241,7 +242,7 @@ export function ReviewPanel({ target, onClose, show }: { target: ReviewTarget; o
                   <button key={r.id} className="rv-item" onClick={() => setOpenId(r.id)}>
                     <b>{r.title}</b>
                     <small>
-                      {SCOPE_LABEL[r.scope]} · {when(r.at)} · {r.findings.length} הערות{left < r.findings.length ? `, ${left} פתוחות` : ''}
+                      {tx('{0} · {1} · {2} הערות{3}', SCOPE_LABEL[r.scope], when(r.at), r.findings.length, left < r.findings.length ? tx(', {0} פתוחות', left) : '')}
                     </small>
                     {r.kinds.length > 0 && <small className="rv-kinds">{r.kinds.join(' · ')}</small>}
                   </button>
@@ -270,16 +271,16 @@ export async function buildRequest(target: ReviewTarget, meta: Meta, kinds: Revi
   if (target.mode === 'exercise') {
     const ed = target.editor
     const { paras, notes } = ed && !ed.isDestroyed ? reviewParas(ed.state.doc) : { paras: [], notes: [] }
-    if (!paras.join('').trim()) return 'התרגיל עדיין ריק'
+    if (!paras.join('').trim()) return tx('התרגיל עדיין ריק')
     return { scope: 'exercise', texts: [{ title: target.exercise.title, paras, ...(notes.length ? { notes } : {}) }], kinds: k, question: meta.question, exercisePrompt: target.exercise.prompt, history }
   }
   const { book } = target
   let texts: ReviewText[] = []
   let contextTitle: string | undefined
   if (meta.scope === 'selection') {
-    if (!meta.excerpt) return 'לא סומן טקסט'
+    if (!meta.excerpt) return tx('לא סומן טקסט')
     contextTitle = book.chapters.find((c) => c.id === meta.targetId)?.title
-    texts = [{ title: contextTitle ?? 'קטע', paras: meta.excerpt.split('\n'), ...(meta.excerptNotes?.length ? { notes: meta.excerptNotes } : {}) }]
+    texts = [{ title: contextTitle ?? tx('קטע'), paras: meta.excerpt.split('\n'), ...(meta.excerptNotes?.length ? { notes: meta.excerptNotes } : {}) }]
   } else {
     const all = await bookTexts(book, true)
     const pick = meta.scope === 'book' ? book.chapters : book.chapters.filter((c) => c.id === meta.targetId)
@@ -292,7 +293,7 @@ export async function buildRequest(target: ReviewTarget, meta: Meta, kinds: Revi
         return { id: c.id, title: c.title, paras, ...(notes.length ? { notes } : {}) }
       })
       .filter((t) => t.paras.join('').trim())
-    if (!texts.length) return meta.scope === 'book' ? 'אין עדיין טקסט בספר' : 'הפרק עדיין ריק'
+    if (!texts.length) return meta.scope === 'book' ? tx('אין עדיין טקסט בספר') : tx('הפרק עדיין ריק')
     // translated chapters: the original's paragraphs from the linked PDF, to compare with
     if (meta.withSource)
       for (const t of texts) {
@@ -318,7 +319,7 @@ export async function buildRequest(target: ReviewTarget, meta: Meta, kinds: Revi
 }
 
 /** Round 17: how long a chapter review takes, by depth (from real reviews: most of it is quiet thinking) */
-const WAIT_BY_EFFORT: Record<Effort, string> = { low: 'דקה עד שתיים', medium: 'שתיים עד ארבע דקות', high: 'שלוש עד שש דקות', xhigh: 'חמש עד עשר דקות' }
+const WAIT_BY_EFFORT: Record<Effort, string> = { low: tx('דקה עד שתיים'), medium: tx('שתיים עד ארבע דקות'), high: tx('שלוש עד שש דקות'), xhigh: tx('חמש עד עשר דקות') }
 
 function NewReview({
   target,
@@ -404,16 +405,16 @@ function NewReview({
     setError(null)
     let meta: Meta
     if (target.mode === 'exercise') meta = { scope: 'exercise', targetId: target.exercise.id, title: target.exercise.title, kinds: picked, question: question.trim() || undefined }
-    else if (scope === 'book') meta = { scope, title: 'כל הספר', kinds: picked, question: question.trim() || undefined }
+    else if (scope === 'book') meta = { scope, title: tx('כל הספר'), kinds: picked, question: question.trim() || undefined }
     else if (scope === 'selection') {
       const chapterId = sel?.chapterId ?? current?.id
       const t = target.book.chapters.find((c) => c.id === chapterId)?.title ?? ''
-      meta = { scope, targetId: chapterId, title: `קטע מ"${t}"`, kinds: picked, question: question.trim() || undefined, excerpt: sel?.text, ...(sel?.notes.length ? { excerptNotes: sel.notes } : {}) }
+      meta = { scope, targetId: chapterId, title: tx('קטע מ"{0}"', t), kinds: picked, question: question.trim() || undefined, excerpt: sel?.text, ...(sel?.notes.length ? { excerptNotes: sel.notes } : {}) }
     } else {
-      if (!current) return setError('קודם בוחרים פרק')
+      if (!current) return setError(tx('קודם בוחרים פרק'))
       meta = { scope, targetId: current.id, title: current.title, kinds: picked, question: question.trim() || undefined }
     }
-    if (!picked.length && !meta.question) return setError('בוחרים לפחות סוג ביקורת אחד, או כותבים שאלה')
+    if (!picked.length && !meta.question) return setError(tx('בוחרים לפחות סוג ביקורת אחד, או כותבים שאלה'))
     if (hasSrc && withSrc) meta.withSource = true
     if (earlier.length && withHist) meta.withHistory = true
     meta.effort = pickEffort
@@ -431,11 +432,11 @@ function NewReview({
     return (
       <div className="rv-running">
         <div className="rv-spin" aria-hidden />
-        <b>{preparing ? 'אוסף את הטקסט…' : partial ? `Claude כותב את הביקורת · ${n} הערות עד עכשיו` : 'Claude קורא וחושב…'}</b>
-        <small className="lp-note">{scope === 'book' ? 'ביקורת על כל הספר יכולה לקחת רבע שעה ויותר.' : scope === 'selection' ? 'על קטע קצר זה לוקח בדרך כלל דקה או שתיים.' : `על פרק זה לוקח בדרך כלל ${WAIT_BY_EFFORT[pickEffort]}. רוב הזמן Claude חושב בשקט, ורק בסוף ההערות מתחילות להופיע.`}</small>
+        <b>{preparing ? tx('אוסף את הטקסט…') : partial ? tx('Claude כותב את הביקורת · {0} הערות עד עכשיו', n) : tx('Claude קורא וחושב…')}</b>
+        <small className="lp-note">{scope === 'book' ? tx('ביקורת על כל הספר יכולה לקחת רבע שעה ויותר.') : scope === 'selection' ? tx('על קטע קצר זה לוקח בדרך כלל דקה או שתיים.') : tx('על פרק זה לוקח בדרך כלל {0}. רוב הזמן Claude חושב בשקט, ורק בסוף ההערות מתחילות להופיע.', WAIT_BY_EFFORT[pickEffort])}</small>
         {!preparing && (
           <button className="btn ghost" onClick={onCancel}>
-            ביטול
+            {tx('ביטול')}
           </button>
         )}
       </div>
@@ -448,23 +449,23 @@ function NewReview({
     <div className="rv-new">
       {target.mode === 'book' && (
         <div className="rv-row">
-          <span className="rv-lbl">מה לבקר</span>
+          <span className="rv-lbl">{tx('מה לבקר')}</span>
           <div className="fchips">
-            <button className="fchip" aria-pressed={scope === 'selection'} disabled={!sel} title={sel ? '' : 'מסמנים קטע בטקסט'} onClick={() => setScope('selection')}>
-              הקטע המסומן
+            <button className="fchip" aria-pressed={scope === 'selection'} disabled={!sel} title={sel ? '' : tx('מסמנים קטע בטקסט')} onClick={() => setScope('selection')}>
+              {tx('הקטע המסומן')}
             </button>
             <button className="fchip" aria-pressed={scope === 'chapter'} disabled={!current} onClick={() => setScope('chapter')}>
-              {current ? `הפרק: ${current.title}` : 'הפרק'}
+              {current ? tx('הפרק: {0}', current.title) : tx('הפרק')}
             </button>
             <button className="fchip" aria-pressed={scope === 'book'} onClick={() => setScope('book')}>
-              כל הספר
+              {tx('כל הספר')}
             </button>
           </div>
         </div>
       )}
-      {target.mode === 'exercise' && <div className="lp-note">הביקורת תהיה על התרגיל "{target.exercise.title}"{target.exercise.prompt ? ', כולל השאלה אם הוא עונה על ההנחיה' : ''}.</div>}
+      {target.mode === 'exercise' && <div className="lp-note">{tx('הביקורת תהיה על התרגיל "{0}"{1}.', target.exercise.title, target.exercise.prompt ? tx(', כולל השאלה אם הוא עונה על ההנחיה') : '')}</div>}
       <div className="rv-row">
-        <span className="rv-lbl">על מה להסתכל</span>
+        <span className="rv-lbl">{tx('על מה להסתכל')}</span>
         <div className="fchips">
           {ai.kinds.map((k) => (
             <button key={k.id} className="fchip" aria-pressed={picked.includes(k.name)} title={k.prompt} onClick={() => toggle(k.name)}>
@@ -475,34 +476,33 @@ function NewReview({
       </div>
       {hasBg && (
         <label className="chk">
-          <input type="checkbox" checked={withBg} onChange={(e) => setWithBg(e.target.checked)} /> לצרף את דפי הדמויות, המקומות, המחקר והמילון כהקשר
+          <input type="checkbox" checked={withBg} onChange={(e) => setWithBg(e.target.checked)} /> {tx('לצרף את דפי הדמויות, המקומות, המחקר והמילון כהקשר')}
         </label>
       )}
       {hasSrc && (
         <label className="chk">
-          <input type="checkbox" checked={withSrc} onChange={(e) => setWithSrc(e.target.checked)} /> להשוות למקור (ה־PDF שמקושר {scope === 'book' ? 'לפרקים' : 'לפרק'}). כדאי לבחור גם "תרגום"
+          <input type="checkbox" checked={withSrc} onChange={(e) => setWithSrc(e.target.checked)} /> {tx('להשוות למקור (ה־PDF שמקושר {0}). כדאי לבחור גם "תרגום"', scope === 'book' ? tx('לפרקים') : tx('לפרק'))}
         </label>
       )}
       {earlier.length > 0 && (
         <label className="chk">
-          <input type="checkbox" checked={withHist} onChange={(e) => setWithHist(e.target.checked)} /> להתחשב {earlier.length === 1 ? 'בביקורת הקודמת' : `ב־${earlier.length} הביקורות הקודמות`}
-          {decided ? ` ובמה שהחלטת בהן (${decided} הערות שטופלו, נדחו או נדונו)` : ''}
+          <input type="checkbox" checked={withHist} onChange={(e) => setWithHist(e.target.checked)} /> {tx('להתחשב {0}{1}', earlier.length === 1 ? tx('בביקורת הקודמת') : tx('ב־{0} הביקורות הקודמות', earlier.length), decided ? tx(' ובמה שהחלטת בהן ({0} הערות שטופלו, נדחו או נדונו)', decided) : '')}
         </label>
       )}
       <label className="field">
-        שאלה או בקשה (לא חובה)
-        <textarea dir="auto" rows={3} value={question} placeholder="למשל: האם הסוף של הפרק מרגיש מוקדם מדי?" onChange={(e) => setQuestion(e.target.value)} />
+        {tx('שאלה או בקשה (לא חובה)')}
+        <textarea dir="auto" rows={3} value={question} placeholder={tx('למשל: האם הסוף של הפרק מרגיש מוקדם מדי?')} onChange={(e) => setQuestion(e.target.value)} />
       </label>
       <div className="rv-row rv-pick">
-        <span className="rv-lbl">מודל ועומק</span>
-        <select value={pickModel} aria-label="מודל" onChange={(e) => setPickModel(e.target.value as ModelId)}>
+        <span className="rv-lbl">{tx('מודל ועומק')}</span>
+        <select value={pickModel} aria-label={tx('מודל')} onChange={(e) => setPickModel(e.target.value as ModelId)}>
           {MODELS.map((m) => (
             <option key={m.id} value={m.id}>
               {m.label.replace('Claude ', '')}
             </option>
           ))}
         </select>
-        <select value={pickEffort} aria-label="עומק" onChange={(e) => setPickEffort(e.target.value as Effort)}>
+        <select value={pickEffort} aria-label={tx('עומק')} onChange={(e) => setPickEffort(e.target.value as Effort)}>
           {EFFORTS.map((x) => (
             <option key={x.id} value={x.id}>
               {x.label}
@@ -512,15 +512,15 @@ function NewReview({
       </div>
       {error && <div className="rv-err">{error}</div>}
       <button className="btn" onClick={() => void run()}>
-        <Icon name="spark" /> הרצת ביקורת
+        <Icon name="spark" /> {tx('הרצת ביקורת')}
       </button>
       {target.mode === 'book' && scope === 'book' && (
-        <button className="btn ghost" title="Anthropic כותבת את הביקורת כשיש לה זמן פנוי, וגובה חצי מחיר על הכול" onClick={() => void run(true)}>
-          ביקורת בחצי מחיר (מוכנה בדרך כלל תוך חצי שעה)
+        <button className="btn ghost" title={tx('Anthropic כותבת את הביקורת כשיש לה זמן פנוי, וגובה חצי מחיר על הכול')} onClick={() => void run(true)}>
+          {tx('ביקורת בחצי מחיר (מוכנה בדרך כלל תוך חצי שעה)')}
         </button>
       )}
       <div className="lp-note">
-        {sentChars > 0 ? `הערכה: בערך ${formatCost(estimateReview(pickModel, pickEffort, sentChars))} לביקורת. תגובות ושאלות אחריה: כמה סנטים כל אחת. ` : ''}הטקסט נשלח ל־Anthropic לצורך הביקורת בלבד.
+        {tx('{0}הטקסט נשלח ל־Anthropic לצורך הביקורת בלבד.', sentChars > 0 ? tx('הערכה: בערך {0} לביקורת. תגובות ושאלות אחריה: כמה סנטים כל אחת. ', formatCost(estimateReview(pickModel, pickEffort, sentChars))) : '')}
       </div>
     </div>
   )
@@ -530,7 +530,7 @@ function NewReview({
 // A review: summary, findings, follow-up questions
 // ---------------------------------------------------------------------------
 
-const STATUS_LABEL: Record<FindingStatus, string> = { open: 'פתוחות', done: 'טופלו', dismissed: 'לא רלוונטיות' }
+const STATUS_LABEL: Record<FindingStatus, string> = { open: tx('פתוחות'), done: tx('טופלו'), dismissed: tx('לא רלוונטיות') }
 
 const GOOD = 'מה עובד'
 const SEEN_KEY = 'hakirchia.reviewsSeen'
@@ -609,7 +609,7 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
     setReplyFor(null)
     if (!r.ok || !r.value) {
       setRv(rv)
-      show(r.error ?? 'התגובה לא נשלחה', true)
+      show(r.error ?? tx('התגובה לא נשלחה'), true)
       return false
     }
     const thread = [...(f.thread ?? []), { role: 'user' as const, text: message }, { role: 'assistant' as const, text: r.value.reply, cost: r.value.usage.cost }]
@@ -622,7 +622,7 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
     if (!quote) return
     const notFound = () => {
       setMissing((m) => new Set(m).add(place ? `${f.id}:${quote}` : f.id))
-      show('המשפט הזה כבר לא נמצא בטקסט (אולי שונה מאז)', true)
+      show(tx('המשפט הזה כבר לא נמצא בטקסט (אולי שונה מאז)'), true)
     }
     if (target.mode === 'exercise') {
       const ed = target.editor
@@ -664,7 +664,7 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
     if (!r.ok || !r.value) {
       setRv(rv)
       setQ(question)
-      return show(r.error ?? 'השאלה לא נשלחה', true)
+      return show(r.error ?? tx('השאלה לא נשלחה'), true)
     }
     const next: Review = { ...asked, chat: [...asked.chat, { role: 'assistant', text: r.value.text, cost: r.value.usage.cost }], usage: addUsage(rv.usage, r.value.usage) }
     update(next)
@@ -672,46 +672,46 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
   }
 
   const copyAll = async () => {
-    const lines = [`ביקורת: ${rv.title} (${when(rv.at)})`, '', rv.summary, '']
+    const lines = [tx('ביקורת: {0} ({1})', rv.title, when(rv.at)), '', rv.summary, '']
     for (const f of rv.findings) {
       lines.push(`[${f.kind}]${chapterTitle(f.chapterId) && rv.scope === 'book' ? ` ${chapterTitle(f.chapterId)}:` : ''}${f.quote ? ` "${f.quote}"` : ''}`, f.comment + (f.suggestion ? ` ← ${f.suggestion}` : ''))
-      for (const t of f.thread ?? []) lines.push(`  ${t.role === 'user' ? 'אני' : 'Claude'}: ${t.text}`)
-      if (f.decision) lines.push(`  הוחלט: ${f.decision}`)
+      for (const t of f.thread ?? []) lines.push(`  ${t.role === 'user' ? tx('אני') : 'Claude'}: ${t.text}`)
+      if (f.decision) lines.push(tx('  הוחלט: {0}', f.decision))
       lines.push('')
     }
-    if (rv.lessons) lines.push('מה זה מלמד על הכתיבה שלך:', rv.lessons, '')
-    if (rv.next) lines.push('מה הייתי עושה עכשיו:', rv.next, '')
-    for (const t of rv.chat) lines.push(t.role === 'user' ? `שאלה: ${t.text}` : t.text, '')
+    if (rv.lessons) lines.push(tx('מה זה מלמד על הכתיבה שלך:'), rv.lessons, '')
+    if (rv.next) lines.push(tx('מה הייתי עושה עכשיו:'), rv.next, '')
+    for (const t of rv.chat) lines.push(t.role === 'user' ? tx('שאלה: {0}', t.text) : t.text, '')
     try {
       await navigator.clipboard.writeText(lines.join('\n'))
-      show('הביקורת הועתקה')
+      show(tx('הביקורת הועתקה'))
     } catch {
-      show('לא הצלחתי להעתיק', true)
+      show(tx('לא הצלחתי להעתיק'), true)
     }
   }
 
   return (
     <div className="rv-view">
       <div className="rv-top">
-        <button className="ib" onClick={onBack} title="חזרה">
-          <Icon name="next" /> חזרה
+        <button className="ib" onClick={onBack} title={tx('חזרה')}>
+          <Icon name="next" /> {tx('חזרה')}
         </button>
         <span className="grow" />
-        <button className="ib icon" title="העתקת כל הביקורת" aria-label="העתקת כל הביקורת" onClick={() => void copyAll()}>
+        <button className="ib icon" title={tx('העתקת כל הביקורת')} aria-label={tx('העתקת כל הביקורת')} onClick={() => void copyAll()}>
           <Icon name="file" />
         </button>
-        <button className="ib icon" title="מחיקת הביקורת" aria-label="מחיקת הביקורת" onClick={() => setConfirmDel(true)}>
+        <button className="ib icon" title={tx('מחיקת הביקורת')} aria-label={tx('מחיקת הביקורת')} onClick={() => setConfirmDel(true)}>
           <Icon name="trash" />
         </button>
       </div>
       {confirmDel && (
         <div className="rv-confirm">
-          למחוק את הביקורת הזו?
+          {tx('למחוק את הביקורת הזו?')}
           <button className="ib" onClick={() => void onSave(rv, true).then(onBack)}>
-            מחיקה
+            {tx('מחיקה')}
           </button>
           <button className="ib" onClick={() => setConfirmDel(false)}>
-            לא
+            {tx('לא')}
           </button>
         </div>
       )}
@@ -720,11 +720,11 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
           <b>{rv.title}</b>
           <small>
             {SCOPE_LABEL[rv.scope]} · {when(rv.at)}
-            {rv.question ? ` · שאלה: ${rv.question}` : ''}
+            {rv.question ? tx(' · שאלה: {0}', rv.question) : ''}
           </small>
         </div>
         {rv.summary && (
-          <div className="rv-summary" dir="rtl">
+          <div className="rv-summary" dir="auto">
             {rv.summary}
           </div>
         )}
@@ -742,13 +742,13 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
             {kinds.length > 1 && (
               <div className="fchips">
                 <button className="fchip" aria-pressed={!kind} onClick={() => setKind(null)}>
-                  הכל
+                  {tx('הכל')}
                 </button>
                 {kinds
                   .filter((k) => k !== GOOD || !hideGood)
                   .map((k) => (
                     <button key={k} className="fchip" aria-pressed={kind === k} onClick={() => setKind(kind === k ? null : k)}>
-                      {k} <span className="cnt">{rv.findings.filter((f) => f.kind === k && f.status === status).length}</span>
+                      {txData(k)} <span className="cnt">{rv.findings.filter((f) => f.kind === k && f.status === status).length}</span>
                     </button>
                   ))}
               </div>
@@ -758,53 +758,53 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
                 <button
                   className="fchip"
                   aria-pressed={hideGood}
-                  title="הערות 'מה עובד' מוצגות בפעם הראשונה שפותחים ביקורת, ואחר כך מוסתרות"
+                  title={tx('הערות \'מה עובד\' מוצגות בפעם הראשונה שפותחים ביקורת, ואחר כך מוסתרות')}
                   onClick={() => {
                     setHideGood(!hideGood)
                     if (kind === GOOD) setKind(null)
                   }}
                 >
-                  {hideGood ? `להציג גם "מה עובד"` : `להסתיר את "מה עובד"`} <span className="cnt">{goodCount}</span>
+                  {hideGood ? tx('להציג גם "מה עובד"') : tx('להסתיר את "מה עובד"')} <span className="cnt">{goodCount}</span>
                 </button>
               </div>
             )}
           </>
         )}
         <div className="rv-findings">
-          {rv.findings.length === 0 && <div className="lp-note">אין הערות בביקורת הזו.</div>}
-          {rv.findings.length > 0 && shown.length === 0 && <div className="lp-note">{status === 'open' ? 'כל ההערות טופלו. כל הכבוד.' : 'אין כאן הערות.'}</div>}
+          {rv.findings.length === 0 && <div className="lp-note">{tx('אין הערות בביקורת הזו.')}</div>}
+          {rv.findings.length > 0 && shown.length === 0 && <div className="lp-note">{status === 'open' ? tx('כל ההערות טופלו. כל הכבוד.') : tx('אין כאן הערות.')}</div>}
           {shown.map((f) => (
-            <div key={f.id} className={`rv-card${f.kind === 'מה עובד' ? ' good' : ''}`}>
+            <div key={f.id} className={`rv-card${f.kind === GOOD ? ' good' : ''}`}>
               <div className="rv-card-top">
-                <span className="rv-kind">{f.kind}</span>
+                <span className="rv-kind">{txData(f.kind)}</span>
                 {rv.scope === 'book' && chapterTitle(f.chapterId) && <small>{chapterTitle(f.chapterId)}</small>}
               </div>
               {f.quote && (
-                <button className={`rv-quote${missing.has(f.id) ? ' missing' : ''}`} dir="rtl" title={missing.has(f.id) ? 'לא נמצא בטקסט' : 'קפיצה למקום בטקסט'} onClick={() => void jump(f)}>
+                <button className={`rv-quote${missing.has(f.id) ? ' missing' : ''}`} dir="auto" title={missing.has(f.id) ? tx('לא נמצא בטקסט') : tx('קפיצה למקום בטקסט')} onClick={() => void jump(f)}>
                   “{f.quote}”
                 </button>
               )}
               {f.quote && !!f.more?.length && (
-                <div className="rv-more" dir="rtl">
-                  <small>ועוד {f.more.length === 1 ? 'מקום אחד' : `${f.more.length} מקומות`}:</small>
+                <div className="rv-more" dir="auto">
+                  <small>{tx('ועוד {0}:', f.more.length === 1 ? tx('מקום אחד') : tx('{0} מקומות', f.more.length))}</small>
                   {f.more.map((m, i) => (
-                    <button key={i} className={`rv-quote small${missing.has(`${f.id}:${m.quote}`) ? ' missing' : ''}`} dir="rtl" title={`${m.quote}${rv.scope === 'book' && chapterTitle(m.chapterId) ? ` · ${chapterTitle(m.chapterId)}` : ''}`} onClick={() => void jump(f, m)}>
+                    <button key={i} className={`rv-quote small${missing.has(`${f.id}:${m.quote}`) ? ' missing' : ''}`} dir="auto" title={`${m.quote}${rv.scope === 'book' && chapterTitle(m.chapterId) ? ` · ${chapterTitle(m.chapterId)}` : ''}`} onClick={() => void jump(f, m)}>
                       “{m.quote}”
                     </button>
                   ))}
                 </div>
               )}
-              <div className="rv-comment" dir="rtl">
+              <div className="rv-comment" dir="auto">
                 {f.comment}
               </div>
               {f.suggestion && (
-                <div className="rv-suggest" dir="rtl">
+                <div className="rv-suggest" dir="auto">
                   ← {f.suggestion}
                 </div>
               )}
               {f.decision && !openThreads.has(f.id) && (
-                <div className="rv-decision" dir="rtl">
-                  <b>הוחלט:</b> {f.decision}
+                <div className="rv-decision" dir="auto">
+                  <b>{tx('הוחלט:')}</b> {f.decision}
                 </div>
               )}
               {openThreads.has(f.id) && (
@@ -819,21 +819,21 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
                 />
               )}
               <div className="dw-actions">
-                <button className="ib" title="לענות על ההערה הזו ולדבר עליה עם Claude" aria-expanded={openThreads.has(f.id)} onClick={() => toggleThread(f.id)}>
-                  {openThreads.has(f.id) ? 'הסתרת השיחה' : f.thread?.length ? `שיחה (${f.thread.filter((t) => t.role === 'user').length})` : 'תגובה'}
+                <button className="ib" title={tx('לענות על ההערה הזו ולדבר עליה עם Claude')} aria-expanded={openThreads.has(f.id)} onClick={() => toggleThread(f.id)}>
+                  {openThreads.has(f.id) ? tx('הסתרת השיחה') : f.thread?.length ? tx('שיחה ({0})', f.thread.filter((t) => t.role === 'user').length) : tx('תגובה')}
                 </button>
                 {f.status === 'open' ? (
                   <>
-                    <button className="ib" title="סימון שטיפלתי בזה" onClick={() => setFinding(f.id, 'done')}>
-                      <Icon name="check" /> טופל
+                    <button className="ib" title={tx('סימון שטיפלתי בזה')} onClick={() => setFinding(f.id, 'done')}>
+                      <Icon name="check" /> {tx('טופל')}
                     </button>
-                    <button className="ib" title="ההערה לא מתאימה" onClick={() => setFinding(f.id, 'dismissed')}>
-                      לא רלוונטי
+                    <button className="ib" title={tx('ההערה לא מתאימה')} onClick={() => setFinding(f.id, 'dismissed')}>
+                      {tx('לא רלוונטי')}
                     </button>
                   </>
                 ) : (
                   <button className="ib" onClick={() => setFinding(f.id, 'open')}>
-                    החזרה לפתוחות
+                    {tx('החזרה לפתוחות')}
                   </button>
                 )}
               </div>
@@ -842,27 +842,27 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
         </div>
         {rv.lessons && (
           <div className="rv-section">
-            <b>מה זה מלמד על הכתיבה שלך</b>
-            <div dir="rtl">{rv.lessons}</div>
+            <b>{tx('מה זה מלמד על הכתיבה שלך')}</b>
+            <div dir="auto">{rv.lessons}</div>
           </div>
         )}
         {rv.next && (
           <div className="rv-section">
-            <b>מה הייתי עושה עכשיו</b>
-            <div dir="rtl">{rv.next}</div>
+            <b>{tx('מה הייתי עושה עכשיו')}</b>
+            <div dir="auto">{rv.next}</div>
           </div>
         )}
         {(rv.chat.length > 0 || job.jobId) && (
           <div className="rv-chat">
             {rv.chat.map((t, i) => (
-              <div key={i} className={`rv-msg ${t.role}`} dir="rtl">
+              <div key={i} className={`rv-msg ${t.role}`} dir="auto">
                 {t.text}
                 <MsgCost t={t} />
               </div>
             ))}
             {job.jobId && !replyFor && (
-              <div className="rv-msg assistant pending" dir="rtl">
-                {partialReply(job.partial) || 'Claude חושב…'}
+              <div className="rv-msg assistant pending" dir="auto">
+                {partialReply(job.partial) || tx('Claude חושב…')}
               </div>
             )}
           </div>
@@ -871,11 +871,11 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
       </div>
       <div className="rv-ask">
         <textarea
-          dir="rtl"
+          dir="auto"
           rows={2}
           value={q}
           disabled={!!job.jobId}
-          placeholder="שאלת המשך על הביקורת…"
+          placeholder={tx('שאלת המשך על הביקורת…')}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
@@ -886,17 +886,16 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
         />
         {job.jobId ? (
           <button className="ib" onClick={job.cancel}>
-            ביטול
+            {tx('ביטול')}
           </button>
         ) : (
-          <button className="ib icon" title="שליחה (Enter)" aria-label="שליחה" disabled={!q.trim()} onClick={() => void ask()}>
+          <button className="ib icon" title={tx('שליחה (Enter)')} aria-label={tx('שליחה')} disabled={!q.trim()} onClick={() => void ask()}>
             <Icon name="send" />
           </button>
         )}
       </div>
       <div className="lp-note rv-foot">
-        {MODELS.find((m) => m.id === rv.model)?.label ?? rv.model}
-        {rv.effort ? ` · ${EFFORTS.find((x) => x.id === rv.effort)?.label ?? ''}` : ''} · עלות עד עכשיו, כולל תגובות ושאלות: {formatCost(rv.usage.cost)}
+        {tx('{0}{1} · עלות עד עכשיו, כולל תגובות ושאלות: {2}', MODELS.find((m) => m.id === rv.model)?.label ?? rv.model, rv.effort ? ` · ${EFFORTS.find((x) => x.id === rv.effort)?.label ?? ''}` : '', formatCost(rv.usage.cost))}
       </div>
     </div>
   )
@@ -945,24 +944,24 @@ function FindingThread({
   return (
     <div className="rv-thread">
       {thread.map((t, i) => (
-        <div key={i} className={`rv-msg ${t.role}`} dir="rtl">
+        <div key={i} className={`rv-msg ${t.role}`} dir="auto">
           {t.text}
           <MsgCost t={t} />
         </div>
       ))}
       {busy && (
-        <div className="rv-msg assistant pending" dir="rtl">
-          {partial || 'Claude חושב…'}
+        <div className="rv-msg assistant pending" dir="auto">
+          {partial || tx('Claude חושב…')}
         </div>
       )}
       <div className="rv-ask">
         <textarea
           ref={box}
-          dir="rtl"
+          dir="auto"
           rows={2}
           value={draft}
           disabled={locked}
-          placeholder={thread.length ? 'המשך השיחה על ההערה…' : 'מה דעתך על ההערה? למשל: "זה מכוון, כי…" או "איך היית מתקן?"'}
+          placeholder={thread.length ? tx('המשך השיחה על ההערה…') : tx('מה דעתך על ההערה? למשל: "זה מכוון, כי…" או "איך היית מתקן?"')}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
@@ -973,21 +972,21 @@ function FindingThread({
         />
         {busy ? (
           <button className="ib" onClick={onCancel}>
-            ביטול
+            {tx('ביטול')}
           </button>
         ) : (
-          <button className="ib icon" title="שליחה (Enter)" aria-label="שליחת תגובה" disabled={!draft.trim() || locked} onClick={() => void send()}>
+          <button className="ib icon" title={tx('שליחה (Enter)')} aria-label={tx('שליחת תגובה')} disabled={!draft.trim() || locked} onClick={() => void send()}>
             <Icon name="send" />
           </button>
         )}
       </div>
       <label className="rv-decision-edit">
-        <span>מה הוחלט</span>
+        <span>{tx('מה הוחלט')}</span>
         <input
-          dir="rtl"
+          dir="auto"
           value={decision}
-          placeholder="Claude ימלא אחרי השיחה, ואפשר לכתוב בעצמך"
-          title="ביקורות הבאות יתחשבו בהחלטה הזו"
+          placeholder={tx('Claude ימלא אחרי השיחה, ואפשר לכתוב בעצמך')}
+          title={tx('ביקורות הבאות יתחשבו בהחלטה הזו')}
           onChange={(e) => setDecision(e.target.value)}
           onBlur={() => decision.trim() !== (finding.decision ?? '') && onDecision(decision)}
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
@@ -1025,71 +1024,70 @@ export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
     const t = await api.testAiKey()
     setBusy(false)
     setKeyText('')
-    setKeyMsg(t.ok ? { text: `המפתח עובד (${t.value}). הוא נשמר מוצפן במחשב הזה.` } : { text: t.error ?? 'המפתח לא עובד', error: true })
+    setKeyMsg(t.ok ? { text: tx('המפתח עובד ({0}). הוא נשמר מוצפן במחשב הזה.', t.value) } : { text: t.error ?? tx('המפתח לא עובד'), error: true })
   }
   const test = async () => {
     setBusy(true)
     const t = await api.testAiKey()
     setBusy(false)
-    setKeyMsg(t.ok ? { text: `המפתח עובד (${t.value}).` } : { text: t.error ?? 'המפתח לא עובד', error: true })
+    setKeyMsg(t.ok ? { text: tx('המפתח עובד ({0}).', t.value) } : { text: t.error ?? tx('המפתח לא עובד'), error: true })
   }
   const setKind = (id: string, patch: Partial<ReviewKind>) => setKinds((ks) => ks.map((k) => (k.id === id ? { ...k, ...patch } : k)))
 
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="dialog settings ai-settings" role="dialog" aria-label="הגדרות ביקורת" onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), close())}>
-        <h2>הגדרות ביקורת עם Claude</h2>
+      <div className="dialog settings ai-settings" role="dialog" aria-label={tx('הגדרות ביקורת')} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), close())}>
+        <h2>{tx('הגדרות ביקורת עם Claude')}</h2>
 
         <section>
-          <h3>מפתח API</h3>
+          <h3>{tx('מפתח API')}</h3>
           {key.has ? (
             <div className="set-row">
               <span>
-                מוגדר מפתח שמסתיים ב־<span className="mono">{key.hint}</span>
+                {tx('מוגדר מפתח שמסתיים ב־')}<span className="mono">{key.hint}</span>
               </span>
               <span className="grow" />
               <button className="ib" disabled={busy} onClick={() => void test()}>
-                בדיקה
+                {tx('בדיקה')}
               </button>
-              <button className="ib" disabled={busy} onClick={() => void saveKey('').then(() => setKeyMsg({ text: 'המפתח נמחק מהמחשב' }))}>
-                מחיקה
+              <button className="ib" disabled={busy} onClick={() => void saveKey('').then(() => setKeyMsg({ text: tx('המפתח נמחק מהמחשב') }))}>
+                {tx('מחיקה')}
               </button>
             </div>
           ) : (
             <ol className="ai-steps">
               <li>
-                נכנסים ל־
+                {tx('נכנסים ל־')}
                 <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">
                   console.anthropic.com
-                </a>{' '}
-                ומתחברים (אפשר עם אותו חשבון Google).
+                </a>{tx('{0}ומתחברים (אפשר עם אותו חשבון Google).', ' ')}
               </li>
-              <li>ב־Billing מוסיפים קרדיט (למשל 5$). התשלום לפי שימוש, ונפרד מהמנוי ל־claude.ai.</li>
-              <li>ב־API keys לוחצים Create Key, מעתיקים ומדביקים כאן.</li>
+              <li>{tx('ב־Billing מוסיפים קרדיט (למשל 5$). התשלום לפי שימוש, ונפרד מהמנוי ל־claude.ai.')}</li>
+              <li>{tx('ב־API keys לוחצים Create Key, מעתיקים ומדביקים כאן.')}</li>
             </ol>
           )}
           <div className="pathrow">
-            <input className="mono ai-key" type="password" dir="ltr" placeholder={key.has ? 'מפתח חדש במקום הקיים' : 'sk-ant-…'} value={keyText} onChange={(e) => setKeyText(e.target.value)} />
+            <input className="mono ai-key" type="password" dir="ltr" placeholder={key.has ? tx('מפתח חדש במקום הקיים') : 'sk-ant-…'} value={keyText} onChange={(e) => setKeyText(e.target.value)} />
             <button className="btn" disabled={busy || !keyText.trim()} onClick={() => void saveAndTest()}>
-              {busy ? 'בודק…' : 'שמירה'}
+              {busy ? tx('בודק…') : tx('שמירה')}
             </button>
           </div>
           {keyMsg && <p className={keyMsg.error ? 'err' : 'lp-note'}>{keyMsg.text}</p>}
         </section>
 
         <section>
-          <h3>מודל</h3>
+          <h3>{tx('מודל')}</h3>
           {MODELS.map((m) => (
             <label key={m.id} className="set-row">
               <input type="radio" name="ai-model" checked={ai.model === m.id} onChange={() => setAi({ model: m.id })} />
               <span>{m.label}</span>
               <span className="set-ex">
-                {m.note} · <bdi dir="ltr">${m.input} / ${m.output}</bdi> למיליון טוקנים (קלט / פלט)
+                {m.note} · <bdi dir="ltr">${m.input} / ${m.output}</bdi> {tx('למיליון טוקנים (קלט / פלט)')}
               </span>
             </label>
           ))}
           <label className="set-row">
-            <span>יסודיות</span>
+            <span>{tx('יסודיות')}</span>
             <select value={ai.effort} onChange={(e) => setAi({ effort: e.target.value as typeof ai.effort, r17: true })}>
               {EFFORTS.map((x) => (
                 <option key={x.id} value={x.id}>
@@ -1097,52 +1095,52 @@ export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
                 </option>
               ))}
             </select>
-            <span className="set-ex">יותר יסודי = לוקח יותר זמן ועולה קצת יותר</span>
+            <span className="set-ex">{tx('יותר יסודי = לוקח יותר זמן ועולה קצת יותר')}</span>
           </label>
           <p className="lp-note">
-            רוב המחיר והזמן של ביקורת הם מה ש־Claude כותב: החשיבה השקטה וההערות. ביקורת על פרק ב־Opus 5.5 עולה בערך 60 סנט ב"יסודי" ובערך 35 ב"רגיל", ו־Sonnet בחצי מזה. תגובות ושאלות אחרי הביקורת עולות כמה סנטים, כי הפרק נשמר אצל Claude לשעה. אפשר לבחור מודל ועומק גם לכל ביקורת בנפרד, בחלון הביקורת.
+            {tx('רוב המחיר והזמן של ביקורת הם מה ש־Claude כותב: החשיבה השקטה וההערות. ביקורת על פרק ב־Opus 5.5 עולה בערך 60 סנט ב"יסודי" ובערך 35 ב"רגיל", ו־Sonnet בחצי מזה. תגובות ושאלות אחרי הביקורת עולות כמה סנטים, כי הפרק נשמר אצל Claude לשעה. אפשר לבחור מודל ועומק גם לכל ביקורת בנפרד, בחלון הביקורת.')}
           </p>
         </section>
 
         <section>
-          <h3>הנחיות כלליות</h3>
-          <p className="lp-note">כמו ההנחיות של פרויקט ב־claude.ai: אפשר להדביק כאן את ההנחיות מהפרויקט "ביקורת כתיבה". הן נשלחות עם כל ביקורת.</p>
+          <h3>{tx('הנחיות כלליות')}</h3>
+          <p className="lp-note">{tx('כמו ההנחיות של פרויקט ב־claude.ai: אפשר להדביק כאן את ההנחיות מהפרויקט "ביקורת כתיבה". הן נשלחות עם כל ביקורת.')}</p>
           <textarea className="ai-instr" dir="auto" rows={9} value={instr} onChange={(e) => setInstr(e.target.value)} onBlur={commit} />
           <div>
             <button className="ib" onClick={() => setInstr(DEFAULT_INSTRUCTIONS)}>
-              החזרה להנחיות ברירת המחדל
+              {tx('החזרה להנחיות ברירת המחדל')}
             </button>
           </div>
         </section>
 
         <section>
-          <h3>סוגי ביקורת</h3>
-          <p className="lp-note">כל סוג הוא כפתור בחלונית הביקורת. השם מופיע על הכפתור, והתיאור אומר ל־Claude על מה להסתכל. סוגים מסומנים נבחרים מראש.</p>
+          <h3>{tx('סוגי ביקורת')}</h3>
+          <p className="lp-note">{tx('כל סוג הוא כפתור בחלונית הביקורת. השם מופיע על הכפתור, והתיאור אומר ל־Claude על מה להסתכל. סוגים מסומנים נבחרים מראש.')}</p>
           {kinds.map((k) => (
             <div key={k.id} className="ai-kind">
               <div className="ai-kind-top">
-                <input type="checkbox" title="נבחר מראש" checked={!!k.on} onChange={(e) => setKind(k.id, { on: e.target.checked })} />
-                <input className="ai-kind-name" dir="auto" value={k.name} placeholder="שם" onChange={(e) => setKind(k.id, { name: e.target.value })} onBlur={commit} />
-                <button className="ib icon" title="מחיקת הסוג" aria-label="מחיקת הסוג" onClick={() => setKinds((ks) => ks.filter((x) => x.id !== k.id))}>
+                <input type="checkbox" title={tx('נבחר מראש')} checked={!!k.on} onChange={(e) => setKind(k.id, { on: e.target.checked })} />
+                <input className="ai-kind-name" dir="auto" value={k.name} placeholder={tx('שם')} onChange={(e) => setKind(k.id, { name: e.target.value })} onBlur={commit} />
+                <button className="ib icon" title={tx('מחיקת הסוג')} aria-label={tx('מחיקת הסוג')} onClick={() => setKinds((ks) => ks.filter((x) => x.id !== k.id))}>
                   <Icon name="trash" />
                 </button>
               </div>
-              <textarea dir="auto" rows={2} value={k.prompt} placeholder="על מה להסתכל" onChange={(e) => setKind(k.id, { prompt: e.target.value })} onBlur={commit} />
+              <textarea dir="auto" rows={2} value={k.prompt} placeholder={tx('על מה להסתכל')} onChange={(e) => setKind(k.id, { prompt: e.target.value })} onBlur={commit} />
             </div>
           ))}
           <div className="set-row">
             <button className="ib" onClick={() => setKinds((ks) => [...ks, { id: newId(), name: '', prompt: '', on: false }])}>
-              <Icon name="plus" /> סוג חדש
+              <Icon name="plus" /> {tx('סוג חדש')}
             </button>
             <button className="ib" onClick={() => setKinds(DEFAULT_KINDS)}>
-              החזרת סוגי ברירת המחדל
+              {tx('החזרת סוגי ברירת המחדל')}
             </button>
           </div>
         </section>
 
         <div className="actions">
           <button className="btn" onClick={close}>
-            סגירה
+            {tx('סגירה')}
           </button>
         </div>
       </div>

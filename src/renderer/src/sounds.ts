@@ -3,6 +3,7 @@
 // Several can play together, each with its own volume. The YouTube player (a link, e.g. a Lofi stream) lives in
 // components/Sounds.tsx; this file is the built-in sounds and the shared settings.
 
+import { tx } from '@shared/i18n'
 import { useSyncExternalStore } from 'react'
 import type { SoundSettings } from '@shared/types'
 import { api } from './api'
@@ -23,13 +24,13 @@ export interface SoundDef {
 }
 
 export const SOUNDS: SoundDef[] = [
-  { id: 'rain', name: 'גשם', hint: 'טיפות על החלון, ומדי פעם רעם רחוק' },
-  { id: 'cafe', name: 'בית קפה', hint: 'המולה של בית קפה אמיתי' },
-  { id: 'typewriter', name: 'מכונת כתיבה', hint: 'הקשות, פעמון וגלגלת' },
-  { id: 'fire', name: 'אח בוערת', hint: 'עצים בוערים ומפצפצים' },
-  { id: 'waves', name: 'גלים', hint: 'גלים על החוף' },
-  { id: 'wind', name: 'רוח', hint: 'רוח במשבים, עם יללה' },
-  { id: 'river', name: 'נהר', hint: 'מים זורמים בנחל, רחש אחיד שמסתיר רעשים' }
+  { id: 'rain', name: tx('גשם'), hint: tx('טיפות על החלון, ומדי פעם רעם רחוק') },
+  { id: 'cafe', name: tx('בית קפה'), hint: tx('המולה של בית קפה אמיתי') },
+  { id: 'typewriter', name: tx('מכונת כתיבה'), hint: tx('הקשות, פעמון וגלגלת') },
+  { id: 'fire', name: tx('אח בוערת'), hint: tx('עצים בוערים ומפצפצים') },
+  { id: 'waves', name: tx('גלים'), hint: tx('גלים על החוף') },
+  { id: 'wind', name: tx('רוח'), hint: tx('רוח במשבים, עם יללה') },
+  { id: 'river', name: tx('נהר'), hint: tx('מים זורמים בנחל, רחש אחיד שמסתיר רעשים') }
 ]
 
 export const DEFAULT_SOUNDS: SoundSettings = { on: {}, master: 0.7, youtube: '', recentYoutube: [] }

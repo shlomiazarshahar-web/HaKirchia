@@ -3,6 +3,7 @@
 // chapter being written highlighted. The wide views (all the cards, inspiration) stay in the
 // planning tab; "פתיחה בתכנון" goes there in the same view.
 
+import { tx } from '@shared/i18n'
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import type { Chapter, ChapterStatus, OutlineNode, PartNode } from '@shared/types'
 import { STATUS_LABELS } from '@shared/types'
@@ -66,23 +67,23 @@ export function PlanPane(props: Props) {
   return (
     <div className="planpane">
       <div className="pp-bar">
-        <div className="seg" role="tablist" aria-label="מה מוצג בחלון התכנון">
+        <div className="seg" role="tablist" aria-label={tx('מה מוצג בחלון התכנון')}>
           <button role="tab" aria-selected={mode === 'cards'} onClick={() => setMode('cards')}>
             <Icon name="cards" size={14} />
-            כרטיסים
+            {tx('כרטיסים')}
           </button>
           <button role="tab" aria-selected={mode === 'timeline'} onClick={() => setMode('timeline')}>
             <Icon name="timeline" size={14} />
-            ציר זמן
+            {tx('ציר זמן')}
           </button>
         </div>
       </div>
       {mode === 'cards' ? <CardList {...props} /> : <EventList {...props} />}
       <div className="pp-foot">
-        <span className="pp-hint">{mode === 'cards' ? 'לחיצה כפולה פותחת פרק. גרירה משנה סדר.' : 'האירועים של הפרק הפעיל מודגשים'}</span>
+        <span className="pp-hint">{mode === 'cards' ? tx('לחיצה כפולה פותחת פרק. גרירה משנה סדר.') : tx('האירועים של הפרק הפעיל מודגשים')}</span>
         <span className="grow" />
-        <button className="ib pp-open" title="מעבר ללשונית התכנון, באותה תצוגה, על כל הרוחב" onClick={() => props.onOpenInPlan(mode)}>
-          פתיחה בתכנון
+        <button className="ib pp-open" title={tx('מעבר ללשונית התכנון, באותה תצוגה, על כל הרוחב')} onClick={() => props.onOpenInPlan(mode)}>
+          {tx('פתיחה בתכנון')}
           <Icon name="jump" size={14} />
         </button>
       </div>
@@ -147,7 +148,7 @@ function CardList({ activeId, onOpenChapter, onOutline, onMeta, onContextMenu }:
         className={cls.join(' ')}
         style={{ ['--c' as string]: `var(--s-${ch.status})` }}
         tabIndex={0}
-        aria-label={`פרק ${number.get(ch.id)}: ${ch.title}, ${STATUS_LABELS[ch.status]}${here ? ', כותב עכשיו' : ''}`}
+        aria-label={tx('פרק {0}: {1}, {2}{3}', number.get(ch.id), ch.title, STATUS_LABELS[ch.status], here ? tx(', כותב עכשיו') : '')}
         draggable={editing !== ch.id}
         onDragStart={(e) => {
           setDrag(ch.id)
@@ -168,13 +169,13 @@ function CardList({ activeId, onOpenChapter, onOutline, onMeta, onContextMenu }:
         }}
       >
         <div className="pp-row">
-          <span>פרק {number.get(ch.id)}</span>
-          {here && <span className="pp-here">כותב עכשיו</span>}
+          <span>{tx('פרק')} {number.get(ch.id)}</span>
+          {here && <span className="pp-here">{tx('כותב עכשיו')}</span>}
           <span className="grow" />
           <button
             className="pp-pill"
             style={{ color: `var(--s-${ch.status})` }}
-            title="שינוי סטטוס (גם בלחיצה ימנית)"
+            title={tx('שינוי סטטוס (גם בלחיצה ימנית)')}
             onClick={(e) => (e.stopPropagation(), onContextMenu(ch, e.clientX, e.clientY))}
           >
             <i className={`dot st-${ch.status}`} />
@@ -194,15 +195,15 @@ function CardList({ activeId, onOpenChapter, onOutline, onMeta, onContextMenu }:
             }}
           />
         ) : (
-          <button className={`syn${ch.synopsis.trim() ? '' : ' empty'}`} dir="auto" title="לחיצה לעריכת התקציר" onClick={() => setEditing(ch.id)}>
-            {ch.synopsis.trim() || 'אין עדיין תקציר. לחיצה כאן כדי לכתוב.'}
+          <button className={`syn${ch.synopsis.trim() ? '' : ' empty'}`} dir="auto" title={tx('לחיצה לעריכת התקציר')} onClick={() => setEditing(ch.id)}>
+            {ch.synopsis.trim() || tx('אין עדיין תקציר. לחיצה כאן כדי לכתוב.')}
           </button>
         )}
       </article>
     )
   }
 
-  if (!book.chapters.length) return <div className="pp-list pp-empty">אין עדיין פרקים בספר.</div>
+  if (!book.chapters.length) return <div className="pp-list pp-empty">{tx('אין עדיין פרקים בספר.')}</div>
   return (
     <div className="pp-list" ref={listRef} onDragOver={(e) => drag && e.preventDefault()} onDrop={drop}>
       {groups(book.outline).map((g, gi) => (
@@ -212,10 +213,10 @@ function CardList({ activeId, onOpenChapter, onOutline, onMeta, onContextMenu }:
               {g.part.title}
             </div>
           ) : (
-            gi > 0 && <div className="pp-part loose">מחוץ לחלקים</div>
+            gi > 0 && <div className="pp-part loose">{tx('מחוץ לחלקים')}</div>
           )}
           {g.ids.map((id) => byId.get(id)).filter((c): c is Chapter => !!c).map(card)}
-          {g.part && !g.ids.length && <div className="pp-empty-part">החלק ריק</div>}
+          {g.part && !g.ids.length && <div className="pp-empty-part">{tx('החלק ריק')}</div>}
         </div>
       ))}
     </div>
@@ -242,9 +243,9 @@ function EventList({ activeId, onOpenChapter, onOpenInPlan }: Props) {
   if (!list.length)
     return (
       <div className="pp-list pp-empty">
-        <p>אין עדיין אירועים בציר הזמן של הסיפור.</p>
+        <p>{tx('אין עדיין אירועים בציר הזמן של הסיפור.')}</p>
         <button className="btn ghost" onClick={() => onOpenInPlan('timeline')}>
-          הוספת אירועים בלשונית התכנון
+          {tx('הוספת אירועים בלשונית התכנון')}
         </button>
       </div>
     )
@@ -261,7 +262,7 @@ function EventList({ activeId, onOpenChapter, onOpenInPlan }: Props) {
             <div className="pp-eb">
               {ev.when && <span className="pp-when" dir="auto">{ev.when}</span>}
               <span className="pp-et" dir="auto">
-                {ev.title || 'אירוע בלי שם'}
+                {ev.title || tx('אירוע בלי שם')}
               </span>
               {on && ev.text.trim() && (
                 <span className="pp-ed" dir="auto">
@@ -273,15 +274,15 @@ function EventList({ activeId, onOpenChapter, onOpenInPlan }: Props) {
                   {ev.chapterIds
                     .filter((id) => number.has(id))
                     .map((id) => (
-                      <button key={id} className={`pp-chip${id === activeId ? ' on' : ''}`} title="פתיחת הפרק" onClick={() => onOpenChapter(id)}>
-                        פרק {number.get(id)}
-                        {id === activeId ? ' · כותב עכשיו' : ''}
+                      <button key={id} className={`pp-chip${id === activeId ? ' on' : ''}`} title={tx('פתיחת הפרק')} onClick={() => onOpenChapter(id)}>
+                        {tx('פרק')} {number.get(id)}
+                        {id === activeId ? tx(' · כותב עכשיו') : ''}
                       </button>
                     ))}
                   {ev.materialIds
                     .filter((id) => matById.has(id))
                     .map((id) => (
-                      <button key={id} className="pp-chip" title="פתיחת דף הרקע" onClick={() => bg.openMaterial(id)}>
+                      <button key={id} className="pp-chip" title={tx('פתיחת דף הרקע')} onClick={() => bg.openMaterial(id)}>
                         {matById.get(id)!.name}
                       </button>
                     ))}

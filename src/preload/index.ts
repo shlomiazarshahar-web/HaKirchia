@@ -22,6 +22,9 @@ type BookAnd<T> = OpResult<{ book: Book; value: T }>
 
 const api = {
   platform: process.platform,
+  /** Feature 39: the interface language, known before the page loads */
+  locale: ipcRenderer.sendSync('app:locale') as 'he' | 'en' | 'ru',
+  setLanguage: (language: 'he' | 'en' | 'ru'): Promise<void> => ipcRenderer.invoke('settings:language', language),
   getSettings: (): Promise<Settings> => ipcRenderer.invoke('settings:get'),
   setTheme: (t: Theme): Promise<boolean> => ipcRenderer.invoke('settings:theme', t),
   setLastChapter: (bookPath: string, id: string): Promise<void> => ipcRenderer.invoke('settings:lastChapter', bookPath, id),

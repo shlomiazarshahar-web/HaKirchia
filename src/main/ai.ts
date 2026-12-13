@@ -1,5 +1,6 @@
 // Writing review with Claude (feature 19), the main-process side: the writer's own API key (kept
 // encrypted by Windows), and the calls to Claude. The window never sees the key.
+import { tx } from '../shared/i18n'
 import { app, safeStorage, type WebContents } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
@@ -53,25 +54,25 @@ export function aiSettings(): AiSettings {
 
 export async function client(): Promise<Anthropic> {
   const key = await readKey()
-  if (!key) throw new Error('עדיין לא הוגדר מפתח API. אפשר להגדיר אותו ב"הגדרות ביקורת".')
+  if (!key) throw new Error(tx('עדיין לא הוגדר מפתח API. אפשר להגדיר אותו ב"הגדרות ביקורת".'))
   return new Anthropic({ apiKey: key, maxRetries: 2 })
 }
 
 /** Errors in words the writer understands */
 export function errorText(e: unknown): string {
-  if (e instanceof Anthropic.APIUserAbortError) return 'בוטל'
-  if (e instanceof Anthropic.AuthenticationError) return 'המפתח לא התקבל. כדאי לבדוק שהעתקת אותו במלואו (מתחיל ב־sk-ant-).'
-  if (e instanceof Anthropic.PermissionDeniedError) return 'למפתח הזה אין הרשאה למודל שנבחר.'
-  if (e instanceof Anthropic.RateLimitError) return 'יותר מדי בקשות בזמן קצר, או שהגעת למגבלת השימוש בחשבון. כדאי לנסות שוב בעוד דקה.'
-  if (e instanceof Anthropic.APIConnectionError) return 'אין חיבור ל־Claude. כדאי לבדוק את החיבור לאינטרנט.'
+  if (e instanceof Anthropic.APIUserAbortError) return tx('בוטל')
+  if (e instanceof Anthropic.AuthenticationError) return tx('המפתח לא התקבל. כדאי לבדוק שהעתקת אותו במלואו (מתחיל ב־sk-ant-).')
+  if (e instanceof Anthropic.PermissionDeniedError) return tx('למפתח הזה אין הרשאה למודל שנבחר.')
+  if (e instanceof Anthropic.RateLimitError) return tx('יותר מדי בקשות בזמן קצר, או שהגעת למגבלת השימוש בחשבון. כדאי לנסות שוב בעוד דקה.')
+  if (e instanceof Anthropic.APIConnectionError) return tx('אין חיבור ל־Claude. כדאי לבדוק את החיבור לאינטרנט.')
   if (e instanceof Anthropic.BadRequestError) {
     const m = e.message.toLowerCase()
-    if (m.includes('credit') || m.includes('billing')) return 'אין מספיק קרדיט בחשבון ה־API. אפשר להוסיף ב־console.anthropic.com תחת Billing.'
-    if (m.includes('too long') || m.includes('context')) return 'הטקסט ארוך מדי לבקשה אחת. אפשר לבקר פרק אחד בכל פעם.'
-    return `Claude לא קיבל את הבקשה: ${e.message}`
+    if (m.includes('credit') || m.includes('billing')) return tx('אין מספיק קרדיט בחשבון ה־API. אפשר להוסיף ב־console.anthropic.com תחת Billing.')
+    if (m.includes('too long') || m.includes('context')) return tx('הטקסט ארוך מדי לבקשה אחת. אפשר לבקר פרק אחד בכל פעם.')
+    return tx('Claude לא קיבל את הבקשה: {0}', e.message)
   }
-  if (e instanceof Anthropic.InternalServerError) return 'Claude עמוס כרגע. כדאי לנסות שוב בעוד כמה דקות.'
-  if (e instanceof Anthropic.APIError) return `שגיאה מ־Claude: ${e.message}`
+  if (e instanceof Anthropic.InternalServerError) return tx('Claude עמוס כרגע. כדאי לנסות שוב בעוד כמה דקות.')
+  if (e instanceof Anthropic.APIError) return tx('שגיאה מ־Claude: {0}', e.message)
   return e instanceof Error ? e.message : String(e)
 }
 
@@ -130,9 +131,9 @@ async function streamOnce(body: Body, jobId: string, onText: (snapshot: string) 
       if (e instanceof Anthropic.BadRequestError && /fallback/i.test(e.message)) msg = await run(false)
       else throw e
     }
-    if (msg.stop_reason === 'refusal') throw new Error('Claude סירב להתייחס לטקסט הזה. אפשר לנסות קטע קצר יותר או ניסוח אחר של השאלה.')
+    if (msg.stop_reason === 'refusal') throw new Error(tx('Claude סירב להתייחס לטקסט הזה. אפשר לנסות קטע קצר יותר או ניסוח אחר של השאלה.'))
     const text = msg.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('')
-    if (msg.stop_reason === 'max_tokens' && !text) throw new Error('התשובה נקטעה. אפשר לנסות שוב עם טקסט קצר יותר.')
+    if (msg.stop_reason === 'max_tokens' && !text) throw new Error(tx('התשובה נקטעה. אפשר לנסות שוב עם טקסט קצר יותר.'))
     return { text, usage: usageOf(msg), model: msg.model }
   } catch (e) {
     throw new Error(errorText(e))
@@ -189,17 +190,17 @@ export async function checkBatchReview(batchId: string): Promise<BatchState> {
     for await (const r of await c.beta.messages.batches.results(batchId)) {
       if (r.result.type === 'succeeded') {
         const msg = r.result.message
-        if (msg.stop_reason === 'refusal') return { state: 'failed', error: 'Claude סירב לבקר את הטקסט הזה.' }
+        if (msg.stop_reason === 'refusal') return { state: 'failed', error: tx('Claude סירב לבקר את הטקסט הזה.') }
         const json = msg.content.flatMap((x) => (x.type === 'text' ? [x.text] : [])).join('')
-        if (!json) return { state: 'failed', error: 'התשובה נקטעה. אפשר לנסות שוב.' }
+        if (!json) return { state: 'failed', error: tx('התשובה נקטעה. אפשר לנסות שוב.') }
         return { state: 'done', json, usage: usageOf(msg, 0.5), model: msg.model }
       }
-      if (r.result.type === 'errored') return { state: 'failed', error: `שגיאה מ־Claude: ${r.result.error.error?.message ?? ''}` }
-      return { state: 'failed', error: r.result.type === 'expired' ? 'הביקורת לא הספיקה להיכתב בתוך יממה. אפשר לנסות שוב.' : 'הביקורת בוטלה.' }
+      if (r.result.type === 'errored') return { state: 'failed', error: tx('שגיאה מ־Claude: {0}', r.result.error.error?.message ?? '') }
+      return { state: 'failed', error: r.result.type === 'expired' ? tx('הביקורת לא הספיקה להיכתב בתוך יממה. אפשר לנסות שוב.') : tx('הביקורת בוטלה.') }
     }
-    return { state: 'failed', error: 'לא התקבלה תשובה' }
+    return { state: 'failed', error: tx('לא התקבלה תשובה') }
   } catch (e) {
-    if (e instanceof Anthropic.NotFoundError) return { state: 'failed', error: 'הביקורת כבר לא שמורה אצל Anthropic (עברו יותר מ־29 ימים).' }
+    if (e instanceof Anthropic.NotFoundError) return { state: 'failed', error: tx('הביקורת כבר לא שמורה אצל Anthropic (עברו יותר מ־29 ימים).') }
     if (e instanceof Anthropic.APIConnectionError) return { state: 'waiting' }
     throw new Error(errorText(e))
   }

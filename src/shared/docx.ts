@@ -6,6 +6,7 @@
 // from Word (images, tables, endnotes, comments, lists...) is reported in `warnings`, so the UI can
 // protect it.
 
+import { tx, uiDir } from './i18n'
 import JSZip from 'jszip'
 import { DOMParser } from '@xmldom/xmldom'
 import type { PMMark, PMNode } from './types'
@@ -495,8 +496,8 @@ export async function manuscriptToDocx(items: ManuscriptItem[], o: ManuscriptOpt
     lines.forEach((l) => body.push(textPara(l, 'MatterText')))
     body.push(spacer(false, lines.length ? 3600 - lines.length * line : 3600))
     body.push(textPara(o.title, 'MsTitle'))
-    if (o.author.trim()) body.push(textPara(`מאת ${o.author.trim()}`, 'MatterText', { center: true, before: 480 }))
-    if (words) body.push(textPara(`כ־${roughWords(words).toLocaleString('en-US')} מילים`, 'MatterText', { center: true, before: 960 }))
+    if (o.author.trim()) body.push(textPara(tx('מאת {0}', o.author.trim()), 'MatterText', { center: true, before: 480 }))
+    if (words) body.push(textPara(tx('כ־{0} מילים', roughWords(words).toLocaleString('en-US')), 'MatterText', { center: true, before: 960 }))
   }
   items.forEach((it, i) => {
     const pageBreak = o.cover || i > 0
@@ -711,7 +712,7 @@ async function readFootnotes(zip: JSZip): Promise<Map<string, string>> {
 export async function docxBlocks(data: Uint8Array | ArrayBuffer, opts: { splitPages?: boolean } = {}): Promise<{ blocks: PMNode[]; warnings: string[] }> {
   const zip = await JSZip.loadAsync(data)
   const docFile = zip.file('word/document.xml')
-  if (!docFile) throw new Error('הקובץ אינו מסמך Word תקין (חסר word/document.xml)')
+  if (!docFile) throw new Error(tx('הקובץ אינו מסמך Word תקין (חסר word/document.xml)'))
   const xml = await docFile.async('string')
   const stylesXmlStr = (await zip.file('word/styles.xml')?.async('string')) ?? null
   const ctx = parseStyles(stylesXmlStr)
@@ -751,24 +752,24 @@ export async function docxBlocks(data: Uint8Array | ArrayBuffer, opts: { splitPa
             else if (rn === 'br' && opts.splitPages && wAttr(rc, 'type') === 'page') pageBreakAt.push(inline.length)
             else if (rn === 'br' || rn === 'cr') inline.push({ type: 'hardBreak' })
             else if (rn === 'noBreakHyphen') pushText('‑', marks)
-            else if (rn === 'drawing' || rn === 'pict' || rn === 'object') warnings.add('תמונה או אובייקט')
+            else if (rn === 'drawing' || rn === 'pict' || rn === 'object') warnings.add(tx('תמונה או אובייקט'))
             else if (rn === 'footnoteReference') {
               const id = wAttr(rc, 'id') ?? ''
               const text = footnotes.get(id)
-              if (text === undefined) warnings.add('הערת שוליים')
+              if (text === undefined) warnings.add(tx('הערת שוליים'))
               else inline.push({ type: 'footnote', attrs: { text } })
-            } else if (rn === 'endnoteReference') warnings.add('הערת סיום')
-            else if (rn === 'commentReference') warnings.add('הערה של Word')
+            } else if (rn === 'endnoteReference') warnings.add(tx('הערת סיום'))
+            else if (rn === 'commentReference') warnings.add(tx('הערה של Word'))
           }
         } else if (['hyperlink', 'ins', 'moveTo', 'smartTag', 'fldSimple', 'customXml', 'sdt', 'sdtContent'].includes(name)) {
           walk(k)
         } else if (name === 'del' || name === 'moveFrom') {
-          warnings.add('שינויים במעקב')
+          warnings.add(tx('שינויים במעקב'))
         }
       }
     }
     walk(p)
-    if (child(pPr, 'numPr')) warnings.add('רשימה ממוספרת או תבליטים')
+    if (child(pPr, 'numPr')) warnings.add(tx('רשימה ממוספרת או תבליטים'))
 
     const explicitBidi = isOn(child(pPr, 'bidi'))
     const bidi = explicitBidi ?? styleBidi(styleId, ctx) ?? (guessDir(plain) ?? 'rtl') === 'rtl'
@@ -829,7 +830,7 @@ export async function docxBlocks(data: Uint8Array | ArrayBuffer, opts: { splitPa
         blocks.push(...got)
       }
       else if (name === 'tbl') {
-        warnings.add('טבלה')
+        warnings.add(tx('טבלה'))
         // keep the text of the table, cell by cell
         for (const tr of kids(k).filter((x) => local(x) === 'tr'))
           for (const tc of kids(tr).filter((x) => local(x) === 'tc')) walkBlocks(tc)
@@ -875,7 +876,7 @@ export async function isOurFile(data: Uint8Array): Promise<boolean> {
 }
 
 export function emptyDoc(): PMNode {
-  return { type: 'doc', content: [{ type: 'paragraph', attrs: { dir: 'rtl', textAlign: null } }] }
+  return { type: 'doc', content: [{ type: 'paragraph', attrs: { dir: uiDir(), textAlign: null } }] }
 }
 
 /** The plain text of a document, one line per paragraph (for word counts outside the editor). */

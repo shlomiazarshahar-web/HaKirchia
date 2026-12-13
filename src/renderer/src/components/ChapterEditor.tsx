@@ -1,3 +1,4 @@
+import { tx } from '@shared/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import type { AltDraft, Book, Chapter, PMNode } from '@shared/types'
@@ -42,7 +43,7 @@ export function ChapterEditor(props: Props) {
     api.loadChapter(book.path, chapter.id).then((r) => {
       if (!alive) return
       if (r.ok && r.value) setLoaded(r.value)
-      else setLoadError(r.error ?? 'שגיאה בפתיחת הפרק')
+      else setLoadError(r.error ?? tx('שגיאה בפתיחת הפרק'))
     })
     return () => {
       alive = false
@@ -58,8 +59,8 @@ export function ChapterEditor(props: Props) {
           <span className="fname">{chapter.file}</span>
         </div>
         <TitleInput title={chapter.title} onRename={props.onRename} />
-        {loadError && <div className="paper-state">לא הצלחתי לפתוח את הקובץ: {loadError}</div>}
-        {!loaded && !loadError && <div className="paper-state">פותח את הפרק…</div>}
+        {loadError && <div className="paper-state">{tx('לא הצלחתי לפתוח את הקובץ: {0}', loadError)}</div>}
+        {!loaded && !loadError && <div className="paper-state">{tx('פותח את הפרק…')}</div>}
         {loaded && (
           <ChapterBody
             bookPath={book.path}
@@ -91,7 +92,7 @@ export function AltEditor(props: Omit<Props, 'chapter' | 'onRename'> & { alt: Al
     api.loadAlt(book.path, alt.id).then((r) => {
       if (!alive) return
       if (r.ok && r.value) setLoaded(r.value)
-      else setLoadError(r.error ?? 'שגיאה בפתיחת הטיוטה')
+      else setLoadError(r.error ?? tx('שגיאה בפתיחת הטיוטה'))
     })
     return () => {
       alive = false
@@ -103,11 +104,11 @@ export function AltEditor(props: Omit<Props, 'chapter' | 'onRename'> & { alt: Al
       <article className="paper altpaper">
         <div className="docfile">
           <Icon name="alt" />
-          <span className="fname">טיוטה חלופית {alt.scene ? `לסצנה ${alt.scene.index + 1} ב` : 'ל'}"{chapter.title}"</span>
+          <span className="fname">{alt.scene ? tx('טיוטה חלופית לסצנה {0} ב"{1}"', alt.scene.index + 1, chapter.title) : tx('טיוטה חלופית ל"{0}"', chapter.title)}</span>
         </div>
         <div className="ch-title alt-title">{alt.name}</div>
-        {loadError && <div className="paper-state">לא הצלחתי לפתוח את הטיוטה: {loadError}</div>}
-        {!loaded && !loadError && <div className="paper-state">פותח את הטיוטה…</div>}
+        {loadError && <div className="paper-state">{tx('לא הצלחתי לפתוח את הטיוטה: {0}', loadError)}</div>}
+        {!loaded && !loadError && <div className="paper-state">{tx('פותח את הטיוטה…')}</div>}
         {loaded && (
           <ChapterBody
             bookPath={book.path}
@@ -143,8 +144,8 @@ function TitleInput({ title, onRename }: { title: string; onRename: (t: string) 
     <input
       className="ch-title"
       value={value}
-      aria-label="שם הפרק"
-      placeholder="שם הפרק"
+      aria-label={tx('שם הפרק')}
+      placeholder={tx('שם הפרק')}
       dir="auto"
       onChange={(e) => setValue(e.target.value)}
       onBlur={commit}
@@ -156,7 +157,7 @@ function TitleInput({ title, onRename }: { title: string; onRename: (t: string) 
         }
       }}
     />
-      <button className="ib icon title-btn" title="גופן, גודל ומיקום של כותרות הפרקים" aria-label="עיצוב כותרות הפרקים" onClick={() => window.dispatchEvent(new CustomEvent('hakirchia:title-style'))}>
+      <button className="ib icon title-btn" title={tx('גופן, גודל ומיקום של כותרות הפרקים')} aria-label={tx('עיצוב כותרות הפרקים')} onClick={() => window.dispatchEvent(new CustomEvent('hakirchia:title-style'))}>
         <Icon name="gear" />
       </button>
     </div>
@@ -242,7 +243,7 @@ export function ChapterBody({ bookPath, chapterId, initial, warnings, autoFocus,
         dirty.current = true
         jr.now()
         cb.current.onSaveState('error')
-        cb.current.onError(r.error ?? 'השמירה נכשלה')
+        cb.current.onError(r.error ?? tx('השמירה נכשלה'))
       } else {
         if (!dirty.current) jr.clear()
         cb.current.onSaveState(dirty.current ? 'dirty' : 'saved')
@@ -294,7 +295,7 @@ export function ChapterBody({ bookPath, chapterId, initial, warnings, autoFocus,
     content: initial,
     editable: !readOnly,
     autofocus: autoFocus ? 'end' : false,
-    editorProps: { attributes: { spellcheck: 'true', 'aria-label': 'טקסט הפרק' } },
+    editorProps: { attributes: { spellcheck: 'true', 'aria-label': tx('טקסט הפרק') } },
     onFocus: ({ editor }) => {
       if (activateOn === 'focus') cb.current.onEditor(editor)
     },
@@ -346,7 +347,7 @@ export function ChapterBody({ bookPath, chapterId, initial, warnings, autoFocus,
       await saving.current
       if (editor.isDestroyed) return
       if (dirty.current) {
-        cb.current.onError('קובץ הפרק השתנה מחוץ לכריכייה בזמן שהקלדת כאן. הטקסט שעל המסך יישמר ויחליף את השינוי החיצוני.')
+        cb.current.onError(tx('קובץ הפרק השתנה מחוץ לכריכייה בזמן שהקלדת כאן. הטקסט שעל המסך יישמר ויחליף את השינוי החיצוני.'))
         return
       }
       const r = await api.loadChapter(ids.current.bookPath, ids.current.chapterId)
@@ -399,14 +400,14 @@ export function ChapterBody({ bookPath, chapterId, initial, warnings, autoFocus,
       {readOnly && (
         <div className="warnbanner" role="alert">
           <div>
-            בקובץ הזה יש דברים שהכריכייה עוד לא יודעת להציג: <b>{warn.join(', ')}</b>. כדי לא לאבד אותם, הפרק פתוח לקריאה בלבד.
+            {tx('בקובץ הזה יש דברים שהכריכייה עוד לא יודעת להציג:')} <b>{warn.join(', ')}</b>{tx('. כדי לא לאבד אותם, הפרק פתוח לקריאה בלבד.')}
           </div>
           <div className="row">
             <button className="btn ghost" onClick={() => setReadOnly(false)}>
-              לערוך בכל זאת
+              {tx('לערוך בכל זאת')}
             </button>
           </div>
-          <div className="lp-note">אם עורכים, עותק של הקובץ המקורי יישמר קודם בתיקייה "גיבוי קבצים מקוריים" שבתיקיית הספר.</div>
+          <div className="lp-note">{tx('אם עורכים, עותק של הקובץ המקורי יישמר קודם בתיקייה "גיבוי קבצים מקוריים" שבתיקיית הספר.')}</div>
         </div>
       )}
       <div className="prose">

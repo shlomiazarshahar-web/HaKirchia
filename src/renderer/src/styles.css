@@ -6,6 +6,7 @@
   --w-ui: 'Assistant', 'Heebo', 'Segoe UI', sans-serif; --editor-font: 'Frank Ruhl Libre', serif;
   --paper-w: 720px; --paper-shadow: 0 1px 2px rgba(20, 40, 35, 0.08), 0 8px 28px rgba(20, 40, 35, 0.07); --radius: 8px;
   --overlay-w: 0px;
+  --ui-dir: rtl;
 }
 .app[data-mode='dark'] {
   --w-frame: #121716; --w-bar: #171d1c; --w-panel: #1a201f; --w-paper: #212927; --w-ink: #e2e8e5; --w-muted: #92a09b; --w-line: #2c3634;
@@ -40,7 +41,8 @@ body { background: #dde3e0; overflow: hidden; }
 .btn:disabled { opacity: 0.5; cursor: default; }
 
 /* title bar (drag area; Windows draws its own min/max/close on the right) */
-.titlebar { height: 34px; display: flex; align-items: center; gap: 10px; padding-inline: calc(12px + var(--overlay-w)) 12px; background: var(--w-frame); font-size: 12.5px; flex: none; -webkit-app-region: drag; user-select: none; }
+/* The title in the middle of the bar, clear of the window buttons (Windows keeps them on the right in every language) */
+.titlebar { height: 34px; display: flex; align-items: center; justify-content: center; gap: 10px; padding-inline: calc(12px + var(--overlay-w)); background: var(--w-frame); font-size: 12.5px; flex: none; -webkit-app-region: drag; user-select: none; }
 .titlebar .logo { width: 20px; height: 20px; }
 .titlebar .crumb { color: var(--w-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .titlebar b { font-weight: 600; color: var(--w-ink); }
@@ -236,14 +238,14 @@ body { background: #dde3e0; overflow: hidden; }
 .toast.error { background: var(--w-danger); color: #fff; }
 .fname { unicode-bidi: isolate; direction: ltr; }
 .home .wordmark { height: 72px; width: auto; align-self: center; }
-.home .update-line { align-self: center; margin-top: -10px; font-size: 12px; color: var(--w-muted); direction: rtl; }
+.home .update-line { align-self: center; margin-top: -10px; font-size: 12px; color: var(--w-muted); direction: var(--ui-dir); }
 .home .update-line a { color: var(--w-accent); }
 .home .update-tests { margin-top: -6px; display: flex; align-items: center; gap: 4px; cursor: pointer; }
 /* a new version is ready (auto-update, version 1.1); the toast is on the other side */
 .update-banner { position: absolute; bottom: 40px; right: 20px; max-width: 400px; background: var(--w-paper); color: var(--w-ink); border: 1px solid var(--w-line); border-inline-start: 4px solid var(--w-accent); padding: 12px 14px; border-radius: var(--radius); font-size: 13px; line-height: 1.55; z-index: 41; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); display: flex; flex-direction: column; gap: 10px; }
 .update-banner .ub-actions { display: flex; gap: 8px; }
 .update-banner a.btn { text-decoration: none; }
-.home .app-version { align-self: center; margin-top: -16px; font-size: 12px; color: var(--w-muted); direction: rtl; }
+.home .app-version { align-self: center; margin-top: -16px; font-size: 12px; color: var(--w-muted); direction: var(--ui-dir); }
 
 /* cork board (לוח שעם): a card per chapter, in reading order, grouped by part */
 .board { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: auto; padding: 18px 24px 48px; gap: 16px;
@@ -403,6 +405,9 @@ body { background: #dde3e0; overflow: hidden; }
 .qstyle:has(input:checked) { border-color: var(--w-accent); background: var(--w-soft); color: var(--w-ink); }
 .qstyle input { position: absolute; opacity: 0; pointer-events: none; }
 .qstyle:has(input:focus-visible) { outline: 2px solid var(--w-accent); outline-offset: 1px; }
+.langs { grid-template-columns: repeat(3, 1fr); }
+button.qstyle { background: none; font: inherit; font-size: 13px; }
+button.qstyle[aria-checked='true'] { border-color: var(--w-accent); background: var(--w-soft); color: var(--w-ink); }
 .qs-sample { font-family: var(--editor-font); font-size: 20px; color: var(--w-ink); }
 .set-row { display: flex; align-items: baseline; gap: 8px; font-size: 13.5px; cursor: pointer; flex-wrap: wrap; }
 .set-ex { font-size: 12px; color: var(--w-muted); font-family: var(--editor-font); }
@@ -688,7 +693,7 @@ body { background: #dde3e0; overflow: hidden; }
 .pdfpage .sp.pair { background: #fcefc4; }
 .pdfpage .sp.picked { outline: 2px solid var(--w-accent); outline-offset: 1px; }
 .pdfpage .sp.here { box-shadow: inset 3px 0 0 #d19a1e; }
-.sp-flag { position: absolute; font: 600 10.5px/1 var(--w-ui); direction: rtl; padding: 3px 7px; border-radius: 9px; white-space: nowrap; }
+.sp-flag { position: absolute; font: 600 10.5px/1 var(--w-ui); direction: var(--ui-dir); padding: 3px 7px; border-radius: 9px; white-space: nowrap; }
 /* in the page's margins, so they never cover the text */
 .sp-flag.start { top: 0; left: calc(100% + 3px); padding: 3px 5px; background: var(--w-accent); color: var(--w-on-accent); }
 .sp-flag.end { bottom: 0; left: calc(100% + 3px); padding: 3px 5px; background: var(--w-accent); color: var(--w-on-accent); }
@@ -780,10 +785,10 @@ body { background: #dde3e0; overflow: hidden; }
 .pdf-suggest { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 7px 12px; background: var(--w-hl); color: var(--w-ink); border-bottom: 1px solid var(--w-line); font-size: 13px; line-height: 1.5; }
 .pdf-suggest > span { flex: 1; min-width: 200px; }
 .pdf-suggest .btn { padding: 4px 10px; font-size: 12.5px; }
-.sp-guess { all: unset; position: absolute; z-index: 3; cursor: pointer; font: 600 11px var(--w-ui); direction: rtl; background: var(--w-thread); color: #fff; border-radius: 9px; padding: 1px 7px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
+.sp-guess { all: unset; position: absolute; z-index: 3; cursor: pointer; font: 600 11px var(--w-ui); direction: var(--ui-dir); background: var(--w-thread); color: #fff; border-radius: 9px; padding: 1px 7px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
 .sp-guess:hover { filter: brightness(1.1); }
 .sp-scene { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--w-thread); z-index: 2; pointer-events: none; opacity: 0.85; }
-.sp-scene span { position: absolute; right: 4px; top: -9px; font: 600 10.5px var(--w-ui); direction: rtl; background: var(--w-thread); color: #fff; border-radius: 8px; padding: 0 6px; }
+.sp-scene span { position: absolute; right: 4px; top: -9px; font: 600 10.5px var(--w-ui); direction: var(--ui-dir); background: var(--w-thread); color: #fff; border-radius: 8px; padding: 0 6px; }
 
 .dialog.split { width: min(680px, calc(100vw - 40px)); max-height: calc(100vh - 60px); }
 .split-list { display: flex; flex-direction: column; gap: 2px; overflow: auto; max-height: 50vh; border: 1px solid var(--w-line); border-radius: var(--radius); padding: 4px; }
@@ -984,7 +989,7 @@ body { background: #dde3e0; overflow: hidden; }
 .cimg-wait { aspect-ratio: 4 / 3; background: var(--w-panel); }
 .cimg.sel img { outline: 2px solid var(--w-accent); outline-offset: 2px; }
 .cimg.dim { opacity: 0.18; }
-.cimg figcaption { direction: rtl; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px; padding-top: 4px; color: var(--w-ink); }
+.cimg figcaption { direction: var(--ui-dir); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px; padding-top: 4px; color: var(--w-ink); }
 .cimg figcaption > span { width: 100%; }
 .cimg-size { position: absolute; right: -6px; bottom: -6px; width: 14px; height: 14px; border-radius: 50%; background: var(--w-accent); border: 2px solid var(--w-paper); cursor: nwse-resize; }
 :where(.cgroup, .cg-palette button) { --g: var(--w-thread); }
@@ -996,7 +1001,7 @@ body { background: #dde3e0; overflow: hidden; }
 .cgroup { position: absolute; border: 2px solid color-mix(in srgb, var(--g) 55%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--g) 9%, transparent); transition: left .12s, top .12s, width .12s, height .12s, box-shadow .15s; }
 .canvas.panning .cgroup, .cgroup:active { transition: none; }
 .cgroup.joining { box-shadow: 0 0 0 4px color-mix(in srgb, var(--g) 45%, transparent); background: color-mix(in srgb, var(--g) 18%, transparent); }
-.cg-head { direction: rtl; position: absolute; top: 0; inset-inline: 0; height: 30px; display: flex; align-items: center; gap: 4px; padding: 0 6px; cursor: move; border-radius: 8px 8px 0 0; background: color-mix(in srgb, var(--g) 16%, transparent); }
+.cg-head { direction: var(--ui-dir); position: absolute; top: 0; inset-inline: 0; height: 30px; display: flex; align-items: center; gap: 4px; padding: 0 6px; cursor: move; border-radius: 8px 8px 0 0; background: color-mix(in srgb, var(--g) 16%, transparent); }
 .cg-head .grow { flex: 1; }
 .cg-head input { all: unset; font-weight: 700; font-size: 14px; color: color-mix(in srgb, var(--g) 80%, var(--w-ink)); padding: 1px 4px; border-radius: 4px; min-width: 3ch; max-width: 60%; field-sizing: content; cursor: text; }
 .cg-head > span:first-child { display: contents; }
@@ -1009,9 +1014,9 @@ body { background: #dde3e0; overflow: hidden; }
 .cg-head .ib.icon { padding: 2px; opacity: 0; color: var(--w-muted); }
 .cgroup:hover .cg-head .ib.icon { opacity: 1; }
 .cg-size { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; cursor: nwse-resize; border-right: 3px solid var(--g); border-bottom: 3px solid var(--g); border-radius: 0 0 6px 0; }
-.czoom { position: absolute; bottom: 10px; left: 10px; display: flex; gap: 2px; background: var(--w-paper); border: 1px solid var(--w-line); border-radius: var(--radius); padding: 2px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); direction: rtl; cursor: default; }
+.czoom { position: absolute; bottom: 10px; left: 10px; display: flex; gap: 2px; background: var(--w-paper); border: 1px solid var(--w-line); border-radius: var(--radius); padding: 2px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); direction: var(--ui-dir); cursor: default; }
 .czoom .ib { font-size: 12.5px; padding: 3px 8px; }
-.canvas-empty { position: absolute; inset-inline: 0; margin: 40px auto 0; direction: rtl; cursor: default; }
+.canvas-empty { position: absolute; inset-inline: 0; margin: 40px auto 0; direction: var(--ui-dir); cursor: default; }
 .canvas .pdrop { top: 10px; }
 .bbar .btn kbd { font-size: 10.5px; opacity: 0.75; font-family: inherit; margin-inline-start: 4px; }
 .btitle { all: unset; cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 2px 8px 0; font-family: var(--editor-font); font-size: 17px; font-weight: 600; color: var(--w-ink); }
@@ -1217,7 +1222,7 @@ body { background: #dde3e0; overflow: hidden; }
 .nq-amb-opts .syn-w { font-size: 19px; }
 
 /* Translation memory (round 11, feature 46): bottom of the source pane */
-.tm { border-top: 1px solid var(--w-line); background: var(--w-panel); flex: none; display: flex; flex-direction: column; max-height: 42%; direction: rtl; }
+.tm { border-top: 1px solid var(--w-line); background: var(--w-panel); flex: none; display: flex; flex-direction: column; max-height: 42%; direction: var(--ui-dir); }
 .tm-head { display: flex; align-items: center; gap: 6px; padding: 3px 6px; font-size: 12.5px; }
 .tm-head .ib { font-size: 12.5px; padding: 3px 6px; }
 .tm-head .grow { flex: 1; }
@@ -1713,3 +1718,10 @@ g.sp-arc.paid circle { fill: var(--w-accent); }
 .set-tabs button.on { color: var(--w-ink); font-weight: 600; border-bottom-color: var(--w-accent); }
 .set-tabs button:focus-visible { outline: 2px solid var(--w-accent); outline-offset: -2px; }
 .set-tabs + section { border-top: none !important; padding-top: 0 !important; }
+
+/* Feature 39: the interface font (Assistant) has no Cyrillic letters, so the Russian interface uses
+   the Windows interface font for all its text instead of mixing two fonts in one sentence. */
+:root[lang='ru'] { --w-ui: 'Segoe UI', 'Assistant', 'Heebo', sans-serif; }
+
+/* UI pieces inside left-to-right areas (canvas, PDF page) follow the interface's direction */
+:root.ltr-ui .app { --ui-dir: ltr; }

@@ -6,6 +6,7 @@
 // How: the whole book is one multi-column box whose columns are exactly the pages' text areas.
 // Columns run from right to left; the box is moved sideways to show one spread at a time.
 
+import { isRtl, tx } from '@shared/i18n'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Book, PMNode } from '@shared/types'
 import { bookCss, bookSections, oddPagePlan, pageGeometry, sectionTag, tocEntries, type Section } from '@shared/bookhtml'
@@ -17,6 +18,8 @@ import { usePrefs } from '../prefs'
 import { Icon } from './Icons'
 
 const MM = 96 / 25.4
+/** Hebrew books open from the right; with the English or Russian interface the book reads left to right */
+const LTR = !isRtl()
 
 interface Props {
   book: Book
@@ -66,7 +69,7 @@ export function ReadingView({ book, startId, onPublish, onEditMatter, onExport, 
     let alive = true
     api.exportData(book.path).then((r) => {
       if (!alive) return
-      if (!r.ok || !r.value) return onError(r.error ?? 'לא ניתן לקרוא את הפרקים')
+      if (!r.ok || !r.value) return onError(r.error ?? tx('לא ניתן לקרוא את הפרקים'))
       setDocs(r.value.docs)
     })
     return () => {
@@ -100,7 +103,7 @@ export function ReadingView({ book, startId, onPublish, onEditMatter, onExport, 
       {sections ? (
         <Pages book={book} sections={sections} layout={layout} startId={startId} onOpenChapter={onOpenChapter} panelOpen={panel} onPanel={() => setPanel(!panel)} />
       ) : (
-        <div className="rd-loading">פותח את הספר…</div>
+        <div className="rd-loading">{tx('פותח את הספר…')}</div>
       )}
       {panel && <LayoutPanel bookPath={book.path} layout={layout} onChange={setLayout} onEditMatter={onEditMatter} onExport={onExport} onError={onError} onClose={() => setPanel(false)} />}
     </div>
@@ -159,10 +162,10 @@ function Pages({ book, sections, layout, startId, onOpenChapter, panelOpen, onPa
     return () => document.fonts.removeEventListener('loadingdone', on)
   }, [])
 
-  /** The page an element starts on: its column, counted from the right */
+  /** The page an element starts on: its column, counted from the side the book opens on */
   const pageOf = (el: HTMLElement): number => {
     const f = flow.current!
-    return Math.max(0, Math.round((f.clientWidth - colW - el.offsetLeft) / stride))
+    return Math.max(0, Math.round((LTR ? el.offsetLeft : f.clientWidth - colW - el.offsetLeft) / stride))
   }
 
   useLayoutEffect(() => {
@@ -232,13 +235,15 @@ function Pages({ book, sections, layout, startId, onOpenChapter, panelOpen, onPa
     if (measure && spread > lastSpread) setSpread(lastSpread)
   }, [measure, lastSpread])
 
-  // Keys: left = forward (like turning a page of a Hebrew book)
+  // Keys: left = forward (like turning a page of a Hebrew book), right = forward in a left-to-right book
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (t.closest('input, select, textarea, [contenteditable="true"]')) return
-      if (e.key === 'ArrowLeft' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) go(spread + 1)
-      else if (e.key === 'ArrowRight' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) go(spread - 1)
+      const fwd = LTR ? 'ArrowRight' : 'ArrowLeft'
+      const back = LTR ? 'ArrowLeft' : 'ArrowRight'
+      if (e.key === fwd || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) go(spread + 1)
+      else if (e.key === back || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) go(spread - 1)
       else if (e.key === 'Home') go(0)
       else if (e.key === 'End') go(lastSpread)
       else return
@@ -275,10 +280,13 @@ function Pages({ book, sections, layout, startId, onOpenChapter, panelOpen, onPa
     return { head, num: layout.pageNumbers ? String(p) : '' }
   }
 
-  const right = spread * 2
-  const left = spread * 2 + 1
+  // the spread's two pages: the earlier one is on the right in a Hebrew book, on the left in a left-to-right one
+  const first = spread * 2
+  const second = spread * 2 + 1
+  const right = LTR ? second : first
+  const left = LTR ? first : second
   const toc = useMemo(() => tocEntries({ title: book.title, chapters: book.chapters.map((c) => ({ id: c.id, title: c.title, doc: { type: 'doc' } })), outline: book.outline, publish: book.publish }), [book])
-  const here = sectionAt(left <= (measure?.pages ?? 0) ? left : right)
+  const here = sectionAt(second <= (measure?.pages ?? 0) ? second : first)
   const hereId = sections[here]?.kind === 'matter' ? '' : (sections[here]?.id ?? '')
 
   // Links inside the book (contents, notes) turn to the page instead of scrolling
@@ -292,12 +300,12 @@ function Pages({ book, sections, layout, startId, onOpenChapter, panelOpen, onPa
     }
     const sel = window.getSelection()
     if (sel && !sel.isCollapsed) return
-    // a click on the left page turns forward, on the right page back
+    // a click on the left page turns forward, on the right page back (the other way in a left-to-right book)
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
     if (e.detail === 1) {
       const x = e.clientX - r.left
-      if (x < r.width * 0.25) go(spread + 1)
-      else if (x > r.width * 0.75) go(spread - 1)
+      if (x < r.width * 0.25) go(spread + (LTR ? -1 : 1))
+      else if (x > r.width * 0.75) go(spread + (LTR ? 1 : -1))
     }
   }
   const onDoubleClick = (e: React.MouseEvent) => {
@@ -306,7 +314,7 @@ function Pages({ book, sections, layout, startId, onOpenChapter, panelOpen, onPa
     if (s?.kind === 'chapter') onOpenChapter(s.id)
   }
 
-  const pageInfo = measure ? (spread === 0 ? `עמוד 1 מתוך ${measure.pages}` : left <= measure.pages ? `עמודים ${right}–${left} מתוך ${measure.pages}` : `עמוד ${right} מתוך ${measure.pages}`) : 'מעמד את הספר…'
+  const pageInfo = measure ? (spread === 0 ? tx('עמוד 1 מתוך {0}', measure.pages) : second <= measure.pages ? tx('עמודים {0}–{1} מתוך {2}', first, second, measure.pages) : tx('עמוד {0} מתוך {1}', first, measure.pages)) : tx('מעמד את הספר…')
   const dRight = decor(right)
   const dLeft = decor(left)
   const hs = elStyle(layout, 'heads')
@@ -315,7 +323,7 @@ function Pages({ book, sections, layout, startId, onOpenChapter, panelOpen, onPa
     p >= 1 && (!measure || p <= measure.pages) ? (
       <div className={`rd-paper ${side}`} style={{ width: pageW, height: pageH }}>
         {d.head && (
-          <div className="rd-head" style={{ ...headFont, top: (g.top * MM) / 2 - 8, insetInline: side === 'right' ? `${g.outer * MM}px ${g.inner * MM}px` : `${g.inner * MM}px ${g.outer * MM}px` }}>
+          <div className="rd-head" style={{ ...headFont, top: (g.top * MM) / 2 - 8, left: (side === 'right' ? g.inner : g.outer) * MM, right: (side === 'right' ? g.outer : g.inner) * MM }}>
             {d.head}
           </div>
         )}
@@ -332,12 +340,12 @@ function Pages({ book, sections, layout, startId, onOpenChapter, panelOpen, onPa
   return (
     <div className="rd-main">
       <div className="rd-bar">
-        <select className="ppick" aria-label="מעבר לפרק" value={hereId} onChange={(e) => {
+        <select className="ppick" aria-label={tx('מעבר לפרק')} value={hereId} onChange={(e) => {
           const i = sections.findIndex((s) => s.id === e.target.value)
           if (i >= 0 && measure?.starts[i]) goPage(measure.starts[i])
         }}>
           <option value="" disabled>
-            {sections[here]?.kind === 'matter' ? 'עמודי פתיחה וסיום' : 'מעבר לפרק…'}
+            {sections[here]?.kind === 'matter' ? tx('עמודי פתיחה וסיום') : tx('מעבר לפרק…')}
           </option>
           {toc.map((t) => (
             <option key={t.id} value={t.id}>
@@ -346,22 +354,22 @@ function Pages({ book, sections, layout, startId, onOpenChapter, panelOpen, onPa
           ))}
         </select>
         <span className="grow" />
-        <button className="ib icon" title="אחורה (חץ ימינה)" aria-label="עמודים קודמים" disabled={spread === 0} onClick={() => go(spread - 1)}>
-          <Icon name="prev" />
+        <button className="ib icon" title={tx('אחורה (חץ ימינה)')} aria-label={tx('עמודים קודמים')} disabled={spread === 0} onClick={() => go(spread - 1)}>
+          <Icon name={LTR ? 'next' : 'prev'} />
         </button>
         <small className="rd-info">{pageInfo}</small>
-        <button className="ib icon" title="קדימה (חץ שמאלה)" aria-label="עמודים הבאים" disabled={spread >= lastSpread} onClick={() => go(spread + 1)}>
-          <Icon name="next" />
+        <button className="ib icon" title={tx('קדימה (חץ שמאלה)')} aria-label={tx('עמודים הבאים')} disabled={spread >= lastSpread} onClick={() => go(spread + 1)}>
+          <Icon name={LTR ? 'prev' : 'next'} />
         </button>
         <span className="grow" />
-        <button className="ib" aria-pressed={panelOpen} title="גודל עמוד, גופן וגודל האות, כותרות הפרקים, ומתגי עימוד" onClick={onPanel}>
+        <button className="ib" aria-pressed={panelOpen} title={tx('גודל עמוד, גופן וגודל האות, כותרות הפרקים, ומתגי עימוד')} onClick={onPanel}>
           <Icon name="gear" />
-          עימוד
+          {tx('עימוד')}
         </button>
       </div>
       <div className="rd-stage" ref={stage} onWheel={onWheel}>
         <div className="rd-fitbox" style={{ width: 2 * pageW * fit, height: pageH * fit }}>
-        <div className="rd-spread" style={{ width: 2 * pageW, height: pageH, transform: `scale(${fit})` }} onClick={onClick} onDoubleClick={onDoubleClick} title="לחיצה כפולה על הטקסט פותחת את הפרק לכתיבה">
+        <div className="rd-spread" style={{ width: 2 * pageW, height: pageH, transform: `scale(${fit})` }} onClick={onClick} onDoubleClick={onDoubleClick} title={tx('לחיצה כפולה על הטקסט פותחת את הפרק לכתיבה')}>
           {paper('right', right, dRight)}
           {paper('left', left, dLeft)}
           <style>{css}</style>
@@ -370,8 +378,8 @@ function Pages({ book, sections, layout, startId, onOpenChapter, panelOpen, onPa
             <div
               ref={flow}
               className={`rd-flow${measure ? '' : ' measuring'}`}
-              dir="rtl"
-              style={{ width: 2 * colW + gap, height: colH, columnWidth: colW, columnGap: gap, transform: `translateX(${spread * 2 * stride}px)` }}
+              dir={LTR ? 'ltr' : 'rtl'}
+              style={{ width: 2 * colW + gap, height: colH, columnWidth: colW, columnGap: gap, transform: `translateX(${(LTR ? -1 : 1) * spread * 2 * stride}px)` }}
             />
           </div>
         </div>
@@ -401,16 +409,16 @@ function LayoutPanel({ bookPath, layout, onChange, onEditMatter, onExport, onErr
     </label>
   )
   return (
-    <aside className="rd-panel" aria-label="עימוד">
+    <aside className="rd-panel" aria-label={tx('עימוד')}>
       <div className="rd-panel-h">
-        <b>עימוד הספר</b>
-        <button className="ib icon" aria-label="סגירה" onClick={onClose}>
+        <b>{tx('עימוד הספר')}</b>
+        <button className="ib icon" aria-label={tx('סגירה')} onClick={onClose}>
           <Icon name="close" />
         </button>
       </div>
-      <p className="lp-note">ההגדרות נשמרות בספר, וה־PDF להדפסה יוצא בדיוק כך.</p>
+      <p className="lp-note">{tx('ההגדרות נשמרות בספר, וה־PDF להדפסה יוצא בדיוק כך.')}</p>
       <label className="field">
-        גודל עמוד
+        {tx('גודל עמוד')}
         <select value={layout.pageSize} onChange={(e) => onChange({ pageSize: e.target.value as PageSize })}>
           {(Object.keys(PAGE_SIZES) as PageSize[]).map((k) => (
             <option key={k} value={k}>
@@ -419,9 +427,9 @@ function LayoutPanel({ bookPath, layout, onChange, onEditMatter, onExport, onErr
           ))}
         </select>
       </label>
-      <div className="set-sub">גוף הטקסט</div>
+      <div className="set-sub">{tx('גוף הטקסט')}</div>
       <label className="field">
-        גופן
+        {tx('גופן')}
         <select value={layout.font} onChange={(e) => onChange({ font: e.target.value })} style={{ fontFamily: layout.font }}>
           {fonts.map((f) => (
             <option key={f} value={f} style={{ fontFamily: f }}>
@@ -430,9 +438,9 @@ function LayoutPanel({ bookPath, layout, onChange, onEditMatter, onExport, onErr
           ))}
         </select>
       </label>
-      <SizeField label="גודל האות" value={layout.fontSize} min={8} max={20} step={0.5} onChange={(fontSize) => onChange({ fontSize })} />
+      <SizeField label={tx('גודל האות')} value={layout.fontSize} min={8} max={20} step={0.5} onChange={(fontSize) => onChange({ fontSize })} />
       <label className="field">
-        רווח בין שורות
+        {tx('רווח בין שורות')}
         <select value={String(layout.lineHeight)} onChange={(e) => onChange({ lineHeight: Number(e.target.value) })}>
           {[1.2, 1.35, 1.5, 1.65, 1.8, 2].map((v) => (
             <option key={v} value={String(v)}>
@@ -441,29 +449,29 @@ function LayoutPanel({ bookPath, layout, onChange, onEditMatter, onExport, onErr
           ))}
         </select>
       </label>
-      <div className="set-sub">עיצוב חלקי הספר</div>
+      <div className="set-sub">{tx('עיצוב חלקי הספר')}</div>
       <ElementsSection layout={layout} onChange={onChange} />
-      <div className="set-sub">מעבר סצנה</div>
+      <div className="set-sub">{tx('מעבר סצנה')}</div>
       <SceneImageField bookPath={bookPath} layout={layout} onChange={onChange} onError={onError} />
-      <div className="set-sub">עימוד</div>
-      {sw('partPage', 'כל כותרת חלק בעמוד משלה, באמצע העמוד')}
-      {sw('chapterNewPage', 'כל פרק מתחיל בעמוד חדש')}
-      {sw('chapterOdd', 'פרק מתחיל תמיד בעמוד שמאלי (אי־זוגי)', 'כמו בספרים מודפסים: אם צריך, נוסף עמוד ריק לפני הפרק', !layout.chapterNewPage)}
-      {sw('justify', 'יישור לשני הצדדים')}
-      <label className="set-row" title="בתחתית העמוד: כל הערה בעמוד שבו מופיע הסימון שלה. המספור רץ ברצף בכל הספר">
+      <div className="set-sub">{tx('עימוד')}</div>
+      {sw('partPage', tx('כל כותרת חלק בעמוד משלה, באמצע העמוד'))}
+      {sw('chapterNewPage', tx('כל פרק מתחיל בעמוד חדש'))}
+      {sw('chapterOdd', tx('פרק מתחיל תמיד בעמוד שמאלי (אי־זוגי)'), tx('כמו בספרים מודפסים: אם צריך, נוסף עמוד ריק לפני הפרק'), !layout.chapterNewPage)}
+      {sw('justify', tx('יישור לשני הצדדים'))}
+      <label className="set-row" title={tx('בתחתית העמוד: כל הערה בעמוד שבו מופיע הסימון שלה. המספור רץ ברצף בכל הספר')}>
         <input type="checkbox" checked={layout.notesAt === 'chapter'} onChange={(e) => onChange({ notesAt: e.target.checked ? 'chapter' : 'page' })} />
-        <span>הערות שוליים בסוף כל פרק (במקום בתחתית העמוד)</span>
+        <span>{tx('הערות שוליים בסוף כל פרק (במקום בתחתית העמוד)')}</span>
       </label>
-      {sw('pageNumbers', 'מספרי עמודים')}
-      {sw('runningHeads', 'שם הספר ושם הפרק בראש העמוד')}
-      {sw('matter', 'עמודי פתיחה וסיום (שער, הקדשה, תוכן…)')}
+      {sw('pageNumbers', tx('מספרי עמודים'))}
+      {sw('runningHeads', tx('שם הספר ושם הפרק בראש העמוד'))}
+      {sw('matter', tx('עמודי פתיחה וסיום (שער, הקדשה, תוכן…)'))}
       <button className="btn ghost" onClick={onEditMatter}>
-        עריכת עמודי הפתיחה והסיום…
+        {tx('עריכת עמודי הפתיחה והסיום…')}
       </button>
-      <div className="set-sub">ייצוא</div>
+      <div className="set-sub">{tx('ייצוא')}</div>
       <div className="rd-exports">
         <button className="btn ghost" onClick={() => onExport('pdf')}>
-          PDF להדפסה
+          {tx('PDF להדפסה')}
         </button>
         <button className="btn ghost" onClick={() => onExport('docx')}>
           Word
@@ -483,30 +491,30 @@ function LayoutPanel({ bookPath, layout, onChange, onEditMatter, onExport, onErr
 function SceneImageField({ bookPath, layout, onChange, onError }: { bookPath: string; layout: BookLayout; onChange: (patch: Partial<BookLayout>) => void; onError: (msg: string) => void }) {
   const pick = async () => {
     const r = await api.pickSceneImage(bookPath)
-    if (!r.ok) return onError(r.error ?? 'לא הצלחתי להוסיף את התמונה')
+    if (!r.ok) return onError(r.error ?? tx('לא הצלחתי להוסיף את התמונה'))
     // the tick makes the view read the file again when an image of the same name replaced it
     if (r.value) onChange({ sceneImage: r.value, sceneImageTick: Date.now() })
   }
   return (
     <>
-      <p className="lp-note">בכתיבה נשאר * * *. במצב קריאה, ב־PDF וב־ePub יופיע במקומו קישוט שבוחרים.</p>
+      <p className="lp-note">{tx('בכתיבה נשאר * * *. במצב קריאה, ב־PDF וב־ePub יופיע במקומו קישוט שבוחרים.')}</p>
       <div className="rd-exports">
         <button className="btn ghost" onClick={() => void pick()}>
-          {layout.sceneImage ? 'החלפת התמונה…' : 'בחירת תמונה…'}
+          {layout.sceneImage ? tx('החלפת התמונה…') : tx('בחירת תמונה…')}
         </button>
         {layout.sceneImage && (
           <button className="btn ghost" onClick={() => onChange({ sceneImage: '' })}>
-            חזרה ל־* * *
+            {tx('חזרה ל־* * *')}
           </button>
         )}
       </div>
       {layout.sceneImage && (
         <label className="field">
-          גובה התמונה
+          {tx('גובה התמונה')}
           <select value={String(layout.sceneImageSize)} onChange={(e) => onChange({ sceneImageSize: Number(e.target.value) })}>
             {[1, 1.5, 2, 3, 4, 6].map((v) => (
               <option key={v} value={String(v)}>
-                {v === 1 ? 'שורה אחת' : `${v} שורות`}
+                {v === 1 ? tx('שורה אחת') : tx('{0} שורות', v)}
               </option>
             ))}
           </select>
@@ -523,7 +531,7 @@ export function SizeField({ label, value, min, max, step, onChange }: { label: s
     <div className="field size-field">
       {label}
       <div className="size-row">
-        <button className="ib icon" aria-label="קטן יותר" disabled={value <= min} onClick={() => set(value - step)}>
+        <button className="ib icon" aria-label={tx('קטן יותר')} disabled={value <= min} onClick={() => set(value - step)}>
           <Icon name="minus" />
         </button>
         <input
@@ -538,8 +546,8 @@ export function SizeField({ label, value, min, max, step, onChange }: { label: s
             if (isFinite(v) && v >= min && v <= max) onChange(v)
           }}
         />
-        <span className="unit">נק׳</span>
-        <button className="ib icon" aria-label="גדול יותר" disabled={value >= max} onClick={() => set(value + step)}>
+        <span className="unit">{tx('נק׳')}</span>
+        <button className="ib icon" aria-label={tx('גדול יותר')} disabled={value >= max} onClick={() => set(value + step)}>
           <Icon name="plus" />
         </button>
       </div>
@@ -557,9 +565,9 @@ export function ElementStyleFields({ el, layout, onChange }: { el: ElementKey; l
   return (
     <>
       <label className="field">
-        גופן
+        {tx('גופן')}
         <select value={st.font} onChange={(e) => set({ font: e.target.value })} style={{ fontFamily: st.font || layout.font }}>
-          <option value="">כמו הטקסט ({layout.font})</option>
+          <option value="">{tx('כמו הטקסט ({0})', layout.font)}</option>
           {fonts.map((f) => (
             <option key={f} value={f} style={{ fontFamily: f }}>
               {f}
@@ -568,24 +576,24 @@ export function ElementStyleFields({ el, layout, onChange }: { el: ElementKey; l
         </select>
       </label>
       <div className="size-auto">
-        <SizeField label={st.auto ? 'גודל (לפי הטקסט)' : 'גודל'} value={st.size} min={6} max={72} step={el === 'notes' || el === 'heads' || el === 'matterText' || el === 'toc' ? 0.5 : 1} onChange={(size) => set({ size })} />
+        <SizeField label={st.auto ? tx('גודל (לפי הטקסט)') : tx('גודל')} value={st.size} min={6} max={72} step={el === 'notes' || el === 'heads' || el === 'matterText' || el === 'toc' ? 0.5 : 1} onChange={(size) => set({ size })} />
         {!st.auto && (
-          <button className="ib" title="הגודל ישתנה שוב יחד עם גודל הטקסט" onClick={() => set({ size: 0 })}>
-            <Icon name="undo" size={13} /> לפי הטקסט
+          <button className="ib" title={tx('הגודל ישתנה שוב יחד עם גודל הטקסט')} onClick={() => set({ size: 0 })}>
+            <Icon name="undo" size={13} /> {tx('לפי הטקסט')}
           </button>
         )}
       </div>
-      <div className="seg title-seg" role="group" aria-label="מיקום">
+      <div className="seg title-seg" role="group" aria-label={tx('מיקום')}>
         {info.aligns.map((a) => (
           <button key={a} aria-pressed={st.align === a} onClick={() => set({ align: a })}>
             {a !== 'auto' && <Icon name={a === 'center' ? 'align-c' : a === 'start' ? 'align-r' : 'align-l'} size={14} />} {ALIGN_LABEL[a]}
           </button>
         ))}
-        <button aria-pressed={st.bold} title="מודגש" onClick={() => set({ bold: !st.bold })}>
-          <b>מודגש</b>
+        <button aria-pressed={st.bold} title={tx('מודגש')} onClick={() => set({ bold: !st.bold })}>
+          <b>{tx('מודגש')}</b>
         </button>
-        <button aria-pressed={!!st.italic} title="נטוי" onClick={() => set({ italic: !st.italic })}>
-          <i>נטוי</i>
+        <button aria-pressed={!!st.italic} title={tx('נטוי')} onClick={() => set({ italic: !st.italic })}>
+          <i>{tx('נטוי')}</i>
         </button>
       </div>
     </>
@@ -599,13 +607,13 @@ export function ElementsSection({ layout, onChange, keys, initial }: { layout: B
   return (
     <>
       <label className="field">
-        מה לעצב
+        {tx('מה לעצב')}
         <select value={el} onChange={(e) => setEl(e.target.value as ElementKey)}>
           {(keys
-            ? [{ label: 'סגנונות', keys }]
+            ? [{ label: tx('סגנונות'), keys }]
             : [
-                { label: 'חלקי הספר', keys: ELEMENT_KEYS.filter((k) => !TEXT_KEYS.includes(k)) },
-                { label: 'בתוך הטקסט', keys: TEXT_KEYS }
+                { label: tx('חלקי הספר'), keys: ELEMENT_KEYS.filter((k) => !TEXT_KEYS.includes(k)) },
+                { label: tx('בתוך הטקסט'), keys: TEXT_KEYS }
               ]
           ).map((g) => (
             <optgroup key={g.label} label={g.label}>
@@ -631,20 +639,20 @@ export function ElementsSection({ layout, onChange, keys, initial }: { layout: B
 export const TEXT_KEYS: ElementKey[] = ['h2', 'h3', 'pLetter', 'pPoem', 'pQuote', 'pSign']
 
 const PREVIEW: Record<ElementKey, string> = {
-  chapterTitle: 'פרק ראשון',
-  partTitle: 'חלק א׳',
-  bookTitle: 'שם הספר',
-  subtitle: 'רומן',
-  author: 'שם הכותב',
-  matterTitle: 'תודות',
-  matterText: 'לאמא, שתמיד האמינה',
-  toc: 'פרק ראשון ........ 7',
-  notes: '1. הערה בתחתית העמוד',
-  heads: 'שם הספר · 12',
-  h2: 'כותרת בתוך הפרק',
-  h3: 'כותרת משנה',
-  pLetter: 'יקירתי, אני כותב לך מהנמל…',
-  pPoem: 'לילה, והים שותק',
-  pQuote: '״כל ההתחלות קשות״',
-  pSign: 'הכניסה לעובדים בלבד'
+  chapterTitle: tx('פרק ראשון'),
+  partTitle: tx('חלק א׳'),
+  bookTitle: tx('שם הספר'),
+  subtitle: tx('רומן'),
+  author: tx('שם הכותב'),
+  matterTitle: tx('תודות'),
+  matterText: tx('לאמא, שתמיד האמינה'),
+  toc: tx('פרק ראשון ........ 7'),
+  notes: tx('1. הערה בתחתית העמוד'),
+  heads: tx('שם הספר · 12'),
+  h2: tx('כותרת בתוך הפרק'),
+  h3: tx('כותרת משנה'),
+  pLetter: tx('יקירתי, אני כותב לך מהנמל…'),
+  pPoem: tx('לילה, והים שותק'),
+  pQuote: tx('״כל ההתחלות קשות״'),
+  pSign: tx('הכניסה לעובדים בלבד')
 }

@@ -18,11 +18,13 @@ const SLACK = 2
 export const PAGE_SLACK = 4
 
 /**
- * Places the notes of every page. `flow` is a multicolumn box running right to left whose first
+ * Places the notes of every page. `flow` is a multicolumn box running right to left (left to right
+ * in a left-to-right book) whose first
  * column is page `firstPage` (the reading view has an empty column 0). Returns how many notes were placed.
  */
 export function placeFootnotes(flow: HTMLElement, geom: PageGeom): number {
   const { colW, colH, stride } = geom
+  const ltr = getComputedStyle(flow).direction === 'ltr'
   let placed = 0
   const frame = () => {
     const r = flow.getBoundingClientRect()
@@ -31,9 +33,9 @@ export function placeFootnotes(flow: HTMLElement, geom: PageGeom): number {
   }
   /** Page (column) and height inside the column of a rectangle on screen */
   const at = (rect: DOMRect, f = frame()) => {
-    // columns run to the left from the box's right side; the middle of the rectangle tells which one it is in
+    // columns run from the box's starting side; the middle of the rectangle tells which one it is in
     const cx = ((rect.left + rect.right) / 2 - f.r.left) / f.scale
-    const page = Math.round((flow.clientWidth - colW / 2 - cx) / stride)
+    const page = Math.round((ltr ? cx - colW / 2 : flow.clientWidth - colW / 2 - cx) / stride)
     return { page, top: (rect.top - f.r.top) / f.scale, bottom: (rect.bottom - f.r.top) / f.scale }
   }
   const charRect = (node: Text, i: number): DOMRect | null => {
@@ -310,7 +312,11 @@ export function fixPageStarts(flow: HTMLElement, geom: PageGeom): void {
   const { colW, stride } = geom
   const f = flow.getBoundingClientRect()
   const scale = flow.offsetWidth ? f.width / flow.offsetWidth || 1 : 1
-  const pageOf = (r: DOMRect) => Math.round((flow.clientWidth - colW / 2 - ((r.left + r.right) / 2 - f.left) / scale) / stride)
+  const ltr = getComputedStyle(flow).direction === 'ltr'
+  const pageOf = (r: DOMRect) => {
+    const cx = ((r.left + r.right) / 2 - f.left) / scale
+    return Math.round((ltr ? cx - colW / 2 : flow.clientWidth - colW / 2 - cx) / stride)
+  }
   const charPage = (n: Text, i: number) => {
     const rg = document.createRange()
     rg.setStart(n, i)

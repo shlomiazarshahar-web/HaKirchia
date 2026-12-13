@@ -6,6 +6,8 @@ directories:
 files:
   - out/**/*
   - build/icon.png
+  - build/icon-en.png
+  - build/icon-ru.png
   - package.json
 asar: true
 copyright: '© 2026 הכריכייה'

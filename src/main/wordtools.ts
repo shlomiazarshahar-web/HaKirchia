@@ -1,6 +1,7 @@
 // Round 10, the main-process side of synonyms (43) and automatic niqqud (55).
 // Synonyms come from Claude, with the writer's own key. Niqqud comes from Dicta's Nakdan (free,
 // needs the internet); when Dicta cannot be reached, Claude can add the niqqud instead.
+import { tx } from '../shared/i18n'
 import { net } from 'electron'
 import Anthropic from '@anthropic-ai/sdk'
 import { aiSettings, client, errorText } from './ai'
@@ -89,7 +90,7 @@ async function dictaChunk(chunk: string): Promise<NakdanToken[]> {
         good = t
         return out
       } catch (e) {
-        const m = e instanceof Error ? (e.name === 'AbortError' ? 'לא ענה תוך 30 שניות' : e.message) : String(e)
+        const m = e instanceof Error ? (e.name === 'AbortError' ? tx('לא ענה תוך 30 שניות') : e.message) : String(e)
         if (e instanceof HttpError && e.status >= 500 && attempt === 0) {
           await new Promise((r) => setTimeout(r, 1500))
           continue
@@ -99,8 +100,8 @@ async function dictaChunk(chunk: string): Promise<NakdanToken[]> {
       }
     }
   }
-  if (errors.every((m) => /ENOTFOUND|ERR_INTERNET|ERR_NAME|ERR_NETWORK|EAI_AGAIN/i.test(m))) throw new Error('אין חיבור לאינטרנט, והניקוד האוטומטי צריך אותו.')
-  throw new Error(`הנקדן של דיקטה לא ענה. פרטים: ${errors.join(' · ')}`)
+  if (errors.every((m) => /ENOTFOUND|ERR_INTERNET|ERR_NAME|ERR_NETWORK|EAI_AGAIN/i.test(m))) throw new Error(tx('אין חיבור לאינטרנט, והניקוד האוטומטי צריך אותו.'))
+  throw new Error(tx('הנקדן של דיקטה לא ענה. פרטים: {0}', errors.join(' · ')))
 }
 
 async function dicta(text: string): Promise<NakdanToken[]> {

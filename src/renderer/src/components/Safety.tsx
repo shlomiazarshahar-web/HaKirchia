@@ -1,13 +1,14 @@
 // Round 9 "להתחיל לעבוד בבטחה": unsaved text found after a crash (feature 41) and the daily
 // backups of the book (feature 49).
 
+import { tx, intlLocale } from '@shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { api, flushAll, notifyDiskChange } from '../api'
 import type { Book } from '@shared/types'
 import { KIND_LABEL, type RecoveryItem } from '@shared/recovery'
 import { KEEP_CHOICES, type BackupChapter, type BackupInfo, type BackupSettings } from '@shared/backup'
 
-const time = (ts: number) => new Date(ts).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })
+const time = (ts: number) => new Date(ts).toLocaleTimeString(intlLocale(), { hour: '2-digit', minute: '2-digit' })
 
 /** "היום ב-14:05", "אתמול ב-09:12", "20.11 ב-18:40" */
 export function whenText(ts: number): string {
@@ -15,9 +16,9 @@ export function whenText(ts: number): string {
   const today = new Date()
   const y = new Date(today)
   y.setDate(today.getDate() - 1)
-  if (d.toDateString() === today.toDateString()) return `היום ב־${time(ts)}`
-  if (d.toDateString() === y.toDateString()) return `אתמול ב־${time(ts)}`
-  return `${d.getDate()}.${d.getMonth() + 1}${d.getFullYear() !== today.getFullYear() ? `.${d.getFullYear()}` : ''} ב־${time(ts)}`
+  if (d.toDateString() === today.toDateString()) return tx('היום ב־{0}', time(ts))
+  if (d.toDateString() === y.toDateString()) return tx('אתמול ב־{0}', time(ts))
+  return tx('{0}.{1}{2} ב־{3}', d.getDate(), d.getMonth() + 1, d.getFullYear() !== today.getFullYear() ? `.${d.getFullYear()}` : '', time(ts))
 }
 
 /** A day folder's name (2026-11-22) as words */
@@ -27,9 +28,9 @@ function dayText(day: string): string {
   const today = new Date()
   const yest = new Date(today)
   yest.setDate(today.getDate() - 1)
-  const name = date.toLocaleDateString('he-IL', { weekday: 'long' })
-  if (date.toDateString() === today.toDateString()) return `היום (${name})`
-  if (date.toDateString() === yest.toDateString()) return `אתמול (${name})`
+  const name = date.toLocaleDateString(intlLocale(), { weekday: 'long' })
+  if (date.toDateString() === today.toDateString()) return tx('היום ({0})', name)
+  if (date.toDateString() === yest.toDateString()) return tx('אתמול ({0})', name)
   return `${name}, ${d}.${m}.${y}`
 }
 
@@ -49,9 +50,9 @@ export function RecoveryDialog({ items: initial, onClose, show }: { items: Recov
     setBusy(it.key)
     const r = await api.restoreRecovery(it.key)
     setBusy(null)
-    if (!r.ok) return show(r.error ?? 'השחזור נכשל', true)
+    if (!r.ok) return show(r.error ?? tx('השחזור נכשל'), true)
     done(it.key)
-    show(`הטקסט של "${it.title}" שוחזר${it.kind === 'chapter' ? '. מה שהיה בקובץ לפני כן נשמר כגרסה' : ''}`)
+    show(tx('הטקסט של "{0}" שוחזר{1}', it.title, it.kind === 'chapter' ? tx('. מה שהיה בקובץ לפני כן נשמר כגרסה') : ''))
   }
   const restoreAll = async () => {
     for (const it of items.filter((x) => !x.missing)) await restore(it)
@@ -60,32 +61,31 @@ export function RecoveryDialog({ items: initial, onClose, show }: { items: Recov
     setBusy(it.key)
     const r = await api.saveRecoveryAs(it.key, it.title)
     setBusy(null)
-    if (!r.ok) return show(r.error ?? 'השמירה נכשלה', true)
+    if (!r.ok) return show(r.error ?? tx('השמירה נכשלה'), true)
     if (r.value) {
       done(it.key)
-      show(`נשמר בקובץ ${r.value}`)
+      show(tx('נשמר בקובץ {0}', r.value))
     }
   }
   const discard = async (it: RecoveryItem) => {
     const r = await api.discardRecovery(it.key)
-    if (!r.ok) return show(r.error ?? 'משהו השתבש', true)
+    if (!r.ok) return show(r.error ?? tx('משהו השתבש'), true)
     done(it.key)
   }
   const canAll = items.filter((x) => !x.missing).length
 
   return (
     <div className="scrim">
-      <div className="dialog recovery" role="alertdialog" aria-label="טקסט שלא נשמר" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <h2>נמצא טקסט שלא נשמר</h2>
+      <div className="dialog recovery" role="alertdialog" aria-label={tx('טקסט שלא נשמר')} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+        <h2>{tx('נמצא טקסט שלא נשמר')}</h2>
         <p>
-          בפעם הקודמת הכריכייה נסגרה לפני שהספיקה לשמור {items.length === 1 ? 'את הטקסט הזה' : 'את הטקסטים האלה'} בקובץ. אפשר להחזיר {items.length === 1 ? 'אותו' : 'אותם'} למקום.
-          בשחזור פרק, מה שיש בקובץ עכשיו נשמר קודם כגרסה, כך ששום דבר לא הולך לאיבוד.
+          {tx('בפעם הקודמת הכריכייה נסגרה לפני שהספיקה לשמור {0} בקובץ. אפשר להחזיר {1} למקום. בשחזור פרק, מה שיש בקובץ עכשיו נשמר קודם כגרסה, כך ששום דבר לא הולך לאיבוד.', items.length === 1 ? tx('את הטקסט הזה') : tx('את הטקסטים האלה'), items.length === 1 ? tx('אותו') : tx('אותם'))}
         </p>
         <div className="rc-list">
           {items.map((it) => (
             <div key={it.key} className="rc-item">
               <div className="rc-head">
-                <b>{it.title || 'ללא שם'}</b>
+                <b>{it.title || tx('ללא שם')}</b>
                 <span className="rc-kind">
                   {KIND_LABEL[it.kind]}
                   {it.kind !== 'exercise' && it.bookTitle ? ` · ${it.bookTitle}` : ''}
@@ -95,20 +95,20 @@ export function RecoveryDialog({ items: initial, onClose, show }: { items: Recov
               </div>
               {it.preview && <div className="rc-preview">{it.preview}</div>}
               <div className="rc-meta">
-                {it.words.toLocaleString('he-IL')} מילים בטקסט שלא נשמר
-                {it.diskWords !== null && ` · ${it.diskWords.toLocaleString('he-IL')} בקובץ עכשיו`}
+                {tx('{0} מילים בטקסט שלא נשמר', it.words.toLocaleString(intlLocale()))}
+                {it.diskWords !== null && tx(' · {0} בקובץ עכשיו', it.diskWords.toLocaleString(intlLocale()))}
               </div>
-              {it.missing && <div className="rc-missing">{it.missing}. אפשר לשמור את הטקסט כקובץ Word נפרד, או להשאיר אותו לפעם הבאה.</div>}
+              {it.missing && <div className="rc-missing">{tx('{0}. אפשר לשמור את הטקסט כקובץ Word נפרד, או להשאיר אותו לפעם הבאה.', it.missing)}</div>}
               <div className="row">
                 <button className="btn" disabled={!!it.missing || busy === it.key} onClick={() => void restore(it)}>
-                  שחזור
+                  {tx('שחזור')}
                 </button>
                 <button className="btn ghost" disabled={busy === it.key} onClick={() => void saveAs(it)}>
-                  שמירה כקובץ Word…
+                  {tx('שמירה כקובץ Word…')}
                 </button>
                 <span className="grow" />
-                <button className="ib danger-text" disabled={busy === it.key} title="הטקסט יישמר בצד עוד חודש, בתיקיית השחזור של התוכנה" onClick={() => void discard(it)}>
-                  לא צריך
+                <button className="ib danger-text" disabled={busy === it.key} title={tx('הטקסט יישמר בצד עוד חודש, בתיקיית השחזור של התוכנה')} onClick={() => void discard(it)}>
+                  {tx('לא צריך')}
                 </button>
               </div>
             </div>
@@ -117,11 +117,11 @@ export function RecoveryDialog({ items: initial, onClose, show }: { items: Recov
         <div className="actions">
           {canAll > 1 && (
             <button className="btn" disabled={!!busy} onClick={() => void restoreAll()}>
-              שחזור הכול
+              {tx('שחזור הכול')}
             </button>
           )}
           <button className="btn ghost" onClick={onClose}>
-            להחליט בפעם הבאה
+            {tx('להחליט בפעם הבאה')}
           </button>
         </div>
       </div>
@@ -151,18 +151,18 @@ export function BackupSettingsFields({ onChange }: { onChange?: (s: BackupSettin
     <div className="bk-set">
       <label className="set-row">
         <input type="checkbox" checked={s.enabled} onChange={(e) => void set({ enabled: e.target.checked })} />
-        <span>עותק מתוארך של הספר הפתוח, פעם ביום</span>
+        <span>{tx('עותק מתוארך של הספר הפתוח, פעם ביום')}</span>
       </label>
       <div className="set-row">
-        <span>לשמור</span>
-        <select value={s.keep} aria-label="כמה ימים לשמור" onChange={(e) => void set({ keep: Number(e.target.value) })}>
+        <span>{tx('לשמור')}</span>
+        <select value={s.keep} aria-label={tx('כמה ימים לשמור')} onChange={(e) => void set({ keep: Number(e.target.value) })}>
           {[...new Set([...KEEP_CHOICES, s.keep])].sort((a, b) => a - b).map((n) => (
             <option key={n} value={n}>
-              {n === 365 ? 'שנה' : `${n} ימים`}
+              {n === 365 ? tx('שנה') : tx('{0} ימים', n)}
             </option>
           ))}
         </select>
-        <span>אחרונים לכל ספר</span>
+        <span>{tx('אחרונים לכל ספר')}</span>
       </div>
       <div className="set-row">
         <span className="mono bk-path" title={root}>
@@ -176,11 +176,11 @@ export function BackupSettingsFields({ onChange }: { onChange?: (s: BackupSettin
             if (next) (setS(next), setRoot(await api.backupRoot()), onChange?.(next))
           }}
         >
-          שינוי תיקייה…
+          {tx('שינוי תיקייה…')}
         </button>
       </div>
       <p className="lp-note">
-        כדאי שהתיקייה תהיה על המחשב עצמו ולא בגוגל דרייב: הדרייב מסנכרן גם מחיקות וטעויות, והגיבויים כאן לא משתנים אחרי שהיום שלהם עבר. קבצים שלא השתנו לא תופסים מקום נוסף.
+        {tx('כדאי שהתיקייה תהיה על המחשב עצמו ולא בגוגל דרייב: הדרייב מסנכרן גם מחיקות וטעויות, והגיבויים כאן לא משתנים אחרי שהיום שלהם עבר. קבצים שלא השתנו לא תופסים מקום נוסף.')}
       </p>
     </div>
   )
@@ -204,15 +204,15 @@ export function BackupStatus({ bookPath, onOpen, tick }: { bookPath: string; onO
   }, [bookPath, tick])
   if (!info) return null
   const last = info.days[0]
-  const text = !info.settings.enabled ? 'גיבוי יומי כבוי' : info.error ? 'הגיבוי נכשל' : last ? `גיבוי: ${whenText(last.at)}` : 'גיבוי: עוד לא'
+  const text = !info.settings.enabled ? tx('גיבוי יומי כבוי') : info.error ? tx('הגיבוי נכשל') : last ? tx('גיבוי: {0}', whenText(last.at)) : tx('גיבוי: עוד לא')
   return (
-    <button className={`ib bk-status${info.error ? ' err' : ''}`} title={info.error ? `הגיבוי האחרון נכשל: ${info.error}` : 'גיבויים יומיים של הספר: לראות ולשחזר פרקים'} onClick={onOpen}>
+    <button className={`ib bk-status${info.error ? ' err' : ''}`} title={info.error ? tx('הגיבוי האחרון נכשל: {0}', info.error) : tx('גיבויים יומיים של הספר: לראות ולשחזר פרקים')} onClick={onOpen}>
       {text}
     </button>
   )
 }
 
-const STATE_LABEL: Record<BackupChapter['state'], string> = { same: 'לא השתנה מאז', changed: 'השתנה מאז', deleted: 'נמחק מהספר' }
+const STATE_LABEL: Record<BackupChapter['state'], string> = { same: tx('לא השתנה מאז'), changed: tx('השתנה מאז'), deleted: tx('נמחק מהספר') }
 
 export function BackupDialog({ book, onClose, onBook, show }: { book: Book; onClose: () => void; onBook: (b: Book) => void; show: (text: string, error?: boolean) => void }) {
   const [info, setInfo] = useState<BackupInfo | null>(null)
@@ -220,7 +220,7 @@ export function BackupDialog({ book, onClose, onBook, show }: { book: Book; onCl
   const [chapters, setChapters] = useState<BackupChapter[] | null>(null)
   const [busy, setBusy] = useState(false)
   const ref = useRef<HTMLButtonElement>(null)
-  const load = () => api.backupInfo(book.path).then((r) => (r.ok ? setInfo(r.value ?? null) : show(r.error ?? 'משהו השתבש', true)))
+  const load = () => api.backupInfo(book.path).then((r) => (r.ok ? setInfo(r.value ?? null) : show(r.error ?? tx('משהו השתבש'), true)))
   useEffect(() => {
     void load()
     ref.current?.focus()
@@ -228,7 +228,7 @@ export function BackupDialog({ book, onClose, onBook, show }: { book: Book; onCl
   }, [book.path])
   useEffect(() => {
     setChapters(null)
-    if (open) void api.backupChapters(book.path, open).then((r) => (r.ok ? setChapters(r.value ?? []) : show(r.error ?? 'לא הצלחתי לקרוא את הגיבוי', true)))
+    if (open) void api.backupChapters(book.path, open).then((r) => (r.ok ? setChapters(r.value ?? []) : show(r.error ?? tx('לא הצלחתי לקרוא את הגיבוי'), true)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, book.path])
 
@@ -237,8 +237,8 @@ export function BackupDialog({ book, onClose, onBook, show }: { book: Book; onCl
     await flushAll()
     const r = await api.backupNow(book.path)
     setBusy(false)
-    if (!r.ok) return show(`הגיבוי נכשל: ${r.error}`, true)
-    show('הספר גובה עכשיו')
+    if (!r.ok) return show(tx('הגיבוי נכשל: {0}', r.error), true)
+    show(tx('הספר גובה עכשיו'))
     await load()
     if (open) setOpen(null)
   }
@@ -247,53 +247,53 @@ export function BackupDialog({ book, onClose, onBook, show }: { book: Book; onCl
     await flushAll()
     const r = await api.restoreFromBackup(book.path, day, ch.id)
     setBusy(false)
-    if (!r.ok || !r.value) return show(r.error ?? 'השחזור נכשל', true)
+    if (!r.ok || !r.value) return show(r.error ?? tx('השחזור נכשל'), true)
     onBook(r.value.book)
     notifyDiskChange(book.path, r.value.chapterId)
-    show(r.value.notice ?? (ch.state === 'deleted' ? `"${ch.title}" חזר לספר, כפרק אחרון` : `"${ch.title}" שוחזר מהגיבוי. מה שהיה בו לפני כן נשמר כגרסה`), !!r.value.notice)
+    show(r.value.notice ?? (ch.state === 'deleted' ? tx('"{0}" חזר לספר, כפרק אחרון', ch.title) : tx('"{0}" שוחזר מהגיבוי. מה שהיה בו לפני כן נשמר כגרסה', ch.title)), !!r.value.notice)
     const again = await api.backupChapters(book.path, day)
     if (again.ok) setChapters(again.value ?? [])
   }
 
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog backups" role="dialog" aria-label="גיבויים יומיים" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <h2>גיבויים יומיים של "{book.title}"</h2>
+      <div className="dialog backups" role="dialog" aria-label={tx('גיבויים יומיים')} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+        <h2>{tx('גיבויים יומיים של "{0}"', book.title)}</h2>
         <p>
-          כל יום נשמר עותק מלא של תיקיית הספר בתיקייה נפרדת על המחשב. העותק של היום מתעדכן כל חצי שעה כשהספר פתוח, ועותקים של ימים קודמים כבר לא משתנים. אפשר להחזיר מהם פרק שנפגע או נמחק.
+          {tx('כל יום נשמר עותק מלא של תיקיית הספר בתיקייה נפרדת על המחשב. העותק של היום מתעדכן כל חצי שעה כשהספר פתוח, ועותקים של ימים קודמים כבר לא משתנים. אפשר להחזיר מהם פרק שנפגע או נמחק.')}
         </p>
-        {info?.error && <div className="err">הגיבוי האחרון נכשל: {info.error}</div>}
+        {info?.error && <div className="err">{tx('הגיבוי האחרון נכשל: {0}', info.error)}</div>}
         <div className="row">
           <button ref={ref} className="btn" disabled={busy} onClick={() => void now()}>
-            גיבוי עכשיו
+            {tx('גיבוי עכשיו')}
           </button>
           <button className="btn ghost" onClick={() => void api.openBackups(book.path)}>
-            פתיחת התיקייה
+            {tx('פתיחת התיקייה')}
           </button>
         </div>
         <div className="bk-days">
-          {info && !info.days.length && <p className="lp-note">עוד אין גיבויים לספר הזה. הראשון נוצר כמה שניות אחרי שהספר נפתח, או בלחיצה על "גיבוי עכשיו".</p>}
+          {info && !info.days.length && <p className="lp-note">{tx('עוד אין גיבויים לספר הזה. הראשון נוצר כמה שניות אחרי שהספר נפתח, או בלחיצה על "גיבוי עכשיו".')}</p>}
           {info?.days.map((d) => (
             <div key={d.day} className="bk-day">
               <button className="bk-dayhead" aria-expanded={open === d.day} onClick={() => setOpen(open === d.day ? null : d.day)}>
                 <span className={`chev${open === d.day ? '' : ' closed'}`}>›</span>
                 <b>{dayText(d.day)}</b>
                 <span className="grow" />
-                <span className="lp-note">עודכן ב־{time(d.at)}</span>
+                <span className="lp-note">{tx('עודכן ב־{0}', time(d.at))}</span>
               </button>
               {open === d.day && (
                 <div className="bk-chs">
-                  {!chapters && <span className="lp-note">קורא…</span>}
+                  {!chapters && <span className="lp-note">{tx('קורא…')}</span>}
                   {chapters?.map((c) => (
                     <div key={c.id} className={`bk-ch ${c.state}`}>
                       <span className="bk-title">{c.title}</span>
                       <span className="lp-note">
-                        {c.words.toLocaleString('he-IL')} מילים · {STATE_LABEL[c.state]}
+                        {tx('{0} מילים · {1}', c.words.toLocaleString(intlLocale()), STATE_LABEL[c.state])}
                       </span>
                       <span className="grow" />
                       {c.state !== 'same' && (
                         <button className="ib" disabled={busy} onClick={() => void restore(d.day, c)}>
-                          {c.state === 'deleted' ? 'החזרה לספר' : 'שחזור הפרק'}
+                          {c.state === 'deleted' ? tx('החזרה לספר') : tx('שחזור הפרק')}
                         </button>
                       )}
                     </div>
@@ -304,12 +304,12 @@ export function BackupDialog({ book, onClose, onBook, show }: { book: Book; onCl
           ))}
         </div>
         <details className="bk-more">
-          <summary>הגדרות הגיבוי</summary>
+          <summary>{tx('הגדרות הגיבוי')}</summary>
           <BackupSettingsFields onChange={() => void load()} />
         </details>
         <div className="actions">
           <button className="btn ghost" onClick={onClose}>
-            סגירה
+            {tx('סגירה')}
           </button>
         </div>
       </div>

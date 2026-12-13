@@ -1,5 +1,6 @@
 // Fonts the user adds: fonts installed in Windows (read from the registry) or font files, which are
 // copied into the app's own folder so they keep working even if the original file moves.
+import { tx } from '../shared/i18n'
 import { app, dialog, type BrowserWindow } from 'electron'
 import { execFile } from 'child_process'
 import { promises as fs } from 'fs'
@@ -57,9 +58,9 @@ export function addSystemFont(family: string): CustomFont[] {
 /** Asks for a font file, copies it, and adds it. Returns null when the user cancels. */
 export async function addFontFile(win: BrowserWindow): Promise<{ fonts: CustomFont[]; family: string } | null> {
   const res = await dialog.showOpenDialog(win, {
-    title: 'בחירת קובץ גופן',
+    title: tx('בחירת קובץ גופן'),
     properties: ['openFile'],
-    filters: [{ name: 'קובצי גופן', extensions: ['ttf', 'otf', 'ttc', 'woff', 'woff2'] }]
+    filters: [{ name: tx('קובצי גופן'), extensions: ['ttf', 'otf', 'ttc', 'woff', 'woff2'] }]
   })
   if (res.canceled || !res.filePaths[0]) return null
   const src = res.filePaths[0]

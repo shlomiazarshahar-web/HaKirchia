@@ -2,6 +2,7 @@
 // written and so on. The default is the deep green of the "בד כריכה" look; the writer can pick
 // another bookcloth color, or any color of their own.
 
+import { tx } from './i18n'
 import type { Theme } from './types'
 
 export interface AccentPreset {
@@ -15,14 +16,14 @@ export interface AccentPreset {
 export const DEFAULT_ACCENT = 'green'
 
 export const ACCENTS: AccentPreset[] = [
-  { id: 'green', name: 'ירוק כהה', light: '#0f3b33', dark: '#5aa493' },
-  { id: 'blue', name: 'כחול', light: '#23406e', dark: '#7fa3dc' },
-  { id: 'teal', name: 'טורקיז', light: '#12525a', dark: '#5fb3bb' },
-  { id: 'burgundy', name: 'בורדו', light: '#6b2337', dark: '#d9899c' },
-  { id: 'purple', name: 'סגול', light: '#4a2f6b', dark: '#ab8fd8' },
-  { id: 'brown', name: 'חום עור', light: '#5c3b1f', dark: '#cf9f70' },
-  { id: 'ink', name: 'דיו', light: '#2c3a47', dark: '#93a9bd' },
-  { id: 'olive', name: 'זית', light: '#46511f', dark: '#a7b56a' }
+  { id: 'green', name: tx('ירוק כהה'), light: '#0f3b33', dark: '#5aa493' },
+  { id: 'blue', name: tx('כחול'), light: '#23406e', dark: '#7fa3dc' },
+  { id: 'teal', name: tx('טורקיז'), light: '#12525a', dark: '#5fb3bb' },
+  { id: 'burgundy', name: tx('בורדו'), light: '#6b2337', dark: '#d9899c' },
+  { id: 'purple', name: tx('סגול'), light: '#4a2f6b', dark: '#ab8fd8' },
+  { id: 'brown', name: tx('חום עור'), light: '#5c3b1f', dark: '#cf9f70' },
+  { id: 'ink', name: tx('דיו'), light: '#2c3a47', dark: '#93a9bd' },
+  { id: 'olive', name: tx('זית'), light: '#46511f', dark: '#a7b56a' }
 ]
 
 const HEX = /^#[0-9a-f]{6}$/i

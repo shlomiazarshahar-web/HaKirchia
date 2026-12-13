@@ -1,6 +1,7 @@
 // Feature 42: importing an existing manuscript from one Word file, split into chapters by its
 // headings (or by "פרק …" lines, or by page breaks). Into a new book, or at the end of the open one.
 
+import { tx, intlLocale } from '@shared/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
 import type { Book, PMNode } from '@shared/types'
@@ -8,12 +9,12 @@ import { buildChapters, findChapters, guessBookTitle, modeKey, splitOptions, typ
 
 const modeLabel = (m: SplitMode, count: number) =>
   m.kind === 'heading'
-    ? `${m.level === 0 ? 'לפי הסגנון "כותרת ראשית" (Title)' : `לפי "כותרת ${m.level}" (Heading ${m.level})`} · ${count} ${count === 1 ? 'כותרת' : 'כותרות'}`
+    ? `${m.level === 0 ? tx('לפי הסגנון "כותרת ראשית" (Title)') : tx('לפי "כותרת {0}" (Heading {0})', m.level)} · ${count} ${count === 1 ? tx('כותרת') : tx('כותרות')}`
     : m.kind === 'label'
-      ? `לפי שורות שמתחילות ב"פרק" · ${count}`
+      ? tx('לפי שורות שמתחילות ב"פרק" · {0}', count)
       : m.kind === 'page'
-        ? `לפי מעברי עמוד · ${count} חלקים`
-        : 'בלי חלוקה: הכול פרק אחד'
+        ? tx('לפי מעברי עמוד · {0} חלקים', count)
+        : tx('בלי חלוקה: הכול פרק אחד')
 
 interface Props {
   /** null: a new book; otherwise the chapters are added at the end of this book */
@@ -39,7 +40,7 @@ export function ImportDialog({ into, onCancel, onDone }: Props) {
     void api.defaultFolder().then(setParent)
     void api.pickManuscript().then((r) => {
       if (!r.ok) {
-        setErr(r.error ?? 'לא הצלחתי לקרוא את הקובץ')
+        setErr(r.error ?? tx('לא הצלחתי לקרוא את הקובץ'))
         return
       }
       if (!r.value) return onCancel()
@@ -69,28 +70,28 @@ export function ImportDialog({ into, onCancel, onDone }: Props) {
     if (into) {
       const r = await api.importToBook(into.path, items)
       setBusy(false)
-      if (!r.ok || !r.value) return setErr(r.error ?? 'הייבוא נכשל')
+      if (!r.ok || !r.value) return setErr(r.error ?? tx('הייבוא נכשל'))
       return onDone(r.value, r.notice)
     }
     if (!bookTitle.trim()) {
       setBusy(false)
-      return setErr('צריך לתת לספר שם')
+      return setErr(tx('צריך לתת לספר שם'))
     }
     const r = await api.importNewBook(parent, bookTitle.trim(), items)
     setBusy(false)
-    if (!r.ok || !r.value) return setErr(r.error ?? 'הייבוא נכשל')
+    if (!r.ok || !r.value) return setErr(r.error ?? tx('הייבוא נכשל'))
     onDone(r.value.book, r.value.notice)
   }
 
   if (!file)
     return err ? (
       <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
-        <div className="dialog" role="alertdialog" aria-label="ייבוא כתב יד">
-          <h2>ייבוא כתב יד</h2>
+        <div className="dialog" role="alertdialog" aria-label={tx('ייבוא כתב יד')}>
+          <h2>{tx('ייבוא כתב יד')}</h2>
           <div className="err">{err}</div>
           <div className="actions">
             <button className="btn ghost" onClick={onCancel} autoFocus>
-              סגירה
+              {tx('סגירה')}
             </button>
           </div>
         </div>
@@ -102,24 +103,24 @@ export function ImportDialog({ into, onCancel, onDone }: Props) {
       <form
         className="dialog import"
         role="dialog"
-        aria-label="ייבוא כתב יד"
+        aria-label={tx('ייבוא כתב יד')}
         onSubmit={(e) => {
           e.preventDefault()
           void submit()
         }}
         onKeyDown={(e) => e.key === 'Escape' && onCancel()}
       >
-        <h2>ייבוא כתב יד{into ? ` אל "${into.title}"` : ''}</h2>
+        <h2>{tx('ייבוא כתב יד{0}', into ? tx(' אל "{0}"', into.title) : '')}</h2>
         <p>
-          <span className="mono">{file.fileName}</span> · {words.toLocaleString('he-IL')} מילים. כל פרק יישמר כקובץ Word משלו. הקובץ המקורי לא משתנה.
+          <span className="mono">{file.fileName}</span> {tx('· {0} מילים. כל פרק יישמר כקובץ Word משלו. הקובץ המקורי לא משתנה.', words.toLocaleString(intlLocale()))}
         </p>
         {file.warnings.length > 0 && (
           <div className="lp-note warn">
-            בקובץ יש גם: {file.warnings.join(', ')}. הטקסט עצמו מיובא, אבל את אלה הכריכייה עוד לא יודעת להעביר.
+            {tx('בקובץ יש גם: {0}. הטקסט עצמו מיובא, אבל את אלה הכריכייה עוד לא יודעת להעביר.', file.warnings.join(', '))}
           </div>
         )}
         <label className="field">
-          איך לחלק לפרקים
+          {tx('איך לחלק לפרקים')}
           <select value={mode ? modeKey(mode) : ''} onChange={(e) => setModeId(e.target.value)}>
             {options.map((o) => (
               <option key={modeKey(o.mode)} value={modeKey(o.mode)}>
@@ -135,8 +136,8 @@ export function ImportDialog({ into, onCancel, onDone }: Props) {
                 type="checkbox"
                 checked={keep[i] !== false || i === 0}
                 disabled={i === 0}
-                title={i === 0 ? undefined : 'בלי סימון, הקטע הזה מצטרף לפרק שלפניו'}
-                aria-label="פרק נפרד"
+                title={i === 0 ? undefined : tx('בלי סימון, הקטע הזה מצטרף לפרק שלפניו')}
+                aria-label={tx('פרק נפרד')}
                 onChange={(e) => setKeep((k) => k.map((v, j) => (j === i ? e.target.checked : v)))}
               />
               <div className="im-main">
@@ -144,28 +145,28 @@ export function ImportDialog({ into, onCancel, onDone }: Props) {
                   className="im-title"
                   value={titles[i] ?? ''}
                   dir="auto"
-                  placeholder={`פרק ${i + 1}`}
-                  aria-label="שם הפרק"
+                  placeholder={tx('פרק {0}', i + 1)}
+                  aria-label={tx('שם הפרק')}
                   disabled={keep[i] === false && i > 0}
                   onChange={(e) => setTitles((t) => t.map((v, j) => (j === i ? e.target.value : v)))}
                 />
                 <div className="im-preview">
-                  {c.front && <b>לפני הפרק הראשון · </b>}
-                  {c.words.toLocaleString('he-IL')} מילים{c.preview ? ` · ${c.preview}` : ''}
+                  {c.front && <b>{tx('לפני הפרק הראשון ·')} </b>}
+                  {tx('{0} מילים{1}', c.words.toLocaleString(intlLocale()), c.preview ? ` · ${c.preview}` : '')}
                 </div>
               </div>
             </div>
           ))}
         </div>
-        <p className="lp-note">שם הפרק נלקח מהכותרת. הורדת הסימון מצרפת קטע לפרק שלפניו. אחר כך אפשר לשנות שמות, סדר וחלקים כרגיל.</p>
+        <p className="lp-note">{tx('שם הפרק נלקח מהכותרת. הורדת הסימון מצרפת קטע לפרק שלפניו. אחר כך אפשר לשנות שמות, סדר וחלקים כרגיל.')}</p>
         {!into && (
           <>
             <label className="field">
-              שם הספר
+              {tx('שם הספר')}
               <input value={bookTitle} dir="auto" onChange={(e) => setBookTitle(e.target.value)} />
             </label>
             <div className="field">
-              איפה לשמור
+              {tx('איפה לשמור')}
               <div className="pathrow">
                 <span className="mono">{parent}</span>
                 <button
@@ -176,7 +177,7 @@ export function ImportDialog({ into, onCancel, onDone }: Props) {
                     if (p) setParent(p)
                   }}
                 >
-                  שינוי…
+                  {tx('שינוי…')}
                 </button>
               </div>
             </div>
@@ -185,10 +186,10 @@ export function ImportDialog({ into, onCancel, onDone }: Props) {
         {err && <div className="err">{err}</div>}
         <div className="actions">
           <button type="submit" className="btn" disabled={busy}>
-            {busy ? 'מייבא…' : into ? `הוספת ${count === 1 ? 'פרק אחד' : `${count} פרקים`} בסוף הספר` : `יצירת ספר עם ${count === 1 ? 'פרק אחד' : `${count} פרקים`}`}
+            {busy ? tx('מייבא…') : into ? tx('הוספת {0} בסוף הספר', count === 1 ? tx('פרק אחד') : tx('{0} פרקים', count)) : tx('יצירת ספר עם {0}', count === 1 ? tx('פרק אחד') : tx('{0} פרקים', count))}
           </button>
           <button type="button" className="btn ghost" onClick={onCancel}>
-            ביטול
+            {tx('ביטול')}
           </button>
         </div>
       </form>

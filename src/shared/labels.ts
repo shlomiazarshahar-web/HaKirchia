@@ -1,3 +1,4 @@
+import { tx } from './i18n'
 // Color labels for chapters (feature 44): the writer's own labels, such as the narrating character
 // or a plot line, each with a color. A chapter can have several. They show as colored marks in the
 // binder, as chips on the planning cards, and the cards can be filtered by them.
@@ -7,16 +8,16 @@ export const LABEL_COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue',
 export type LabelColor = (typeof LABEL_COLORS)[number]
 
 export const LABEL_COLOR_NAMES: Record<LabelColor, string> = {
-  red: 'אדום',
-  orange: 'כתום',
-  yellow: 'צהוב',
-  green: 'ירוק',
-  teal: 'טורקיז',
-  blue: 'כחול',
-  purple: 'סגול',
-  pink: 'ורוד',
-  brown: 'חום',
-  gray: 'אפור'
+  red: tx('אדום'),
+  orange: tx('כתום'),
+  yellow: tx('צהוב'),
+  green: tx('ירוק'),
+  teal: tx('טורקיז'),
+  blue: tx('כחול'),
+  purple: tx('סגול'),
+  pink: tx('ורוד'),
+  brown: tx('חום'),
+  gray: tx('אפור')
 }
 
 export interface ChapterLabel {

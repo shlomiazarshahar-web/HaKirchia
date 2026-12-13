@@ -1,6 +1,7 @@
 // Round 11, feature 52: an ePub or Word original is printed to a PDF once, when it is added, so the
 // PDF pane works with it like with any PDF. The page is built by shared/sourcefile.ts; it is shown
 // in a hidden window with scripts off and printed by Chromium.
+import { tx } from '../shared/i18n'
 import { BrowserWindow } from 'electron'
 import { promises as fs } from 'fs'
 import { tmpdir } from 'os'
@@ -16,11 +17,11 @@ async function readSource(file: string): Promise<ReadSource> {
   if (kind === 'docx') {
     const { blocks } = await docxBlocks(data, { splitPages: true })
     const html = blocksToHtml(blocks)
-    if (!html.trim()) throw new Error('לא נמצא טקסט בקובץ ה־Word')
+    if (!html.trim()) throw new Error(tx('לא נמצא טקסט בקובץ ה־Word'))
     const dir = guessDir(html.replace(/<[^>]+>/g, ' ').slice(0, 4000)) ?? 'ltr'
     return { html, dir, lang: dir === 'rtl' ? 'he' : '', title: '' }
   }
-  throw new Error('אפשר להוסיף מקור מסוג PDF, ePub או Word (docx)')
+  throw new Error(tx('אפשר להוסיף מקור מסוג PDF, ePub או Word (docx)'))
 }
 
 /** The file as a PDF, ready to be kept in the book's "מקור" folder */

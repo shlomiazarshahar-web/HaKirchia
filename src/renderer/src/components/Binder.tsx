@@ -1,3 +1,4 @@
+import { tx } from '@shared/i18n'
 import { Fragment, useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import type { Book, Chapter, PartNode } from '@shared/types'
 import { moveNode, updatePart, type Dragged, type DropTarget } from '@shared/outline'
@@ -159,7 +160,7 @@ export function Binder(props: Props) {
         {renamingId === ch.id ? (
           <RenameField
             initial={ch.title}
-            label="שם הפרק"
+            label={tx('שם הפרק')}
             onDone={(t) => {
               onStartRename(null)
               if (t && t !== ch.title) props.onRename(ch.id, t)
@@ -172,25 +173,25 @@ export function Binder(props: Props) {
         {(() => {
           const tr = trOf(ch.id)
           return tr ? (
-            <span className={`trp${tr.percent >= 100 ? ' full' : ''}`} title={`תרגום: ${tr.done} מתוך ${tr.total} פסקאות של המקור`}>
+            <span className={`trp${tr.percent >= 100 ? ' full' : ''}`} title={tx('תרגום: {0} מתוך {1} פסקאות של המקור', tr.done, tr.total)}>
               {tr.percent}%
             </span>
           ) : null
         })()}
         {ch.noExport && (
-          <span className="noexp-tag" title="לא בייצוא: לא נכנס למצב קריאה ולשום ייצוא (לחיצה ימנית לשינוי)">
-            לא בייצוא
+          <span className="noexp-tag" title={tx('לא בייצוא: לא נכנס למצב קריאה ולשום ייצוא (לחיצה ימנית לשינוי)')}>
+            {tx('לא בייצוא')}
           </span>
         )}
-        {sc && <span className="count" title={`${sc.items.length} סצנות`}>{sc.items.length}</span>}
+        {sc && <span className="count" title={tx('{0} סצנות', sc.items.length)}>{sc.items.length}</span>}
       </div>
       {sc && (
-        <div className={`bscenes${inPart ? ' bsub' : ''}`} role="group" aria-label={`הסצנות של ${ch.title}`}>
+        <div className={`bscenes${inPart ? ' bsub' : ''}`} role="group" aria-label={tx('הסצנות של {0}', ch.title)}>
           {sc.items.map((s, i) => (
             <button
               key={i}
               className={`bscene${i === sc.current ? ' cur' : ''}`}
-              title={`סצנה ${i + 1} (Alt+PageDown / Alt+PageUp למעבר בין סצנות)`}
+              title={tx('סצנה {0} (Alt+PageDown / Alt+PageUp למעבר בין סצנות)', i + 1)}
               onClick={() => props.onScene?.(s.pos)}
             >
               <span className="sn">{i + 1}</span>
@@ -215,7 +216,7 @@ export function Binder(props: Props) {
         aria-level={1}
         aria-expanded={!p.collapsed}
         tabIndex={0}
-        title={`${p.children.length} פרקים. גוררים פרק לכאן כדי להכניס אותו לחלק.`}
+        title={tx('{0} פרקים. גוררים פרק לכאן כדי להכניס אותו לחלק.', p.children.length)}
         onClick={toggle}
         onDoubleClick={(e) => {
           e.stopPropagation()
@@ -241,7 +242,7 @@ export function Binder(props: Props) {
         {renamingId === p.id ? (
           <RenameField
             initial={p.title}
-            label="שם החלק"
+            label={tx('שם החלק')}
             onDone={(t) => {
               onStartRename(null)
               if (t && t !== p.title) onOutline(updatePart(book.outline, p.id, { title: t }))
@@ -256,7 +257,7 @@ export function Binder(props: Props) {
   }
 
   return (
-    <nav className="binder" aria-label="עץ הספר">
+    <nav className="binder" aria-label={tx('עץ הספר')}>
       <BookTitle title={book.title} onRename={props.onRenameBook} />
       <div className="bsec">
         <div
@@ -264,7 +265,7 @@ export function Binder(props: Props) {
           role="button"
           tabIndex={0}
           aria-current={masterActive ? 'page' : undefined}
-          title="כל הפרקים ברצף, לפי הסדר בעץ"
+          title={tx('כל הפרקים ברצף, לפי הסדר בעץ')}
           onClick={onMaster}
           onKeyDown={(e) => e.key === 'Enter' && onMaster()}
         >
@@ -274,23 +275,23 @@ export function Binder(props: Props) {
       </div>
       <div className="bsec">
         <div className="bhead">
-          כתב היד
+          {tx('כתב היד')}
           <span className="bhead-btns">
             {onImport && (
-              <button className="ib" title="ייבוא פרקים מקובץ Word ארוך, מחולקים לפי הכותרות" onClick={onImport}>
+              <button className="ib" title={tx('ייבוא פרקים מקובץ Word ארוך, מחולקים לפי הכותרות')} onClick={onImport}>
                 <Icon name="import" />
               </button>
             )}
-            <button className="ib" title="חלק חדש (קבוצת פרקים)" onClick={onAddPart}>
+            <button className="ib" title={tx('חלק חדש (קבוצת פרקים)')} onClick={onAddPart}>
               <Icon name="part-plus" />
             </button>
-            <button className="ib" title="פרק חדש" onClick={onAdd}>
+            <button className="ib" title={tx('פרק חדש')} onClick={onAdd}>
               <Icon name="plus" />
             </button>
           </span>
         </div>
-        {book.outline.length === 0 && <div className="bempty">אין עדיין פרקים. הפלוס למעלה מוסיף פרק.</div>}
-        <div className="btree" role="tree" aria-label="פרקים וחלקים">
+        {book.outline.length === 0 && <div className="bempty">{tx('אין עדיין פרקים. הפלוס למעלה מוסיף פרק.')}</div>}
+        <div className="btree" role="tree" aria-label={tx('פרקים וחלקים')}>
           {book.outline.map((n) =>
             n.type === 'part' ? (
               <div key={n.id} className="bgroup" role="group">
@@ -312,7 +313,7 @@ export function Binder(props: Props) {
                         drop()
                       }}
                     >
-                      חלק ריק. אפשר לגרור לכאן פרקים.
+                      {tx('חלק ריק. אפשר לגרור לכאן פרקים.')}
                     </div>
                   ))}
               </div>
@@ -334,7 +335,7 @@ export function Binder(props: Props) {
               drop()
             }}
           >
-            לסוף הספר, מחוץ לחלקים
+            {tx('לסוף הספר, מחוץ לחלקים')}
           </div>
         )}
       </div>
@@ -409,7 +410,7 @@ function MatterSection(props: Props) {
   const closed = !!folds.matter
   const pages = book.publish.matter
   const row = (p: MatterPage) => (
-    <div key={p.id} className="bitem bsub" role="button" tabIndex={0} title="עריכת העמוד" onClick={() => props.onMatter?.(p.id)} onKeyDown={(e) => e.key === 'Enter' && props.onMatter?.(p.id)}>
+    <div key={p.id} className="bitem bsub" role="button" tabIndex={0} title={tx('עריכת העמוד')} onClick={() => props.onMatter?.(p.id)} onKeyDown={(e) => e.key === 'Enter' && props.onMatter?.(p.id)}>
       <Icon name="file" />
       <span className="name" dir="auto">
         {matterName(p)}
@@ -425,20 +426,20 @@ function MatterSection(props: Props) {
           <Icon name="chev" size={12} />
         </span>
         <Icon name="book" />
-        <span className="name">עמודי פתיחה וסיום</span>
+        <span className="name">{tx('עמודי פתיחה וסיום')}</span>
         <span className="count">{pages.length}</span>
-        <button className="ib icon addin" title="עמוד חדש: שער, הקדשה, תודות…" aria-label="עמוד חדש" onClick={(e) => (e.stopPropagation(), props.onMatter?.('new'))}>
+        <button className="ib icon addin" title={tx('עמוד חדש: שער, הקדשה, תודות…')} aria-label={tx('עמוד חדש')} onClick={(e) => (e.stopPropagation(), props.onMatter?.('new'))}>
           <Icon name="plus" size={13} />
         </button>
       </div>
       {!closed && (
         <>
           {front.map(row)}
-          {back.length > 0 && <div className="bsub-sep">אחרי הפרקים</div>}
+          {back.length > 0 && <div className="bsub-sep">{tx('אחרי הפרקים')}</div>}
           {back.map(row)}
           {pages.length === 0 && (
             <div className="bitem bsub muted" role="button" tabIndex={0} onClick={() => props.onMatter?.('new')}>
-              <span className="name">הוספת שער, הקדשה, תודות…</span>
+              <span className="name">{tx('הוספת שער, הקדשה, תודות…')}</span>
             </div>
           )}
         </>
@@ -462,9 +463,9 @@ function MaterialsSection(props: Props) {
   return (
     <div className="bsec">
       <div className="bhead">
-        חומרי רקע
+        {tx('חומרי רקע')}
         <span className="bhead-btns">
-          <button className="ib" title="דף רקע חדש: דמות, מקום או מחקר" aria-haspopup="menu" aria-expanded={menu} onClick={(e) => (e.stopPropagation(), setMenu(!menu))}>
+          <button className="ib" title={tx('דף רקע חדש: דמות, מקום או מחקר')} aria-haspopup="menu" aria-expanded={menu} onClick={(e) => (e.stopPropagation(), setMenu(!menu))}>
             <Icon name="plus" />
           </button>
         </span>
@@ -483,12 +484,12 @@ function MaterialsSection(props: Props) {
         className={`bitem${props.glossaryOpen ? ' active' : ''}`}
         role="button"
         tabIndex={0}
-        title="איך כל מונח ושם נכתב בספר, ומה הוא במקור"
+        title={tx('איך כל מונח ושם נכתב בספר, ומה הוא במקור')}
         onClick={() => props.onOpenGlossary?.()}
         onKeyDown={(e) => e.key === 'Enter' && props.onOpenGlossary?.()}
       >
         <Icon name="glossary" />
-        <span className="name">מילון מונחים ושמות</span>
+        <span className="name">{tx('מילון מונחים ושמות')}</span>
         {book.glossary.length > 0 && <span className="count">{book.glossary.length}</span>}
       </div>
       {MATERIAL_KINDS.map((k) => {
@@ -515,7 +516,7 @@ function MaterialsSection(props: Props) {
                   role="button"
                   tabIndex={0}
                   draggable
-                  title="לחיצה פותחת לצד הפרק. אפשר גם לגרור לחלון"
+                  title={tx('לחיצה פותחת לצד הפרק. אפשר גם לגרור לחלון')}
                   onDragStart={(e) => {
                     e.dataTransfer.effectAllowed = 'copy'
                     e.dataTransfer.setData(MATERIAL_DRAG_TYPE, m.id)
@@ -549,7 +550,7 @@ function BookTitle({ title, onRename }: { title: string; onRename?: (t: string) 
       <div className="btitle editing">
         <RenameField
           initial={title}
-          label="שם הספר"
+          label={tx('שם הספר')}
           onDone={(t) => {
             setEditing(false)
             if (t && t !== title) onRename?.(t)
@@ -558,7 +559,7 @@ function BookTitle({ title, onRename }: { title: string; onRename?: (t: string) 
       </div>
     )
   return (
-    <button className="btitle" title="שינוי שם הספר (גם שם התיקייה שלו משתנה)" onClick={() => setEditing(true)}>
+    <button className="btitle" title={tx('שינוי שם הספר (גם שם התיקייה שלו משתנה)')} onClick={() => setEditing(true)}>
       <span dir="auto">{title}</span>
       <Icon name="rename" size={13} />
     </button>

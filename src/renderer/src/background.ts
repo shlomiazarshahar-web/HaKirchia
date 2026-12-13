@@ -1,5 +1,6 @@
 // Background materials round (features 11, 20, 34, 37), the window's side: the text of every chapter
 // (for "where it appears" and the glossary check), glossary marks in the editors, and images.
+import { tx } from '@shared/i18n'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Extension } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
@@ -131,11 +132,11 @@ export function setGlossaryTerms(book: Book, open: string[] = []): void {
       .map((g) => ({
         ref: `g:${g.id}`,
         names: [g.term, ...g.accepted],
-        tip: `מילון המונחים: ${g.term}${g.original ? ` ← ${g.original}` : ''}${g.note ? ` · ${g.note}` : ''} (Ctrl+לחיצה פותחת)`
+        tip: tx('מילון המונחים: {0}{1}{2} (Ctrl+לחיצה פותחת)', g.term, g.original ? ` ← ${g.original}` : '', g.note ? ` · ${g.note}` : '')
       })),
     ...book.materials
       .filter((m) => want.has(m.id))
-      .map((m) => ({ ref: `m:${m.id}`, names: namesOf(m), tip: `${KIND_ONE[m.kind]}: ${m.name}${m.original ? ` ← ${m.original}` : ''} (Ctrl+לחיצה פותחת את הדף)` }))
+      .map((m) => ({ ref: `m:${m.id}`, names: namesOf(m), tip: tx('{0}: {1}{2} (Ctrl+לחיצה פותחת את הדף)', KIND_ONE[m.kind], m.name, m.original ? ` ← ${m.original}` : '') }))
   ]
   const sig = JSON.stringify([terms, next])
   if (index.bookPath === book.path && (index as { sig?: string }).sig === sig) return
@@ -184,7 +185,7 @@ function flagDecorations(doc: PMDoc, bookPath: string): DecorationSet {
       decos.push(
         Decoration.inline(b.pos + 1 + f.start, b.pos + 1 + f.end, {
           class: 'gl-flag',
-          title: f.why === 'variant' ? `במילון המונחים: "${f.term}"` : `אולי "${f.term}"? (במילון המונחים או בדפי הרקע)`
+          title: f.why === 'variant' ? tx('במילון המונחים: "{0}"', f.term) : tx('אולי "{0}"? (במילון המונחים או בדפי הרקע)', f.term)
         })
       )
       if (decos.length > 1500) break
@@ -246,7 +247,7 @@ export function imageUrl(bookPath: string, file: string): Promise<string> {
   let p = urls.get(key)
   if (!p) {
     p = api.readImage(bookPath, file).then((r) => {
-      if (!r.ok || !r.value) throw new Error(r.error ?? 'התמונה לא נמצאה')
+      if (!r.ok || !r.value) throw new Error(r.error ?? tx('התמונה לא נמצאה'))
       const ext = file.split('.').pop()?.toLowerCase() ?? 'png'
       const type = ext === 'jpg' ? 'image/jpeg' : `image/${ext === 'svg' ? 'svg+xml' : ext}`
       return URL.createObjectURL(new Blob([r.value as BlobPart], { type }))

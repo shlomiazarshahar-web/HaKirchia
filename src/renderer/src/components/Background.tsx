@@ -1,6 +1,7 @@
 // Background materials (round 7): a background page in a pane (feature 11), where a name appears
 // (feature 34) and images on pages and chapters (feature 37).
 
+import { tx, intlLocale } from '@shared/i18n'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Editor } from '@tiptap/react'
 import type { PMNode } from '@shared/types'
@@ -36,7 +37,7 @@ export function MaterialPane({ material: m, ...props }: PageProps) {
     api.loadMaterial(book.path, m.id).then((r) => {
       if (!alive) return
       if (r.ok && r.value) setLoaded(r.value)
-      else setLoadError(r.error ?? 'שגיאה בפתיחת הדף')
+      else setLoadError(r.error ?? tx('שגיאה בפתיחת הדף'))
     })
     return () => {
       alive = false
@@ -46,14 +47,14 @@ export function MaterialPane({ material: m, ...props }: PageProps) {
 
   const update = async (patch: Partial<Material>) => {
     const r = await api.updateMaterial(book.path, m.id, patch)
-    if (!r.ok || !r.value) return bg.show(r.error ?? 'השמירה נכשלה', true)
+    if (!r.ok || !r.value) return bg.show(r.error ?? tx('השמירה נכשלה'), true)
     bg.onBook(r.value.book)
     if (r.value.value) bg.show(r.value.value, true)
   }
 
   const attach = async (paths?: string[]) => {
     const r = await api.attachFiles(book.path, m.id, paths)
-    if (!r.ok) return bg.show(r.error ?? 'לא הצלחתי לצרף', true)
+    if (!r.ok) return bg.show(r.error ?? tx('לא הצלחתי לצרף'), true)
     if (r.value) bg.onBook(r.value.book)
   }
 
@@ -63,32 +64,32 @@ export function MaterialPane({ material: m, ...props }: PageProps) {
         <div className="docfile">
           <Icon name={KIND_ICON[m.kind]} />
           <span className="fname">
-            חומרי רקע / {KIND_LABEL[m.kind]}
+            {tx('חומרי רקע / {0}', KIND_LABEL[m.kind])}
           </span>
           <span className="grow" />
-          <button className="ib icon" title="הצגת קובץ ה-Word של הדף בתיקייה" aria-label="הצגה בתיקייה" onClick={() => void api.showMaterialFile(book.path, m.id)}>
+          <button className="ib icon" title={tx('הצגת קובץ ה-Word של הדף בתיקייה')} aria-label={tx('הצגה בתיקייה')} onClick={() => void api.showMaterialFile(book.path, m.id)}>
             <Icon name="folder" />
           </button>
-          <button className="ib icon" title="מחיקת הדף" aria-label="מחיקת הדף" onClick={() => bg.deleteMaterial(m.id)}>
+          <button className="ib icon" title={tx('מחיקת הדף')} aria-label={tx('מחיקת הדף')} onClick={() => bg.deleteMaterial(m.id)}>
             <Icon name="trash" />
           </button>
         </div>
-        <NameInput key={m.id} value={m.name} label={`שם ה${KIND_ONE[m.kind]}`} autoFocus={bg.freshMaterial === m.id} onDone={(name) => void update({ name })} />
-        <ChipsEditor items={m.tags} placeholder="+ תווית (למשל דמות ראשית)" label="תוויות" onChange={(tags) => void update({ tags })} />
+        <NameInput key={m.id} value={m.name} label={tx('שם ה{0}', KIND_ONE[m.kind])} autoFocus={bg.freshMaterial === m.id} onDone={(name) => void update({ name })} />
+        <ChipsEditor items={m.tags} placeholder={tx('+ תווית (למשל דמות ראשית)')} label={tx('תוויות')} onChange={(tags) => void update({ tags })} />
 
-        <ImageStrip link={{ materialId: m.id }} empty={m.kind === 'research' ? 'תמונות, מפות ומסמכים סרוקים' : m.kind === 'place' ? 'תמונות של המקום' : 'איך היא נראית'} />
+        <ImageStrip link={{ materialId: m.id }} empty={m.kind === 'research' ? tx('תמונות, מפות ומסמכים סרוקים') : m.kind === 'place' ? tx('תמונות של המקום') : tx('איך היא נראית')} />
 
         <FieldsEditor key={`f-${m.id}`} fields={m.fields} onChange={(fields) => void update({ fields })} />
 
         {m.kind !== 'research' && (
           <div className="mnames">
             <label>
-              <span>שמות נוספים בטקסט</span>
-              <ListInput value={m.aliases} placeholder="כינוי, שם משפחה… (פסיק בין שמות)" onDone={(aliases) => void update({ aliases })} />
+              <span>{tx('שמות נוספים בטקסט')}</span>
+              <ListInput value={m.aliases} placeholder={tx('כינוי, שם משפחה… (פסיק בין שמות)')} onDone={(aliases) => void update({ aliases })} />
             </label>
             <label>
-              <span>השם במקור</span>
-              <TextInput value={m.original ?? ''} dir="auto" placeholder="לספרים בתרגום (לא חובה)" onDone={(original) => void update({ original })} />
+              <span>{tx('השם במקור')}</span>
+              <TextInput value={m.original ?? ''} dir="auto" placeholder={tx('לספרים בתרגום (לא חובה)')} onDone={(original) => void update({ original })} />
             </label>
           </div>
         )}
@@ -96,25 +97,25 @@ export function MaterialPane({ material: m, ...props }: PageProps) {
         {m.kind === 'research' && (
           <section className="msec">
             <h4>
-              קבצים מצורפים
+              {tx('קבצים מצורפים')}
               <button className="ib" onClick={() => void attach()}>
-                <Icon name="plus" /> צירוף קובץ
+                <Icon name="plus" /> {tx('צירוף קובץ')}
               </button>
             </h4>
             {m.attachments.length === 0 ? (
-              <div className="bempty">PDF, מסמכים, הקלטות… נפתחים בתוכנה הרגילה של Windows. נשמרים בתיקייה "חומרי רקע/קבצים" של הספר.</div>
+              <div className="bempty">{tx('PDF, מסמכים, הקלטות… נפתחים בתוכנה הרגילה של Windows. נשמרים בתיקייה "חומרי רקע/קבצים" של הספר.')}</div>
             ) : (
               <ul className="attach">
                 {m.attachments.map((a) => (
                   <li key={a}>
-                    <button className="alink" title="פתיחה" onClick={() => void api.openAttachment(book.path, a).then((r) => r.ok && r.value && bg.show(`לא הצלחתי לפתוח: ${r.value}`, true))}>
+                    <button className="alink" title={tx('פתיחה')} onClick={() => void api.openAttachment(book.path, a).then((r) => r.ok && r.value && bg.show(tx('לא הצלחתי לפתוח: {0}', r.value), true))}>
                       <Icon name={/\.pdf$/i.test(a) ? 'pdf' : 'file'} />
                       {a}
                     </button>
                     <button
                       className="ib icon"
-                      title="הסרה מהדף"
-                      aria-label={`הסרת ${a}`}
+                      title={tx('הסרה מהדף')}
+                      aria-label={tx('הסרת {0}', a)}
                       onClick={() => void api.detachFile(book.path, m.id, a).then((r) => (r.ok && r.value ? bg.onBook(r.value.book) : bg.show(r.error ?? '', true)))}
                     >
                       <Icon name="close" />
@@ -128,15 +129,15 @@ export function MaterialPane({ material: m, ...props }: PageProps) {
 
         {m.kind !== 'research' && (
           <section className="msec">
-            <h4>איפה {m.kind === 'character' ? 'הדמות מופיעה' : 'המקום מופיע'}</h4>
+            <h4>{tx('איפה {0}', m.kind === 'character' ? tx('הדמות מופיעה') : tx('המקום מופיע'))}</h4>
             <OccurrenceList names={namesOf(m)} />
           </section>
         )}
 
         <section className="msec mtext">
-          <h4>הערות</h4>
-          {loadError && <div className="paper-state">לא הצלחתי לפתוח את הדף: {loadError}</div>}
-          {!loaded && !loadError && <div className="paper-state">פותח…</div>}
+          <h4>{tx('הערות')}</h4>
+          {loadError && <div className="paper-state">{tx('לא הצלחתי לפתוח את הדף: {0}', loadError)}</div>}
+          {!loaded && !loadError && <div className="paper-state">{tx('פותח…')}</div>}
           {loaded && (
             <ChapterBody
               bookPath={book.path}
@@ -258,7 +259,7 @@ function ChipsEditor({ items, placeholder, label, onChange }: { items: string[];
       {items.map((t) => (
         <span key={t} className="tag">
           {t}
-          <button aria-label={`הסרת ${t}`} title="הסרה" onClick={() => onChange(items.filter((x) => x !== t))}>
+          <button aria-label={tx('הסרת {0}', t)} title={tx('הסרה')} onClick={() => onChange(items.filter((x) => x !== t))}>
             ×
           </button>
         </span>
@@ -282,18 +283,18 @@ function FieldsEditor({ fields, onChange }: { fields: MaterialField[]; onChange:
       {list.map((f, i) => (
         <div key={i} className="mfield">
           <dt>
-            <TextInput value={f.label} aria-label="שם השדה" placeholder="שדה" onDone={(label) => commit(list.map((x, j) => (j === i ? { ...x, label } : x)))} />
+            <TextInput value={f.label} aria-label={tx('שם השדה')} placeholder={tx('שדה')} onDone={(label) => commit(list.map((x, j) => (j === i ? { ...x, label } : x)))} />
           </dt>
           <dd>
-            <TextInput multiline value={f.value} aria-label={f.label || 'ערך'} placeholder="…" onDone={(value) => commit(list.map((x, j) => (j === i ? { ...x, value } : x)))} />
+            <TextInput multiline value={f.value} aria-label={f.label || tx('ערך')} placeholder="…" onDone={(value) => commit(list.map((x, j) => (j === i ? { ...x, value } : x)))} />
           </dd>
-          <button className="ib icon" title="הסרת השדה" aria-label={`הסרת השדה ${f.label}`} onClick={() => commit(list.filter((_, j) => j !== i))}>
+          <button className="ib icon" title={tx('הסרת השדה')} aria-label={tx('הסרת השדה {0}', f.label)} onClick={() => commit(list.filter((_, j) => j !== i))}>
             <Icon name="close" />
           </button>
         </div>
       ))}
       <button className="ib addfield" onClick={() => setList([...list, { label: '', value: '' }])}>
-        <Icon name="plus" /> שדה
+        <Icon name="plus" /> {tx('שדה')}
       </button>
     </dl>
   )
@@ -321,14 +322,14 @@ export function OccurrenceList({ names, compact = false }: { names: string[]; co
   const num = new Map(book.chapters.map((c, i) => [c.id, i + 1]))
   const title = new Map(book.chapters.map((c) => [c.id, c.title]))
   if (!names.length) return null
-  if (!occ) return <div className="bempty">מחפש בפרקים…</div>
-  if (!occ.length) return <div className="bempty">{`"${names[0]}"`} לא מופיע עדיין באף פרק{names.length > 1 ? ' (גם לא בשמות הנוספים)' : ''}.</div>
+  if (!occ) return <div className="bempty">{tx('מחפש בפרקים…')}</div>
+  if (!occ.length) return <div className="bempty">{tx('{0} לא מופיע עדיין באף פרק{1}.', `"${names[0]}"`, names.length > 1 ? tx(' (גם לא בשמות הנוספים)') : '')}</div>
   const total = occ.reduce((n, o) => n + o.count, 0)
   return (
     <div className={`occ${compact ? ' compact' : ''}`}>
       {!compact && (
         <div className="occ-sum">
-          {occ.length === 1 ? 'בפרק אחד' : `ב־${occ.length} פרקים`}, {total === 1 ? 'פעם אחת' : `${total.toLocaleString('he-IL')} פעמים`}
+          {occ.length === 1 ? tx('בפרק אחד') : tx('ב־{0} פרקים', occ.length)}, {total === 1 ? tx('פעם אחת') : tx('{0} פעמים', total.toLocaleString(intlLocale()))}
         </div>
       )}
       <ul className={compact ? '' : 'occ-rows'}>
@@ -338,13 +339,13 @@ export function OccurrenceList({ names, compact = false }: { names: string[]; co
           return (
             <li key={o.chapterId}>
               <div className="occ-row">
-                <button title="מעבר למקום הראשון בפרק" onClick={() => texts && bg.goTo(o.chapterId, jumpFor(texts, o.chapterId, o.first))}>
+                <button title={tx('מעבר למקום הראשון בפרק')} onClick={() => texts && bg.goTo(o.chapterId, jumpFor(texts, o.chapterId, o.first))}>
                   <span className="occ-n">{num.get(o.chapterId)}</span>
                   <span className="occ-t" dir="auto">
                     {title.get(o.chapterId)}
                   </span>
                 </button>
-                <button className="occ-c" aria-expanded={isOpen} title={isOpen ? 'הסתרת האזכורים' : 'כל האזכורים בפרק'} onClick={() => toggleCh(o.chapterId)}>
+                <button className="occ-c" aria-expanded={isOpen} title={isOpen ? tx('הסתרת האזכורים') : tx('כל האזכורים בפרק')} onClick={() => toggleCh(o.chapterId)}>
                   {o.count}
                   <span className={`chev${isOpen ? '' : ' closed'}`}>
                     <Icon name="chev" size={11} />
@@ -386,7 +387,7 @@ export function ImageStrip({ link, empty }: { link: { chapterId?: string; materi
   const [over, setOver] = useState(false)
   const add = async (paths?: string[]) => {
     const r = await api.addImages(book.path, link, paths)
-    if (!r.ok) return bg.show(r.error ?? 'לא הצלחתי להוסיף', true)
+    if (!r.ok) return bg.show(r.error ?? tx('לא הצלחתי להוסיף'), true)
     if (r.value) bg.onBook(r.value.book)
   }
   return (
@@ -409,9 +410,9 @@ export function ImageStrip({ link, empty }: { link: { chapterId?: string; materi
       {list.map((im) => (
         <Thumb key={im.id} image={im} onOpen={() => setOpen(im)} />
       ))}
-      <button className="imadd" title="הוספת תמונה (אפשר גם לגרור תמונות מהמחשב לכאן)" onClick={() => void add()}>
+      <button className="imadd" title={tx('הוספת תמונה (אפשר גם לגרור תמונות מהמחשב לכאן)')} onClick={() => void add()}>
         <Icon name="image" />
-        <span>{list.length ? 'עוד תמונה' : empty}</span>
+        <span>{list.length ? tx('עוד תמונה') : empty}</span>
       </button>
       {open && <Lightbox image={open} onClose={() => setOpen(null)} />}
     </div>
@@ -444,28 +445,28 @@ export function Lightbox({ image, onClose }: { image: InspirationImage; onClose:
   }, [onClose])
   const save = async (list: InspirationImage[]) => {
     const r = await api.setImages(book.path, list)
-    if (!r.ok || !r.value) return bg.show(r.error ?? 'השמירה נכשלה', true)
+    if (!r.ok || !r.value) return bg.show(r.error ?? tx('השמירה נכשלה'), true)
     bg.onBook(r.value.book)
   }
   return (
     <div className="scrim lightbox" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="lb-box" role="dialog" aria-label="תמונה">
+      <div className="lb-box" role="dialog" aria-label={tx('תמונה')}>
         {url && <img src={url} alt={live.caption} />}
         <div className="lb-bar">
-          <TextInput value={live.caption} placeholder="כיתוב לתמונה" aria-label="כיתוב לתמונה" onDone={(caption) => void save(book.images.map((i) => (i.id === live.id ? { ...i, caption } : i)))} />
+          <TextInput value={live.caption} placeholder={tx('כיתוב לתמונה')} aria-label={tx('כיתוב לתמונה')} onDone={(caption) => void save(book.images.map((i) => (i.id === live.id ? { ...i, caption } : i)))} />
           <LinkPicker image={live} onChange={(l) => void save(book.images.map((i) => (i.id === live.id ? { ...i, chapterId: undefined, materialId: undefined, ...l } : i)))} />
           <button
             className="ib danger"
-            title="הסרת התמונה (הקובץ עובר לסל המחזור)"
+            title={tx('הסרת התמונה (הקובץ עובר לסל המחזור)')}
             onClick={() => {
               void save(book.images.filter((i) => i.id !== live.id))
               onClose()
             }}
           >
-            <Icon name="trash" /> הסרה
+            <Icon name="trash" /> {tx('הסרה')}
           </button>
           <button className="ib" onClick={onClose}>
-            סגירה
+            {tx('סגירה')}
           </button>
         </div>
       </div>
@@ -480,16 +481,16 @@ export function LinkPicker({ image, onChange }: { image: InspirationImage; onCha
   return (
     <select
       className="ppick"
-      aria-label="שייכות התמונה"
-      title="למה התמונה שייכת"
+      aria-label={tx('שייכות התמונה')}
+      title={tx('למה התמונה שייכת')}
       value={value}
       onChange={(e) => {
         const v = e.target.value
         onChange(v.startsWith('c:') ? { chapterId: v.slice(2) } : v.startsWith('m:') ? { materialId: v.slice(2) } : {})
       }}
     >
-      <option value="">כללי (לוח ההשראה)</option>
-      <optgroup label="פרקים">
+      <option value="">{tx('כללי (לוח ההשראה)')}</option>
+      <optgroup label={tx('פרקים')}>
         {book.chapters.map((c, i) => (
           <option key={c.id} value={`c:${c.id}`}>
             {i + 1}. {c.title}
@@ -497,7 +498,7 @@ export function LinkPicker({ image, onChange }: { image: InspirationImage; onCha
         ))}
       </optgroup>
       {book.materials.length > 0 && (
-        <optgroup label="חומרי רקע">
+        <optgroup label={tx('חומרי רקע')}>
           {book.materials.map((m) => (
             <option key={m.id} value={`m:${m.id}`}>
               {m.name} ({KIND_ONE[m.kind]})
@@ -521,23 +522,23 @@ export function InChapter({ chapterId }: { chapterId: string }) {
   )
   return (
     <div className="isec">
-      <h3>בפרק הזה</h3>
+      <h3>{tx('בפרק הזה')}</h3>
       {book.materials.some((m) => m.kind !== 'research') ? (
         here.length ? (
           <div className="inch">
             {here.map(({ m, n }) => (
-              <button key={m.id} className="chip mat" title={`${n} פעמים בפרק · פתיחת הדף`} onClick={() => bg.openMaterial(m.id)}>
+              <button key={m.id} className="chip mat" title={tx('{0} פעמים בפרק · פתיחת הדף', n)} onClick={() => bg.openMaterial(m.id)}>
                 <Icon name={KIND_ICON[m.kind]} size={13} /> {m.name}
               </button>
             ))}
           </div>
         ) : (
-          <div className="field">אף דמות או מקום מחומרי הרקע לא מוזכרים בפרק</div>
+          <div className="field">{tx('אף דמות או מקום מחומרי הרקע לא מוזכרים בפרק')}</div>
         )
       ) : (
-        <div className="field">דמויות ומקומות מחומרי הרקע יופיעו כאן כשיוזכרו בפרק</div>
+        <div className="field">{tx('דמויות ומקומות מחומרי הרקע יופיעו כאן כשיוזכרו בפרק')}</div>
       )}
-      <ImageStrip link={{ chapterId }} empty="תמונת השראה לפרק" />
+      <ImageStrip link={{ chapterId }} empty={tx('תמונת השראה לפרק')} />
     </div>
   )
 }

@@ -4,6 +4,7 @@
 // Files that did not change since the previous copy are hard links to it (when the disk allows),
 // so thirty days of copies take little more room than one.
 
+import { tx } from '../shared/i18n'
 import { app } from 'electron'
 import { promises as fs, existsSync } from 'fs'
 import { join, relative, dirname } from 'path'
@@ -198,7 +199,7 @@ const sha = (b: Uint8Array) => createHash('sha1').update(b).digest('hex')
 
 async function dayFolder(bookPath: string, day: string): Promise<string> {
   const found = await findBookDir(bookPath)
-  if (!found || !isDayFolder(day) || !existsSync(join(found.dir, day))) throw new Error('הגיבוי הזה לא נמצא')
+  if (!found || !isDayFolder(day) || !existsSync(join(found.dir, day))) throw new Error(tx('הגיבוי הזה לא נמצא'))
   return join(found.dir, day)
 }
 
@@ -233,10 +234,10 @@ export async function restoreChapter(bookPath: string, day: string, chapterId: s
   const folder = await dayFolder(bookPath, day)
   const old = JSON.parse(await fs.readFile(join(folder, MANIFEST), 'utf8')) as { chapters: { id: string; title: string; file: string }[] }
   const ch = old.chapters.find((c) => c.id === chapterId)
-  if (!ch) throw new Error('הפרק לא נמצא בגיבוי')
+  if (!ch) throw new Error(tx('הפרק לא נמצא בגיבוי'))
   const bytes = new Uint8Array(await fs.readFile(join(folder, CHAPTERS_DIR, ch.file)))
   const [y, m, d] = day.split('-')
-  return project.restoreChapterFile(bookPath, chapterId, ch.title, bytes, `לפני שחזור מהגיבוי של ${Number(d)}.${Number(m)}.${y}`)
+  return project.restoreChapterFile(bookPath, chapterId, ch.title, bytes, tx('לפני שחזור מהגיבוי של {0}.{1}.{2}', Number(d), Number(m), y))
 }
 
 // The open book is copied a little after it opens, then every half hour while it stays open
