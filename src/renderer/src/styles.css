@@ -1725,3 +1725,5 @@ g.sp-arc.paid circle { fill: var(--w-accent); }
 
 /* UI pieces inside left-to-right areas (canvas, PDF page) follow the interface's direction */
 :root.ltr-ui .app { --ui-dir: ltr; }
+/* English and Russian: the title in the middle of the bar, clear of the window buttons on both sides */
+:root.ltr-ui .titlebar { justify-content: center; padding-inline: calc(12px + var(--overlay-w)); }
