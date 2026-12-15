@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import type { PaneLayout } from '../shared/panes'
+import type { WordComment } from '../shared/comments'
 import type { AltDraft, Book, Bookmark, ChapterStatus, DrawerItem, PrivateNote, Version, CustomFont, FocusSettings, LoadedChapter, OpResult, OutlineNode, PMNode, RecentBook, Settings, SoundSettings, SpellStatus, Theme } from '../shared/types'
 import type { TypographySettings } from '../shared/hebrew'
 import type { StopPoint } from '../shared/stoppoint'
@@ -65,6 +66,7 @@ const api = {
   pathForFile: (f: File): string => webUtils.getPathForFile(f),
   /** Paragraphs per chapter id, read from the files on disk (translation progress, feature 28) */
   paragraphCounts: (bookPath: string): Promise<OpResult<Record<string, number>>> => ipcRenderer.invoke('book:paraCounts', bookPath),
+  proofTexts: (bookPath: string): Promise<OpResult<Record<string, { text: string; heading?: boolean }[]>>> => ipcRenderer.invoke('book:proofTexts', bookPath),
   paragraphTexts: (bookPath: string): Promise<OpResult<Record<string, string[]>>> => ipcRenderer.invoke('book:paraTexts', bookPath),
   tmPhrase: (source: string, phrase: string, target: string): Promise<OpResult<string>> => ipcRenderer.invoke('words:tmPhrase', source, phrase, target),
   // Writing review with Claude (feature 19). The API key stays in the main process.
@@ -158,6 +160,8 @@ const api = {
   printJob: (): Promise<{ html: string; css: string; oddPages: boolean; hasToc: boolean; partPage: boolean; kinds: string[]; ids: string[]; notesAtPage: { colW: number; colH: number; gap: number } | null; lineNumbers?: boolean } | null> => ipcRenderer.invoke('print:job'),
   printRender: (): Promise<Uint8Array> => ipcRenderer.invoke('print:render'),
   printFinish: (bytes: Uint8Array | null, error?: string): Promise<void> => ipcRenderer.invoke('print:finish', bytes, error),
+  /** Feature 79: the proofreading issues to ignore (the whole list) */
+  setProofIgnore: (bookPath: string, list: string[]): Promise<OpResult<Book>> => ipcRenderer.invoke('book:proofIgnore', bookPath, list),
   /** Saves the book's "come back here" bookmarks (the whole list) */
   setBookmarks: (bookPath: string, list: Bookmark[]): Promise<OpResult<void>> => ipcRenderer.invoke('book:bookmarks', bookPath, list),
   /** Saves the book's private notes (the whole list) */
@@ -291,6 +295,8 @@ const api = {
   openBackups: (bookPath?: string): Promise<string> => ipcRenderer.invoke('backup:open', bookPath),
   // Importing a manuscript from Word (feature 42)
   /** Asks for a Word file and reads its paragraphs. value is null when cancelled. */
+  /** Feature 69: picks a Word file and reads its comments */
+  wordComments: (): Promise<OpResult<{ fileName: string; comments: WordComment[] } | null>> => ipcRenderer.invoke('notes:wordComments'),
   pickManuscript: (): Promise<OpResult<{ fileName: string; blocks: PMNode[]; warnings: string[] } | null>> => ipcRenderer.invoke('import:pick'),
   importToBook: (bookPath: string, items: { title: string; doc: PMNode }[]): Promise<OpResult<Book>> => ipcRenderer.invoke('import:toBook', bookPath, items),
   importNewBook: (parentDir: string, title: string, items: { title: string; doc: PMNode }[]): Promise<OpResult<{ book: Book; notice?: string }>> =>

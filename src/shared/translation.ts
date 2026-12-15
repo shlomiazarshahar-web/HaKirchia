@@ -14,6 +14,14 @@ import { isSceneBreak } from './scenes'
 export interface SourceRef {
   page: number
   para: number
+  /** A piece of a paragraph split by hand in the bilingual table (feature 75): 1 = the second piece, … */
+  sub?: number
+}
+
+/** A paragraph of the original split by hand (feature 75): the piece after `at` characters is a paragraph of its own */
+export interface SourceSplit {
+  ref: SourceRef
+  at: number
 }
 
 /** The original of one chapter (stored per chapter in book.hakirchia.json) */
@@ -26,11 +34,16 @@ export interface ChapterSource {
   end?: SourceRef
   /** How many paragraphs the original chapter has (counted when the PDF was last open), for the progress */
   paras?: number
+  /** Feature 75: paragraphs the extraction split wrongly, joined by hand to the one after them */
+  joins?: SourceRef[]
+  /** Feature 75: paragraphs the extraction joined wrongly, split by hand */
+  splits?: SourceSplit[]
 }
 
 export const SOURCES_DIR = 'מקור'
 
-export const compareRefs = (a: SourceRef, b: SourceRef): number => a.page - b.page || a.para - b.para
+export const compareRefs = (a: SourceRef, b: SourceRef): number => a.page - b.page || a.para - b.para || (a.sub ?? 0) - (b.sub ?? 0)
+export const sameRef = (a: SourceRef, b: SourceRef): boolean => compareRefs(a, b) === 0
 
 // ---------------------------------------------------------------------------
 // Paragraphs of a PDF page
@@ -222,6 +235,10 @@ export interface SourcePara {
   boxes: (Box & { page: number })[]
   /** Font height of its first lines (headings are bigger) */
   size?: number
+  /** Feature 75: the joins by hand that made this paragraph (to undo them) */
+  joined?: SourceRef[]
+  /** Feature 75: the split by hand this piece starts at (to undo it) */
+  splitAt?: SourceSplit
 }
 
 /**
@@ -574,6 +591,100 @@ export function chapterRange(paras: SourcePara[], src: Pick<ChapterSource, 'star
     to = j
   }
   return [from, to]
+}
+
+// ---------------------------------------------------------------------------
+// Fixes by hand to the paragraphs of the original (feature 75): joins and splits
+// ---------------------------------------------------------------------------
+
+/** Every join and split saved for one PDF, from all the chapters that translate it */
+export function sourceFixes(sources: Record<string, ChapterSource> | undefined, pdf: string): { joins: SourceRef[]; splits: SourceSplit[] } {
+  const joins: SourceRef[] = []
+  const splits: SourceSplit[] = []
+  for (const s of Object.values(sources ?? {})) {
+    if (s.pdf !== pdf) continue
+    joins.push(...(s.joins ?? []))
+    splits.push(...(s.splits ?? []))
+  }
+  return { joins, splits }
+}
+
+/** Cuts a paragraph's boxes at a fraction of its text (by height, line by line) */
+function cutBoxes(boxes: SourcePara['boxes'], f0: number, f1: number): SourcePara['boxes'] {
+  const total = boxes.reduce((a, b) => a + b.h, 0)
+  if (!(total > 0)) return boxes
+  const out: SourcePara['boxes'] = []
+  let acc = 0
+  for (const b of boxes) {
+    const s = acc / total
+    const e = (acc + b.h) / total
+    acc += b.h
+    const a = Math.max(s, f0)
+    const z = Math.min(e, f1)
+    if (z - a <= 1e-6) continue
+    out.push({ ...b, y: b.y + ((a - s) / (e - s)) * b.h, h: ((z - a) / (e - s)) * b.h })
+  }
+  return out.length ? out : [boxes[0]]
+}
+
+/**
+ * The paragraphs with the fixes made by hand: splits first (each piece gets its own ref, with
+ * `sub`), then joins (a paragraph and the one after it become one). `map[i]` is where paragraph i
+ * of `paras` went.
+ */
+export function applySourceFixes(paras: SourcePara[], fixes: { joins?: SourceRef[]; splits?: SourceSplit[] }): { paras: SourcePara[]; map: number[] } {
+  const splits = fixes.splits ?? []
+  const joins = fixes.joins ?? []
+  if (!splits.length && !joins.length) return { paras, map: paras.map((_, i) => i) }
+  const pieces: SourcePara[] = []
+  const firstPiece: number[] = []
+  paras.forEach((p) => {
+    firstPiece.push(pieces.length)
+    const ats = [...new Set(splits.filter((s) => sameRef(s.ref, p.ref)).map((s) => s.at))].filter((a) => a > 0 && a < p.text.length).sort((a, b) => a - b)
+    if (!ats.length) return void pieces.push(p)
+    const cuts = [0, ...ats, p.text.length]
+    for (let k = 0; k < cuts.length - 1; k++) {
+      const text = p.text.slice(cuts[k], cuts[k + 1]).trim()
+      if (!text) continue
+      const f0 = cuts[k] / p.text.length
+      const f1 = cuts[k + 1] / p.text.length
+      pieces.push({
+        ...p,
+        ref: k ? { ...p.ref, sub: k } : p.ref,
+        text,
+        boxes: cutBoxes(p.boxes, f0, f1),
+        ...(k ? { splitAt: { ref: { page: p.ref.page, para: p.ref.para }, at: cuts[k] } } : {})
+      })
+    }
+  })
+  const out: SourcePara[] = []
+  const pieceTo: number[] = []
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i]
+    const prev = out[out.length - 1]
+    const prevPiece = pieces[i - 1]
+    const join = prevPiece && joins.find((j) => sameRef(j, prevPiece.ref))
+    if (prev && join) {
+      out[out.length - 1] = { ...prev, text: `${prev.text} ${p.text}`, boxes: [...prev.boxes, ...p.boxes], joined: [...(prev.joined ?? []), join] }
+    } else out.push(p)
+    pieceTo.push(out.length - 1)
+  }
+  return { paras: out, map: firstPiece.map((k) => pieceTo[k] ?? out.length - 1) }
+}
+
+/** The structure of the original with the fixes by hand (indices of chapters and scene breaks follow) */
+export function fixStructure(st: SourceStructure, fixes: { joins?: SourceRef[]; splits?: SourceSplit[] }): SourceStructure {
+  if (!fixes.joins?.length && !fixes.splits?.length) return st
+  const { paras, map } = applySourceFixes(st.paras, fixes)
+  const at = (i: number) => (i < 0 ? i : (map[i] ?? paras.length - 1))
+  const uniq = (xs: number[]) => [...new Set(xs)]
+  return {
+    paras,
+    chapters: uniq(st.chapters.map(at)),
+    candidates: uniq(st.candidates.map(at)),
+    // a break after a paragraph that was split stays after its last piece
+    scenes: st.scenes.map((m) => ({ ...m, after: m.after < 0 ? m.after : (st.paras[m.after + 1] ? at(m.after + 1) - 1 : paras.length - 1) }))
+  }
 }
 
 // ---------------------------------------------------------------------------

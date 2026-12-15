@@ -37,7 +37,7 @@ import { api } from '../api'
 import { saveKey, setAi, useAi, useAiJob, useAiKey } from '../ai'
 import { bookTexts } from '../background'
 import { applyJump, editorChapter, reviewParas, textBlocks, type JumpTarget } from '../nav'
-import { pdfParagraphs, pdfStyledTexts } from '../translate'
+import { fixedParagraphs, pdfStyledTexts } from '../translate'
 import { chapterRange } from '@shared/translation'
 import { Icon } from './Icons'
 
@@ -300,7 +300,7 @@ export async function buildRequest(target: ReviewTarget, meta: Meta, kinds: Revi
         const src = t.id ? book.sources?.[t.id] : undefined
         if (!src) continue
         try {
-          const st = await pdfParagraphs(book.path, src.pdf)
+          const st = await fixedParagraphs(book.path, book.sources, src.pdf)
           const [from, to] = chapterRange(st.paras, src)
           const paras = st.paras.slice(from, to + 1)
           // the original's italic and bold too (as *…* and **…**), when they can be read from its fonts

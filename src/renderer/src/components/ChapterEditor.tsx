@@ -6,6 +6,7 @@ import { countWords } from '@shared/docx'
 import { editorParagraphCount, reportParagraphs } from '../translate'
 import { journal, type Journal } from '../recovery'
 import { api, hasLiveTwin, onDiskChange, onLiveEdit, publishLiveEdit, registerFlusher, reportWords, takePendingStop } from '../api'
+import { proofMarks } from '../proof'
 import { editorExtensions, restoreStop } from '../editor'
 import { drawerCapture, privateNotes, refreshNotePlaces } from '../drafts'
 import { FootnoteList } from './Footnotes'
@@ -283,6 +284,7 @@ export function ChapterBody({ bookPath, chapterId, initial, warnings, autoFocus,
       searchHighlight(bookPath, docKey),
       bookmarkFlags(bookPath, docKey),
       privateNotes(bookPath, docKey),
+      proofMarks,
       drawerCapture(aside ? null : chapterId, () => titleRef.current),
       ...(aside ? [] : [glossaryFlags(bookPath)])
     ],

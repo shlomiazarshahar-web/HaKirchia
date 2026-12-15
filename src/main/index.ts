@@ -25,6 +25,7 @@ import * as updater from './updater'
 import * as recovery from './recovery'
 import * as backup from './backup'
 import { docxBlocks } from '../shared/docx'
+import { readWordComments } from '../shared/comments'
 import { sourceKind } from '../shared/sourcefile'
 import { sourceToPdf } from './sourcefile'
 import { normalizeBackup, type BackupSettings } from '../shared/backup'
@@ -277,6 +278,7 @@ function registerIpc(): void {
   )
   ipcMain.handle('images:read', (_e, b: string, file: string) => wrap(() => project.readImage(b, file)))
   ipcMain.handle('book:paraCounts', (_e, b: string) => wrap(() => project.paragraphCounts(b)))
+  ipcMain.handle('book:proofTexts', (_e, b: string) => wrap(() => project.proofTexts(b)))
   ipcMain.handle('book:paraTexts', (_e, b: string) => wrap(() => project.paragraphTexts(b)))
   ipcMain.handle('words:tmPhrase', (_e, source: string, phrase: string, target: string) => wrap(() => wordtools.tmPhrase(source, phrase, target)))
   ipcMain.handle('settings:typography', (_e, typography: TypographySettings) => {
@@ -445,6 +447,7 @@ function registerIpc(): void {
   )
   ipcMain.handle('publish:readSceneImage', (_e, b: string, file: string) => wrap(async () => (await exporter.readSceneImage(b, { sceneImage: file }))?.dataUrl ?? null))
   ipcMain.handle('shell:openPath', (_e, path: string) => shell.openPath(path))
+  ipcMain.handle('book:proofIgnore', (_e, bookPath: string, list: string[]) => wrap(() => project.setProofIgnore(bookPath, list)))
   ipcMain.handle('book:bookmarks', (_e, bookPath: string, list: Bookmark[]) => wrap(() => project.setBookmarks(bookPath, list)))
   ipcMain.handle('book:notes', (_e, bookPath: string, list: PrivateNote[]) => wrap(() => project.setNotes(bookPath, list)))
   // Versions (feature 14)
@@ -601,6 +604,22 @@ function registerIpc(): void {
     await fsp.mkdir(target, { recursive: true }).catch(() => undefined)
     return shell.openPath(target)
   })
+
+  // Feature 69: comments a beta reader left in a Word file
+  ipcMain.handle('notes:wordComments', () =>
+    wrap(async () => {
+      const res = await dialog.showOpenDialog(win!, {
+        title: tx('בחירת הקובץ שהקורא החזיר (Word עם הערות)'),
+        defaultPath: getSettings().defaultFolder ?? app.getPath('documents'),
+        filters: [{ name: 'Word', extensions: ['docx'] }],
+        properties: ['openFile']
+      })
+      if (res.canceled || !res.filePaths[0]) return null
+      const file = res.filePaths[0]
+      const comments = await readWordComments(new Uint8Array(await fsp.readFile(file)))
+      return { fileName: file.split(/[\\/]/).pop() ?? '', comments }
+    })
+  )
 
   // Importing a manuscript from Word (feature 42)
   ipcMain.handle('import:pick', () =>

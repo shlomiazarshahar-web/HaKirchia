@@ -1725,3 +1725,75 @@ g.sp-arc.paid circle { fill: var(--w-accent); }
 
 /* UI pieces inside left-to-right areas (canvas, PDF page) follow the interface's direction */
 :root.ltr-ui .app { --ui-dir: ltr; }
+
+/* Feature 75: the original and the translation in a table, paragraph against paragraph */
+.bipane, .proofpane { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--w-panel); direction: var(--ui-dir); }
+.bi-title { font-size: 13.5px; padding-inline: 4px; }
+.bi-chips, .pf-kinds { display: flex; gap: 4px; flex-wrap: wrap; }
+.bi-scroll { flex: 1; overflow: auto; padding: 8px; }
+.bi-grid { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr); border-inline-start: 3px solid transparent; }
+.bi-head { font-size: 12.5px; color: var(--w-muted); font-weight: 600; padding: 4px 0 6px; position: sticky; top: -8px; background: var(--w-panel); z-index: 1; border-bottom: 1px solid var(--w-line); }
+.bi-head > span { padding-inline: 12px; }
+.bi-head > span:first-child { text-align: center; padding: 0; }
+.bi-row { background: var(--w-paper); border-bottom: 1px solid var(--w-line); }
+.bi-row.bad { background: color-mix(in srgb, var(--w-hl) 35%, var(--w-paper)); }
+.bi-row.sel { background: color-mix(in srgb, var(--w-soft) 45%, var(--w-paper)); border-inline-start-color: var(--w-accent); }
+.bi-n { all: unset; cursor: pointer; align-self: start; text-align: center; color: var(--w-muted); font-size: 12.5px; padding: 12px 0; min-height: 28px; border-radius: 6px; }
+.bi-n:hover, .bi-n[aria-pressed='true'] { color: var(--w-accent); font-weight: 600; }
+.bi-n:focus-visible { outline: 2px solid var(--w-accent); outline-offset: -2px; }
+.bi-tr, .bi-src { padding: 8px 12px; min-width: 0; }
+.bi-tr p, .bi-src p { margin: 0; font-family: var(--editor-font); font-size: 15.5px; line-height: 1.6; unicode-bidi: plaintext; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bi-src p { color: var(--w-ink); }
+.bi-src[dir='ltr'] { text-align: left; }
+.bi-tr textarea { all: unset; display: block; width: 100%; box-sizing: border-box; font-family: var(--editor-font); font-size: 15.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; resize: none; overflow: hidden; border-radius: 4px; padding: 1px 3px; margin: -1px -3px; unicode-bidi: plaintext; }
+.bi-tr textarea:hover { background: color-mix(in srgb, var(--w-soft) 40%, transparent); }
+.bi-tr textarea:focus { background: var(--w-paper); outline: 1px solid var(--w-accent); }
+.bi-tr textarea::placeholder { color: var(--w-muted); font-family: var(--w-ui); font-size: 13.5px; }
+.bi-tr .bi-title-row { font-weight: 600; }
+.bi-un { color: var(--w-muted) !important; font-family: var(--w-ui) !important; font-size: 13.5px !important; }
+.bi-flag { margin-top: 6px; font-size: 12.5px; line-height: 1.5; background: var(--w-hl); color: var(--w-ink); border-radius: 6px; padding: 4px 8px; }
+.bi-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.bi-tools .btn { padding: 5px 10px; font-size: 12.5px; font-weight: 500; }
+.bi-extra { grid-column: 2 / -1; padding: 0 12px 10px; display: flex; flex-direction: column; gap: 8px; }
+.bi-crop { max-width: 620px; background: #fff; border: 1px solid var(--w-line); box-shadow: var(--paper-shadow); padding: 6px; }
+.bi-page + .bi-page { border-top: 1px dashed var(--w-line); margin-top: 4px; padding-top: 4px; }
+.bi-canvas { position: relative; overflow: hidden; }
+.bi-canvas canvas { display: block; }
+.bi-mark { position: absolute; background: rgba(200, 137, 28, 0.16); outline: 1px solid rgba(200, 137, 28, 0.6); border-radius: 2px; pointer-events: none; }
+.bi-cap { font-size: 11.5px; color: #5f6b67; margin-top: 4px; font-family: var(--w-ui); direction: var(--ui-dir); }
+.app[data-mode='dark'] .bi-crop canvas { filter: invert(0.88) hue-rotate(180deg); }
+.app[data-mode='dark'] .bi-crop { background: #1f1f1f; }
+.bi-none, .bi-foot, .pf-empty { color: var(--w-muted); font-size: 12.5px; padding: 10px 4px; line-height: 1.5; }
+
+/* Feature 79: proofreading */
+.pf-kinds { padding: 6px 8px; border-bottom: 1px solid var(--w-line); }
+.pf-kinds b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.pf-list { flex: 1; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.pf-all { align-self: flex-start; font-size: 12.5px; padding: 5px 10px; }
+.pf-item { display: flex; align-items: flex-start; gap: 4px; background: var(--w-paper); border: 1px solid var(--w-line); border-radius: var(--radius); padding: 4px; }
+.pf-item.on { border-color: var(--w-accent); }
+.pf-go { all: unset; cursor: pointer; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 3px 6px; border-radius: 6px; }
+.pf-go:hover { background: color-mix(in srgb, var(--w-soft) 40%, transparent); }
+.pf-go:focus-visible { outline: 2px solid var(--w-accent); }
+.pf-go small { color: var(--w-muted); font-size: 12px; }
+.pf-snip { font-family: var(--editor-font); font-size: 14px; line-height: 1.5; unicode-bidi: plaintext; overflow-wrap: anywhere; }
+.pf-snip mark { background: var(--w-hl); color: inherit; border-bottom: 2px solid var(--s-writing); border-radius: 2px; padding: 0 1px; white-space: pre; }
+.pf-tools { display: flex; flex-direction: column; gap: 2px; }
+.pf-tools .ib { font-size: 12.5px; padding: 3px 7px; }
+.pf-ch h4 { margin: 8px 2px 4px; font-size: 13px; }
+.pf-ch h4 small { color: var(--w-muted); font-weight: 400; }
+.pf-ch { display: flex; flex-direction: column; gap: 6px; }
+.pf-unignore { align-self: flex-start; font-size: 12px; margin-top: 6px; }
+.proofmark { text-decoration: underline dotted var(--s-writing); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.proofmark.on { background: var(--w-hl); }
+
+/* Feature 69: comments from a beta reader */
+.dialog.wide { width: min(640px, calc(100vw - 40px)); max-height: calc(100vh - 80px); }
+.chips-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.wc-list { overflow: auto; max-height: 46vh; display: flex; flex-direction: column; gap: 6px; }
+.wc-item { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--w-line); border-inline-start: 3px solid var(--s-done); border-radius: var(--radius); padding: 6px 8px; font-size: 13px; line-height: 1.5; }
+.wc-item.near { border-inline-start-color: var(--s-writing); }
+.wc-item.none { border-inline-start-color: var(--w-muted); }
+.wc-item small { color: var(--w-muted); }
+.wc-item q { font-family: var(--editor-font); color: var(--w-muted); unicode-bidi: plaintext; }
+.wc-item span { white-space: pre-wrap; unicode-bidi: plaintext; }

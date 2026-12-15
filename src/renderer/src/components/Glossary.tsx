@@ -8,7 +8,7 @@ import { chapterRange } from '@shared/translation'
 import { checkTerms, inconsistencies, occurrences, KIND_ICON, KIND_ONE, namesOf, translationGaps, type GlossaryEntry, type Inconsistency, type TranslationGap } from '@shared/background'
 import { api } from '../api'
 import { jumpFor, useBookTexts, useGlossaryMarks } from '../background'
-import { pdfParagraphs } from '../translate'
+import { fixedParagraphs } from '../translate'
 import { useBg } from './bgctx'
 import { ListInput, OccurrenceList, TextInput } from './Background'
 import { Icon } from './Icons'
@@ -48,7 +48,7 @@ export function GlossaryPane() {
       const out: Record<string, string[]> = {}
       for (const [id, src] of Object.entries(book.sources)) {
         try {
-          const st = await pdfParagraphs(book.path, src.pdf)
+          const st = await fixedParagraphs(book.path, book.sources, src.pdf)
           const [from, to] = chapterRange(st.paras, src)
           out[id] = st.paras.slice(from, to + 1).map((p) => p.text)
         } catch {

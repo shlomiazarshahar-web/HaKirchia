@@ -3,6 +3,7 @@
 //   <book folder>/פרקים/01 - שם הפרק.docx   one Word file per chapter
 // File names follow the chapter number and title, and are renamed when chapters move or get renamed.
 
+import { jsonBlocks, type ProofPara } from '../shared/proof'
 import { tx } from '../shared/i18n'
 import { promises as fs, existsSync, watch, type FSWatcher } from 'fs'
 import { join, basename, extname, dirname } from 'path'
@@ -58,6 +59,8 @@ interface Manifest extends bg.BackgroundManifest {
   plotLines?: PlotLine[]
   plotNotes?: PlotNotes
   setups?: Setup[]
+  /** Feature 79: proofreading issues the writer chose to ignore */
+  proofIgnore?: string[]
 }
 
 /** Makes the tree match the chapter list, and puts the chapters in the tree's order. */
@@ -127,6 +130,7 @@ const toBook = (bookPath: string, m: Manifest): Book => ({
   sources: Object.fromEntries(Object.entries(m.sources ?? {}).filter(([id]) => m.chapters.some((c) => c.id === id))),
   publish: normalizePublish(m.publish),
   labels: normalizeLabels(m.labels),
+  proofIgnore: Array.isArray(m.proofIgnore) ? m.proofIgnore.filter((x) => typeof x === 'string') : [],
   ...normalizePlan(m, m.chapters),
   ...normalizeOverview(m, m.chapters.map((c) => c.id)),
   ...normalizeBackground(m, m.chapters.map((c) => c.id)),
@@ -490,6 +494,17 @@ export function setBookmarks(bookPath: string, list: Bookmark[]) {
   })
 }
 
+/** Saves the proofreading issues the writer chose to ignore (feature 79, the whole list) */
+export function setProofIgnore(bookPath: string, list: string[]): Promise<Book> {
+  return serial(bookPath, async () => {
+    const m = await readManifest(bookPath)
+    if (list.length) m.proofIgnore = list.slice(-2000)
+    else delete m.proofIgnore
+    await writeManifest(bookPath, m)
+    return toBook(bookPath, m)
+  })
+}
+
 /** Saves the book's private notes (the whole list). */
 export function setNotes(bookPath: string, list: PrivateNote[]) {
   return serial(bookPath, async () => {
@@ -756,6 +771,24 @@ export function paragraphCounts(bookPath: string): Promise<Record<string, number
         out[ch.id] = chapterParagraphCount(res.doc)
       } catch {
         // counted as just the title
+      }
+    }
+    return out
+  })
+}
+
+/** Feature 79: the text blocks of every chapter, to proofread the whole book */
+export function proofTexts(bookPath: string): Promise<Record<string, ProofPara[]>> {
+  return serial(bookPath, async () => {
+    const m = await readManifest(bookPath)
+    const out: Record<string, ProofPara[]> = {}
+    for (const ch of m.chapters) {
+      const file = chapterPath(bookPath, ch)
+      if (!existsSync(file)) continue
+      try {
+        out[ch.id] = jsonBlocks((await docxToDoc(new Uint8Array(await fs.readFile(file)))).doc)
+      } catch {
+        // a file that cannot be read is skipped
       }
     }
     return out

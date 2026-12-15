@@ -6,7 +6,7 @@ import * as pdfjs from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import type { Node as PMDoc } from '@tiptap/pm/model'
-import { countsAsParagraph, imagesFromOperators, linkPages, pageBlocks, sourceStructure, type PageBlock, type PdfImage, type SourcePara, type SourceStructure, type TextPiece } from '@shared/translation'
+import { countsAsParagraph, fixStructure, imagesFromOperators, linkPages, pageBlocks, sourceFixes, sourceStructure, type ChapterSource, type PageBlock, type SourceRef, type PdfImage, type SourcePara, type SourceStructure, type TextPiece } from '@shared/translation'
 import { fontEmphasis, styledParagraph, type StyledPiece } from '@shared/emphasis'
 import { api } from './api'
 
@@ -85,6 +85,11 @@ export function pdfParagraphs(bookPath: string, name: string): Promise<SourceStr
     analyses.set(key, p)
   }
   return p
+}
+
+/** The paragraphs of the PDF with the joins and splits made by hand in the bilingual table (feature 75) */
+export async function fixedParagraphs(bookPath: string, sources: Record<string, ChapterSource> | undefined, name: string): Promise<SourceStructure> {
+  return fixStructure(await pdfParagraphs(bookPath, name), sourceFixes(sources, name))
 }
 
 /**
@@ -232,4 +237,31 @@ export function onSendToTranslate(fn: SendFn): () => void {
     fn(t)
   }
   return () => sendListeners.delete(fn)
+}
+
+// ---------------------------------------------------------------------------
+// "Show in the PDF" (feature 75): the bilingual table asks, the PDF pane listens
+// ---------------------------------------------------------------------------
+
+type ShowFn = (ref: SourceRef) => void
+const showListeners = new Set<ShowFn>()
+let pendingShow: SourceRef | null = null
+
+/** Brings a paragraph of the original into view in the PDF pane. False when no PDF pane is open (it waits for one). */
+export function showInPdf(ref: SourceRef): boolean {
+  if (!showListeners.size) {
+    pendingShow = ref
+    return false
+  }
+  showListeners.forEach((fn) => fn(ref))
+  return true
+}
+export function onShowInPdf(fn: ShowFn): () => void {
+  showListeners.add(fn)
+  if (pendingShow) {
+    const r = pendingShow
+    pendingShow = null
+    setTimeout(() => fn(r), 0)
+  }
+  return () => showListeners.delete(fn)
 }

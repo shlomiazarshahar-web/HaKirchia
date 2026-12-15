@@ -81,6 +81,8 @@ export interface Book extends Background {
   plotNotes: PlotNotes
   /** Feature 65: hints planted and paid off */
   setups: Setup[]
+  /** Feature 79: proofreading issues the writer chose to ignore (kind + the text around it) */
+  proofIgnore: string[]
 }
 
 /**

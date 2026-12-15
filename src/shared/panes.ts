@@ -25,10 +25,14 @@ export type PaneContent =
   | { kind: 'review' }
   /** the plan beside the writing (feature 67): the chapter cards in a narrow column, or the story timeline */
   | { kind: 'plan' }
+  /** the original and the translation in a table, paragraph against paragraph (feature 75) */
+  | { kind: 'bilingual' }
+  /** mechanical proofreading of the chapter in focus (feature 79) */
+  | { kind: 'proof' }
 
 /** Kinds that are shown at most once on the screen */
-const SINGLE = new Set(['master', 'pdf', 'web', 'glossary', 'review', 'plan'])
-const KINDS = ['chapter', 'master', 'alt', 'pdf', 'web', 'material', 'glossary', 'review', 'plan']
+const SINGLE = new Set(['master', 'pdf', 'web', 'glossary', 'review', 'plan', 'bilingual', 'proof'])
+const KINDS = ['chapter', 'master', 'alt', 'pdf', 'web', 'material', 'glossary', 'review', 'plan', 'bilingual', 'proof']
 
 export interface Pane {
   /** Stable id, so moving a pane does not reload its editor */
