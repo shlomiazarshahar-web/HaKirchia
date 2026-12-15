@@ -1799,3 +1799,62 @@ g.sp-arc.paid circle { fill: var(--w-accent); }
 .wc-item span { white-space: pre-wrap; unicode-bidi: plaintext; }
 
 .bi-hidden { position: fixed; top: 0; inset-inline-start: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; clip-path: inset(50%); contain: strict; }
+
+/* Feature 23 (round 19): maps */
+.board.mapboard { padding: 0; gap: 0; overflow: hidden; }
+.map-empty { margin-top: 60px; }
+.map-empty-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+.map-layout { flex: 1; min-height: 0; display: flex; }
+.map-side, .map-inspect { width: 250px; flex: none; overflow: auto; background: var(--w-panel); display: flex; flex-direction: column; gap: 18px; padding: 14px; box-sizing: border-box; }
+.map-side { border-inline-end: 1px solid var(--w-line); }
+.map-inspect { width: 280px; border-inline-start: 1px solid var(--w-line); }
+.map-side section, .map-panel { display: flex; flex-direction: column; gap: 8px; }
+.map-side h3, .map-panel h3 { margin: 0; font-size: 12.5px; color: var(--w-muted); font-weight: 700; }
+.map-panel h4 { margin: 6px 0 0; font-size: 12.5px; color: var(--w-muted); }
+.map-list, .map-unplaced, .map-onmap { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.map-unplaced { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+.map-item { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--radius); font-size: 13.5px; }
+.map-item:hover { background: var(--w-soft); }
+.map-item[aria-pressed='true'] { background: var(--w-paper); box-shadow: inset 0 0 0 1px var(--w-accent); font-weight: 700; color: var(--w-accent); }
+.map-item:focus-visible { outline: 2px solid var(--w-accent); }
+.map-rename, .map-name, .map-text, .map-field select { font: inherit; color: var(--w-ink); background: var(--w-paper); border: 1px solid var(--w-line); border-radius: 6px; padding: 5px 8px; }
+.map-name { font-family: 'Frank Ruhl Libre', serif; font-size: 20px; font-weight: 700; }
+.map-text { resize: vertical; font-family: 'Frank Ruhl Libre', serif; font-size: 16px; }
+.map-row { display: flex; align-items: center; gap: 2px; }
+.map-row.wrap { flex-wrap: wrap; }
+.map-ask { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; background: var(--w-paper); border: 1px solid var(--w-line); border-radius: var(--radius); padding: 8px; }
+.map-slider, .map-field { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; }
+.map-slider input { accent-color: var(--w-accent); width: 100%; }
+.map-check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.map-check input { accent-color: var(--w-accent); margin: 0; }
+.seg.map-seg { margin: 0; align-self: flex-start; flex-wrap: wrap; }
+.map-note { margin: 0; font-size: 12px; color: var(--w-muted); line-height: 1.5; }
+.map-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.map-tools { display: flex; align-items: center; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--w-line); background: var(--w-panel); flex-wrap: wrap; }
+.map-fam { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 18px; font-size: 13px; font-weight: 600; color: var(--w-ink); border: 1px solid transparent; }
+.map-fam:hover { background: var(--w-soft); }
+.map-fam[aria-pressed='true'] { background: var(--w-accent); color: var(--w-on-accent); }
+.map-fam:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 1px; }
+.map-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 12px; border-bottom: 1px solid var(--w-line); background: var(--w-paper); min-height: 46px; box-sizing: border-box; }
+.map-brush { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 6px 14px; font-size: 12.5px; background: var(--w-paper); border: 1px solid var(--w-line); border-radius: 20px; box-shadow: var(--paper-shadow); cursor: default; width: max-content; max-width: calc(100% - 40px); box-sizing: border-box; }
+.map-brush label:not(.map-check) { display: inline-flex; align-items: center; gap: 8px; }
+.map-brush input[type='range'] { width: 110px; accent-color: var(--w-accent); }
+.map-hint { font-size: 12px; color: var(--w-muted); }
+.map-sym { width: 22px; height: 22px; display: block; flex: none; }
+.fchip .map-sym { margin-inline-start: -4px; }
+.map-syms { display: flex; flex-wrap: wrap; gap: 2px; }
+.map-syms .ib[aria-pressed='true'] { box-shadow: inset 0 0 0 1px var(--w-accent); }
+.map-fields { margin: 0; display: flex; flex-direction: column; gap: 6px; background: var(--w-paper); border-radius: var(--radius); padding: 8px 10px; font-size: 13px; }
+.map-fields dt { color: var(--w-muted); font-size: 11.5px; }
+.map-fields dd { margin: 0; font-family: 'Frank Ruhl Libre', serif; font-size: 14.5px; line-height: 1.45; white-space: pre-wrap; }
+.map-panel .btn { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
+.map-panel .btn:disabled { opacity: 0.5; cursor: default; }
+.map-canvas { flex: 1; min-height: 0; position: relative; overflow: hidden; background: var(--w-frame); touch-action: none; cursor: crosshair; }
+.map-canvas canvas { position: absolute; inset: 0; display: block; }
+.map-canvas.tool-move { cursor: grab; }
+.map-canvas.tool-places { cursor: copy; }
+.map-canvas.tool-text { cursor: text; }
+.map-canvas.panning { cursor: grabbing; }
+.map-cursor { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px solid rgba(15, 59, 51, 0.8); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7); pointer-events: none; }
+.map-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--w-muted); }
+.map-zoom { position: absolute; bottom: 12px; inset-inline-start: 12px; display: flex; align-items: center; gap: 2px; background: var(--w-paper); border: 1px solid var(--w-line); border-radius: 20px; padding: 2px; box-shadow: var(--paper-shadow); font-size: 12.5px; }

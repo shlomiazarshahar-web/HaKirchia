@@ -17,6 +17,7 @@ import type { DropTarget } from '../shared/outline'
 import type { WritingLog } from '../shared/writinglog'
 import type { RecoveryEntry, RecoveryItem } from '../shared/recovery'
 import type { BackupChapter, BackupInfo, BackupSettings } from '../shared/backup'
+import type { MapData, MapInfo } from '../shared/maps'
 import type { GlossaryEntry, InspirationGroup, InspirationImage, Material, MaterialKind, TimelineEvent } from '../shared/background'
 
 type BookAnd<T> = OpResult<{ book: Book; value: T }>
@@ -62,6 +63,16 @@ const api = {
   addImageData: (bookPath: string, bytes: Uint8Array, ext: string, link: { chapterId?: string; materialId?: string }, at?: { x: number; y: number }): Promise<BookAnd<InspirationImage>> =>
     ipcRenderer.invoke('images:addData', bookPath, bytes, ext, link, at),
   readImage: (bookPath: string, file: string): Promise<OpResult<Uint8Array>> => ipcRenderer.invoke('images:read', bookPath, file),
+  /** Feature 23: the book's maps */
+  listMaps: (bookPath: string): Promise<OpResult<MapInfo[]>> => ipcRenderer.invoke('maps:list', bookPath),
+  loadMap: (bookPath: string, id: string): Promise<OpResult<{ data: MapData; heights: Uint8Array | null }>> => ipcRenderer.invoke('maps:load', bookPath, id),
+  saveMap: (bookPath: string, data: MapData, heights: Uint8Array): Promise<OpResult<MapInfo>> => ipcRenderer.invoke('maps:save', bookPath, data, heights),
+  deleteMap: (bookPath: string, id: string): Promise<OpResult<void>> => ipcRenderer.invoke('maps:delete', bookPath, id),
+  /** value is the file name in the maps folder, or null when cancelled */
+  addMapImage: (bookPath: string, mapName: string): Promise<OpResult<string | null>> => ipcRenderer.invoke('maps:addImage', bookPath, mapName),
+  removeMapImage: (bookPath: string, file: string): Promise<OpResult<void>> => ipcRenderer.invoke('maps:removeImage', bookPath, file),
+  readMapFile: (bookPath: string, file: string): Promise<OpResult<Uint8Array>> => ipcRenderer.invoke('maps:readFile', bookPath, file),
+  showMapsFolder: (bookPath: string): Promise<OpResult<void>> => ipcRenderer.invoke('maps:showFolder', bookPath),
   /** The path on disk of a file dropped on the window (images dragged from Explorer) */
   pathForFile: (f: File): string => webUtils.getPathForFile(f),
   /** Paragraphs per chapter id, read from the files on disk (translation progress, feature 28) */
