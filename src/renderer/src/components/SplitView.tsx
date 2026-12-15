@@ -73,6 +73,8 @@ export function SplitView(props: Props) {
   const shownChapters = layout.panes.flatMap((p) => (p.content.kind === 'chapter' ? [p.content.id] : []))
   const pdfChapterId = props.activeChapterId && shownChapters.includes(props.activeChapterId) ? props.activeChapterId : (shownChapters[0] ?? null)
   const pdfChapter = pdfChapterId ? (byId.get(pdfChapterId) ?? null) : null
+  // The bilingual table can stand in for the chapter too: it keeps the chapter last written in, also when its pane is closed
+  const tableChapter = (props.activeChapterId ? byId.get(props.activeChapterId) : undefined) ?? pdfChapter
 
   const report = () => {
     props.onWords(words.current.get(focusKey) ?? 0)
@@ -122,7 +124,7 @@ export function SplitView(props: Props) {
               <>
                 <Icon name={c.kind === 'master' ? 'master' : c.kind === 'alt' ? 'alt' : c.kind === 'pdf' ? 'pdf' : c.kind === 'web' ? 'globe' : c.kind === 'glossary' ? 'glossary' : c.kind === 'review' ? 'review' : c.kind === 'plan' ? 'grid' : c.kind === 'bilingual' ? 'table' : c.kind === 'proof' ? 'check' : mat ? KIND_ICON[mat.kind] : 'file'} />
                 <ContentPicker book={book} value={c} label={tx('מה מוצג בחלון {0}', i + 1)} onChange={(v) => onLayout(setPaneContent(layout, i, v))} />
-                {(c.kind === 'pdf' || c.kind === 'bilingual') && pdfChapter && <small className="pstat">{tx('של {0}', pdfChapter.title)}</small>}
+                {c.kind === 'pdf' && pdfChapter && <small className="pstat">{tx('של {0}', pdfChapter.title)}</small>}
                 {shown[pane.key] !== undefined && (c.kind === 'chapter' || c.kind === 'master' || c.kind === 'alt') && (
                   <small className="pstat" title={ch ? ch.file : undefined}>
                     {tx('{0} מילים{1}', shown[pane.key].toLocaleString(intlLocale()), c.kind === 'master' ? tx(' בספר') : '')}
@@ -179,7 +181,7 @@ export function SplitView(props: Props) {
             ) : c.kind === 'pdf' ? (
               <PdfPane book={book} chapter={pdfChapter} onBook={props.onBook} onError={props.onError} onNotice={props.onNotice} onNeedTranslatePane={props.onNeedTranslatePane} onTable={() => onLayout(setPaneContent(layout, i, { kind: 'bilingual' }))} />
             ) : c.kind === 'bilingual' ? (
-              <BilingualPane book={book} chapter={pdfChapter} onBook={props.onBook} onError={props.onError} onNotice={props.onNotice} onPdf={() => onLayout(setPaneContent(layout, i, { kind: 'pdf' }))} />
+              <BilingualPane book={book} chapter={tableChapter} shown={!!tableChapter && shownChapters.includes(tableChapter.id)} onBook={props.onBook} onError={props.onError} onNotice={props.onNotice} onPdf={() => onLayout(setPaneContent(layout, i, { kind: 'pdf' }))} />
             ) : c.kind === 'proof' ? (
               props.renderProof(pdfChapter)
             ) : c.kind === 'web' ? (

@@ -5,7 +5,8 @@
 // The fixes are kept with the chapter's original and count everywhere the original is used.
 
 import { tx } from '@shared/i18n'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ChapterEditor } from './ChapterEditor'
 import type { Editor } from '@tiptap/react'
 import type { Node as PMDoc, Node as PMNode } from '@tiptap/pm/model'
 import type { Book, Chapter } from '@shared/types'
@@ -26,6 +27,8 @@ interface Props {
   onNotice: (msg: string) => void
   /** Shows the PDF in this pane instead */
   onPdf: () => void
+  /** The chapter is open in a pane of its own; when it isn't, the table opens it out of sight to edit it */
+  shown?: boolean
 }
 
 const IMG_KEY = 'hakirchia.biImages'
@@ -90,14 +93,33 @@ function caretIn(el: HTMLElement | null): number | null {
   return r.toString().length
 }
 
-export function BilingualPane({ book, chapter, onBook, onError, onNotice, onPdf }: Props) {
+export function BilingualPane({ book, chapter: followed, shown, onBook, onError, onNotice, onPdf }: Props) {
+  // another translated chapter can be chosen right here (no chapter pane is needed)
+  const [picked, setPicked] = useState<string | null>(null)
+  useEffect(() => setPicked(null), [followed?.id])
+  const chapter = (picked ? book.chapters.find((c) => c.id === picked) : undefined) ?? followed
   const src = chapter ? book.sources?.[chapter.id] : undefined
+  const translated = book.chapters.filter((c) => book.sources?.[c.id])
+  const picker =
+    translated.length > 0 ? (
+      <select className="ppick" aria-label={tx('הפרק שבטבלה')} title={tx('הפרק שבטבלה')} value={chapter?.id ?? ''} onChange={(e) => setPicked(e.target.value)}>
+        {!chapter && <option value="">{tx('בחירת פרק')}</option>}
+        {chapter && !src && <option value={chapter.id}>{chapter.title}</option>}
+        {translated.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.title}
+          </option>
+        ))}
+      </select>
+    ) : null
+  const inPane = !!chapter && (shown ?? false) && chapter.id === followed?.id
   if (!chapter || !src) {
     return (
       <div className="bipane">
         <div className="pdf-empty">
           <Icon name="table" size={28} />
           <p>{!chapter ? tx('הטבלה הדו-לשונית מציגה את הפרק שבחלון הפעיל מול המקור שלו. פתחו פרק באחד החלונות.') : tx('לפרק "{0}" עוד אין מקור. בוחרים את קובץ המקור ומסמנים איפה הפרק מתחיל, בחלון המקור (PDF).', chapter.title)}</p>
+          {picker}
           <button className="btn" onClick={onPdf}>
             <Icon name="pdf" />
             {tx('לחלון המקור')}
@@ -106,10 +128,19 @@ export function BilingualPane({ book, chapter, onBook, onError, onNotice, onPdf 
       </div>
     )
   }
-  return <BilingualTable key={`${book.path}|${src.pdf}`} book={book} chapter={chapter} src={src} onBook={onBook} onError={onError} onNotice={onNotice} onPdf={onPdf} />
+  return (
+    <>
+      <BilingualTable key={`${book.path}|${src.pdf}`} book={book} chapter={chapter} src={src} picker={picker} onBook={onBook} onError={onError} onNotice={onNotice} onPdf={onPdf} />
+      {!inPane && (
+        <div className="bi-hidden" aria-hidden="true">
+          <ChapterEditor key={`${book.path}|${chapter.id}|bi`} book={book} chapter={chapter} activateOn="focus" autoFocus={false} onEditor={() => {}} onWords={() => {}} onSaveState={() => {}} onError={onError} onRename={() => {}} />
+        </div>
+      )}
+    </>
+  )
 }
 
-function BilingualTable({ book, chapter, src, onBook, onError, onNotice, onPdf }: Omit<Props, 'chapter'> & { chapter: Chapter; src: ChapterSource }) {
+function BilingualTable({ book, chapter, src, picker, onBook, onError, onNotice, onPdf }: Omit<Props, 'chapter'> & { chapter: Chapter; src: ChapterSource; picker: ReactNode }) {
   const [raw, setRaw] = useState<SourceStructure | null>(null)
   const [pdf, setPdf] = useState<LoadedPdf | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
@@ -266,6 +297,7 @@ function BilingualTable({ book, chapter, src, onBook, onError, onNotice, onPdf }
     <div className="bipane">
       <div className="pdf-bar">
         <strong className="bi-title">{tx('מקור ותרגום, פסקה מול פסקה')}</strong>
+        {picker}
         {structure && trTexts && <small className="pstat">{tx('{0} מתוך {1} פסקאות מתורגמות', done, paras.length)}</small>}
         <span className="grow" />
         <div className="bi-chips" role="group" aria-label={tx('סינון שורות')}>

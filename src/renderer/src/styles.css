@@ -1797,3 +1797,5 @@ g.sp-arc.paid circle { fill: var(--w-accent); }
 .wc-item small { color: var(--w-muted); }
 .wc-item q { font-family: var(--editor-font); color: var(--w-muted); unicode-bidi: plaintext; }
 .wc-item span { white-space: pre-wrap; unicode-bidi: plaintext; }
+
+.bi-hidden { position: fixed; top: 0; inset-inline-start: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; clip-path: inset(50%); contain: strict; }

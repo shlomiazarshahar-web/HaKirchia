@@ -83,6 +83,11 @@ describe('feature 79: mechanical proofreading', () => {
   })
   it('quotes: gershayim are not quotes; a quotation going on to the next paragraph is fine', () => {
     expect(kinds('הוא שירת בצה"ל שלוש שנים.')).toEqual([])
+    expect(kinds('שילם 40 ש"ח למנכ"ל.')).toEqual([])
+    // a quotation right after a prefix letter
+    expect(kinds('הוא קרא ל"כוכב" בשמו.')).toEqual([])
+    expect(kinds('היא אמרה ו"זה" הכול.')).toEqual([])
+    expect(kinds('הם ראו את ה"דבר" ואת ה"שם".')).toEqual([])
     expect(kinds('"בוא הנה, אמר לו.')).toEqual(['unclosed'])
     expect(kinds('"בוא הנה, אמר לו.', { nextStartsQuote: true })).toEqual([])
     expect(kinds('„זה רחוק?“ שאלה.')).toEqual([])

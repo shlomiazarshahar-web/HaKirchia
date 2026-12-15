@@ -44,9 +44,18 @@ const DOUBLE_OK = new Set(['לאט', 'אט', 'יום', 'צעד', 'טיפה', 'מ
 /** Opens a quotation at the start of a paragraph (a quotation that goes on to the next paragraph is not closed on purpose) */
 export const startsWithQuote = (text: string): boolean => /^[\s\-–—]*["“”„«»]/.test(text)
 
-/** A quote mark between two Hebrew letters is a gershayim (צה"ל), not a quotation */
+/**
+ * A gershayim, not a quotation: a quote mark inside a Hebrew abbreviation, before its last one or
+ * two letters (צה"ל, ש"ח, מנכ"ל, דו"ח). A quote after a prefix letter opens a quotation (ה"כוכב",
+ * ו"זה"), so the letters after it must end the word, and not at a closing quote.
+ */
 function isGershayim(text: string, i: number): boolean {
-  return HEB.test(text[i - 1] ?? '') && HEB.test(text[i + 1] ?? '')
+  if (text[i] === '״') return HEB.test(text[i - 1] ?? '')
+  if (!HEB.test(text[i - 1] ?? '') || !HEB.test(text[i + 1] ?? '')) return false
+  const m = /^[\u05d0-\u05ea]{1,2}(?![\u05d0-\u05ea])/.exec(text.slice(i + 1))
+  if (!m) return false
+  const next = text[i + 1 + m[0].length] ?? ''
+  return !QUOTES.includes(next)
 }
 
 export interface ProofOptions {
@@ -75,7 +84,7 @@ export function proofParagraph(text: string, opts: ProofOptions = {}): ProofIssu
   for (let i = 0; i < text.length; i++) if (QUOTES.includes(text[i]) && !isGershayim(text, i)) quotes.push(i)
   if (quotes.length % 2 === 1 && !(opts.nextStartsQuote && startsWithQuote(text))) {
     const at = quotes[quotes.length - 1]
-    out.push({ kind: 'unclosed', from: at, to: at + 1, message: tx('מירכאות שנפתחו ולא נסגרו (או נסגרו בלי שנפתחו)') })
+    out.push({ kind: 'unclosed', from: at, to: at + 1, message: tx('מספר אי-זוגי של מירכאות בפסקה: אחת נפתחה ולא נסגרה (או נסגרה בלי שנפתחה)') })
   }
   // brackets
   const stack: number[] = []

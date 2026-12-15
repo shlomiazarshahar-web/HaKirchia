@@ -1974,10 +1974,12 @@
  "מילה כפולה": "Doubled word",
  "סוף פסקה בלי פיסוק": "Paragraph end without punctuation",
  "רווח לפני \"{0}\"": "Space before \"{0}\"",
- "מירכאות שנפתחו ולא נסגרו (או נסגרו בלי שנפתחו)": "Quotes opened and not closed (or closed without being opened)",
  "סוגריים שנפתחו ולא נסגרו": "Bracket opened and not closed",
  "סוגריים שנסגרו בלי שנפתחו": "Bracket closed without being opened",
  "המילה \"{0}\" פעמיים ברצף": "The word \"{0}\" twice in a row",
  "הפסקה נגמרת בפסיק": "The paragraph ends with a comma",
- "אין סימן פיסוק בסוף הפסקה": "No punctuation at the end of the paragraph"
+ "אין סימן פיסוק בסוף הפסקה": "No punctuation at the end of the paragraph",
+ "מספר אי-זוגי של מירכאות בפסקה: אחת נפתחה ולא נסגרה (או נסגרה בלי שנפתחה)": "Odd number of quote marks in the paragraph: one was opened and not closed (or closed without being opened)",
+ "הפרק שבטבלה": "The chapter in the table",
+ "בחירת פרק": "Choose a chapter"
 }
