@@ -43,6 +43,7 @@ export function IconSprite() {
       <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M7 3h10v18l-5-4-5 4z" /></symbol>
       <symbol id="i-scene" viewBox="0 0 24 24"><path d="M4 6h16M4 18h16M7 12h.01M12 12h.01M17 12h.01" /></symbol>
       <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" /></symbol>
+      <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6.5l5.5-2.5 7 2.5L21 4v13.5L15.5 20l-7-2.5L3 20z" /><path d="M8.5 4v13.5M15.5 6.5V20" /></symbol>
       <symbol id="i-place" viewBox="0 0 24 24"><path d="M12 21s-6-5.6-6-11a6 6 0 0112 0c0 5.4-6 11-6 11z" /><circle cx="12" cy="10" r="2.2" /></symbol>
       <symbol id="i-research" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5" /></symbol>
       <symbol id="i-glossary" viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11" /><path d="M9 11l2-5 2 5M9.7 9.4h2.6" /></symbol>

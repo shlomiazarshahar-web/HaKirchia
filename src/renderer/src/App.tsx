@@ -50,6 +50,7 @@ import { elStyle, type ElementKey, type PublishSettings } from '@shared/publish'
 import { KIND_ICON, KIND_NEW, KIND_ONE, type Material, type MaterialKind } from '@shared/background'
 import { BgContext, type BgActions } from './components/bgctx'
 import { Inspiration, PlanSwitch, Timeline, type PlanMode } from './components/Plan'
+import { MapView } from './components/MapView'
 import { AppearanceMap, PaceView, PayoffDialog, PlotGrid, SetupsView } from './components/Overview'
 import { titleFromQuote, type Setup, type StoryPlace } from '@shared/overview'
 import { PlanPane, rememberPlanPaneMode } from './components/PlanPane'
@@ -84,7 +85,7 @@ type Dialog =
   | { kind: 'writingDays' }
   | null
 type Menu = { chapter: Chapter; x: number; y: number } | { part: PartNode; x: number; y: number } | { material: Material; x: number; y: number } | null
-type View = 'write' | 'master' | 'board' | 'read'
+type View = 'write' | 'master' | 'board' | 'map' | 'read'
 
 const SAVE_LABEL: Record<SaveState, string> = { saved: tx('נשמר'), dirty: tx('יש שינויים…'), saving: tx('שומר…'), error: tx('השמירה נכשלה') }
 const ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6]
@@ -595,7 +596,7 @@ export default function App() {
       const exact = bookmarkId !== undefined ? bookmarkPos(ed, bookmarkId) : undefined
       applyJump(ed, exact !== undefined ? { pos: exact, focus: target.focus } : target)
     }
-    if (view === 'board') {
+    if (view === 'board' || view === 'map') {
       await flushAll()
       setEditor(null)
       setView('write')
@@ -691,6 +692,7 @@ export default function App() {
     out.push({ kind: 'view', id: 'glossary', label: tx('מילון מונחים ושמות'), extra: tx('חומרי רקע'), run: () => void openBeside({ kind: 'glossary' }) })
     out.push({ kind: 'view', id: 'master', label: MASTER_LABEL, extra: tx('כל הפרקים ברצף'), run: () => void switchView('master') })
     out.push({ kind: 'view', id: 'board', label: tx('תכנון'), extra: tx('כרטיסים, ציר זמן והשראה'), run: () => void switchView('board') })
+    out.push({ kind: 'view', id: 'map', label: tx('מפות'), extra: tx('מפות העולם של הספר'), run: () => void switchView('map') })
     out.push({ kind: 'view', id: 'planpane', label: tx('תכנון בצד'), extra: tx('הכרטיסים או ציר הזמן בחלון ליד הכתיבה'), run: () => void openBeside({ kind: 'plan' }) })
     return out
   }
@@ -1317,6 +1319,7 @@ export default function App() {
   const inMaster = !!book && view === 'master'
   const inBoard = !!book && view === 'board'
   const inRead = !!book && view === 'read'
+  const inMap = !!book && view === 'map'
   const inWrite = !!book && view === 'write' && !!split
   const multi = inWrite && split!.panes.length > 1
   const focusedPane = inWrite ? (split!.panes.find((p) => p.key === focusKey) ?? split!.panes[0]) : null
@@ -1353,7 +1356,7 @@ export default function App() {
           <span className="crumb">
             {book.title}
             {inWrite && trMode ? tx(' · תרגום') : ''}
-            {inMaster ? ` · ${MASTER_LABEL}` : inBoard ? tx(' · תכנון') : inRead ? tx(' · קריאה') : writeChapter ? ` · ${writeChapter.title}` : writeMaster ? ` · ${MASTER_LABEL}` : ''}
+            {inMaster ? ` · ${MASTER_LABEL}` : inBoard ? tx(' · תכנון') : inMap ? tx(' · מפות') : inRead ? tx(' · קריאה') : writeChapter ? ` · ${writeChapter.title}` : writeMaster ? ` · ${MASTER_LABEL}` : ''}
           </span>
         )}
       </div>
@@ -1393,6 +1396,10 @@ export default function App() {
               <button className="tab" role="tab" aria-selected={view === 'board'} title={tx('תכנון הספר: כרטיס לכל פרק, ציר הזמן של הסיפור ולוח השראה')} onClick={() => switchView('board')}>
                 <Icon name="grid" />
                 {tx('תכנון')}
+              </button>
+              <button className="tab" role="tab" aria-selected={view === 'map'} title={tx('מפות העולם של הספר: יבשה, מקומות ושמות')} onClick={() => switchView('map')}>
+                <Icon name="map" />
+                {tx('מפות')}
               </button>
               <button className="tab" role="tab" aria-selected={view === 'read'} disabled={empty} title={tx('מצב קריאה: הספר כמו ספר מודפס, עמוד מול עמוד, בלי כלי עריכה')} onClick={() => switchView('read')}>
                 <Icon name="book" />
@@ -1513,7 +1520,7 @@ export default function App() {
         )}
       </div>
 
-      {book && !inBoard && !inRead && <FormatBar editor={editor} onBookmark={toggleBookmark} onNote={addNoteHere} onDrawer={toDrawer} />}
+      {book && !inBoard && !inMap && !inRead && <FormatBar editor={editor} onBookmark={toggleBookmark} onNote={addNoteHere} onDrawer={toDrawer} />}
 
       <BgContext.Provider value={bgActions}>
       <div className="body">
@@ -1577,6 +1584,7 @@ export default function App() {
             }}
           />
         )}
+        {inMap && <MapView key={book!.path} />}
         {inRead && (
           <ReadingView
             key={book!.path}
@@ -1589,7 +1597,7 @@ export default function App() {
             onError={(m) => show(m, true)}
           />
         )}
-        {book && !inBoard && !inRead && (
+        {book && !inBoard && !inMap && !inRead && (
           <>
             <Binder
               book={book}
@@ -1690,8 +1698,8 @@ export default function App() {
             show={show}
           />
         )}
-        {book && drawerOpen && !find && !focusOn && !inBoard && !inRead && <SideResizer cssVar="--side-w" storageKey="hakirchia.sideWidth" min={260} max={720} side="end" label={tx('גבול החלונית, גרירה משנה את הרוחב')} />}
-        {book && drawerOpen && !find && !focusOn && !inBoard && !inRead && <DrawerPanel book={book} editor={editor} onClose={() => setDrawerOpen(false)} show={show} />}
+        {book && drawerOpen && !find && !focusOn && !inBoard && !inMap && !inRead && <SideResizer cssVar="--side-w" storageKey="hakirchia.sideWidth" min={260} max={720} side="end" label={tx('גבול החלונית, גרירה משנה את הרוחב')} />}
+        {book && drawerOpen && !find && !focusOn && !inBoard && !inMap && !inRead && <DrawerPanel book={book} editor={editor} onClose={() => setDrawerOpen(false)} show={show} />}
         {book && find && !focusOn && !inRead && <SideResizer cssVar="--side-w" storageKey="hakirchia.sideWidth" min={260} max={720} side="end" label={tx('גבול החלונית, גרירה משנה את הרוחב')} />}
         {book && find && !focusOn && !inRead && (
           <SearchPanel
@@ -1710,7 +1718,7 @@ export default function App() {
       </BgContext.Provider>
 
       <div className="statusbar">
-        {book && !inBoard && !inRead && !empty && (
+        {book && !inBoard && !inMap && !inRead && !empty && (
           <span className={`saved ${saveState}`}>
             <i />
             <span>{SAVE_LABEL[saveState]}</span>
@@ -1747,6 +1755,8 @@ export default function App() {
                 ? tx('רמזים · מסמנים מילים בפרק ולוחצים לחיצה ימנית כדי לשתול רמז או לסמן את התשלום שלו')
                 : tx('לוח השראה · אפשר לגרור לכאן תמונות מהמחשב')}
           </span>
+        ) : inMap ? (
+          <span>{tx('מפות · נשמרות לבד בתיקייה "מפות" של הספר. Ctrl+Z מבטל, רווח+גרירה מזיז את המפה')}</span>
         ) : inRead ? (
           <span>{tx('מצב קריאה · חיצים או גלגלת להפוך דף · לחיצה כפולה על הטקסט פותחת את הפרק לכתיבה')}</span>
         ) : (

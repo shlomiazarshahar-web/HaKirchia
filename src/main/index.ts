@@ -24,6 +24,8 @@ import * as workshop from './workshop'
 import * as updater from './updater'
 import * as recovery from './recovery'
 import * as backup from './backup'
+import * as maps from './maps'
+import type { MapData } from '../shared/maps'
 import { docxBlocks } from '../shared/docx'
 import { readWordComments } from '../shared/comments'
 import { sourceKind } from '../shared/sourcefile'
@@ -277,6 +279,25 @@ function registerIpc(): void {
     wrap(() => project.addImageData(b, bytes, ext, link, at))
   )
   ipcMain.handle('images:read', (_e, b: string, file: string) => wrap(() => project.readImage(b, file)))
+  // Feature 23: maps (one file per map in the book's "מפות" folder)
+  ipcMain.handle('maps:list', (_e, b: string) => wrap(() => maps.listMaps(b)))
+  ipcMain.handle('maps:load', (_e, b: string, id: string) => wrap(() => maps.loadMap(b, id)))
+  ipcMain.handle('maps:save', (_e, b: string, data: MapData, heights: Uint8Array) => wrap(() => maps.saveMap(b, data, heights)))
+  ipcMain.handle('maps:delete', (_e, b: string, id: string) => wrap(() => maps.deleteMap(b, id)))
+  ipcMain.handle('maps:readFile', (_e, b: string, file: string) => wrap(() => maps.readMapFile(b, file)))
+  ipcMain.handle('maps:removeImage', (_e, b: string, file: string) => wrap(() => maps.removeMapImage(b, file)))
+  ipcMain.handle('maps:showFolder', (_e, b: string) => wrap(() => maps.showMapsFolder(b)))
+  ipcMain.handle('maps:addImage', (_e, b: string, mapName: string) =>
+    wrap(async () => {
+      const res = await dialog.showOpenDialog(win!, {
+        title: tx('תמונה מתחת למפה'),
+        filters: [{ name: tx('תמונות'), extensions: IMAGE_EXTS }],
+        properties: ['openFile']
+      })
+      if (res.canceled || !res.filePaths.length) return null
+      return maps.addMapImage(b, mapName, res.filePaths[0])
+    })
+  )
   ipcMain.handle('book:paraCounts', (_e, b: string) => wrap(() => project.paragraphCounts(b)))
   ipcMain.handle('book:proofTexts', (_e, b: string) => wrap(() => project.proofTexts(b)))
   ipcMain.handle('book:paraTexts', (_e, b: string) => wrap(() => project.paragraphTexts(b)))
