@@ -17,6 +17,7 @@ import { bookCss, bookSections, cssString, esc, exportOutline, fitToLayout, page
 import { bookToDocx, manuscriptToDocx, type DocxBookItem, type ManuscriptItem, type ParaLook } from '../shared/docx'
 import { backPages, elStyle, frontPages, MATTER_KINDS, matterLines, PAGE_SIZES, PARA_STYLES, paraKey, printedTitle, type BookLayout, type ParaStyle } from '../shared/publish'
 import * as project from './project'
+import { readMapPictures } from './maps'
 
 export type ExportFormat = 'pdf' | 'docx' | 'epub'
 
@@ -26,13 +27,18 @@ export const EXPORT_FILTERS: Record<ExportFormat, { name: string; extensions: st
   epub: { name: 'ePub', extensions: ['epub'] }
 }
 
-async function bookData(bookPath: string): Promise<{ book: Book; data: BookData; image: SceneImage | null }> {
+async function bookData(bookPath: string): Promise<{ book: Book; data: BookData; image: SceneImage | null; maps: Map<string, Uint8Array> }> {
   const { book, docs } = await project.exportData(bookPath)
   const image = await readSceneImage(bookPath, book.publish.layout)
+  // round 20: the pictures of the maps that are pages of the book (drawn by the window just before)
+  const mapIds = book.publish.layout.matter ? book.publish.matter.flatMap((m) => (m.kind === 'map' && m.mapId ? [m.mapId] : [])) : []
+  const maps = await readMapPictures(bookPath, mapIds)
   return {
     book,
     image,
+    maps,
     data: {
+      mapImages: Object.fromEntries([...maps].map(([id, b]) => [id, `data:image/jpeg;base64,${Buffer.from(b).toString('base64')}`])),
       title: book.title,
       chapters: book.chapters.map((c) => ({ id: c.id, title: c.title, doc: docs[c.id], noExport: c.noExport })),
       outline: book.outline,
@@ -93,15 +99,18 @@ const paraLooks = (layout: BookLayout): Record<ParaStyle, ParaLook> => Object.fr
 // ---------------------------------------------------------------------------
 
 export async function exportDocx(bookPath: string, out: string): Promise<void> {
-  const { book, data } = await bookData(bookPath)
+  const { book, data, maps } = await bookData(bookPath)
   const { info, matter, layout } = book.publish
   const items: DocxBookItem[] = []
   const matterItem = (m: (typeof matter)[number]): DocxBookItem => {
+    if (m.kind === 'map') return { kind: 'image', heading: m.heading.trim(), jpg: maps.get(m.mapId ?? '')!, w: 1000, h: 640, lines: matterLines(m.text).filter((l) => l.trim()) }
     if (m.kind === 'title') return { kind: 'title', title: printedTitle(book.title, info), subtitle: info.subtitle.trim(), author: info.author.trim(), extra: matterLines(m.text).filter((l) => l.trim()) }
     if (m.kind === 'toc') return { kind: 'toc', heading: m.heading.trim() || MATTER_KINDS.toc.heading, entries: tocEntries(data).map((e) => (e.level ? '    ' : '') + e.title) }
     return { kind: 'matter', heading: m.heading.trim(), lines: matterLines(m.text), centered: MATTER_KINDS[m.kind].centered }
   }
-  if (layout.matter) items.push(...frontPages(matter).map(matterItem))
+  // a map page without a picture is left out
+  const shown = (m: (typeof matter)[number]) => m.kind !== 'map' || maps.has(m.mapId ?? '')
+  if (layout.matter) items.push(...frontPages(matter).filter(shown).map(matterItem))
   const byId = new Map(data.chapters.map((c) => [c.id, c]))
   for (const n of exportOutline(data.outline, data.chapters)) {
     if (n.type === 'part') {
@@ -115,7 +124,7 @@ export async function exportDocx(bookPath: string, out: string): Promise<void> {
       if (c) items.push({ kind: 'chapter', title: c.title, doc: fitToLayout(c.doc, layout) })
     }
   }
-  if (layout.matter) items.push(...backPages(matter).map(matterItem))
+  if (layout.matter) items.push(...backPages(matter).filter(shown).map(matterItem))
   const g = pageGeometry(layout)
   const bytes = await bookToDocx(items, printedTitle(book.title, info), {
     pageW: g.w,
@@ -188,11 +197,12 @@ aside.bk-note { font-size: 0.85em; }
 `
 
 export async function exportEpub(bookPath: string, out: string): Promise<void> {
-  const { book, data, image } = await bookData(bookPath)
+  const { book, data, image, maps } = await bookData(bookPath)
   const { layout, info } = book.publish
-  // the scene break image is a file of the ePub (readers do not all show data: addresses)
+  // the scene break image is a file of the ePub (readers do not all show data: addresses), and so are the maps
   const imageFile = image ? `scene.${image.ext}` : ''
-  const sections = bookSections({ ...data, sceneImage: imageFile || undefined }, 'epub')
+  const mapFile = (id: string) => `map-${id.replace(/[^a-zA-Z0-9_-]/g, '')}.jpg`
+  const sections = bookSections({ ...data, sceneImage: imageFile || undefined, mapImages: Object.fromEntries([...maps.keys()].map((id) => [id, mapFile(id)])) }, 'epub')
   const fileOf = new Map<string, string>()
   sections.forEach((s, i) => fileOf.set(s.id, `s${String(i).padStart(3, '0')}.xhtml`))
   // Links between files (the table of contents page)
@@ -210,6 +220,7 @@ export async function exportEpub(bookPath: string, out: string): Promise<void> {
   const add = (name: string, text: string) => zip.file(name, text, { createFolders: false })
   add('OEBPS/book.css', bookCss(layout, '', true) + EPUB_CSS)
   if (image) zip.file(`OEBPS/${imageFile}`, image.bytes, { createFolders: false })
+  for (const [id, bytes] of maps) zip.file(`OEBPS/${mapFile(id)}`, bytes, { createFolders: false })
   sections.forEach((s, i) => add(`OEBPS/${fileOf.get(s.id)}`, xhtml(sectionTitle(s), linkFix(sectionTag(s, layout, i)))))
 
   // The reader's own table of contents (nav), with chapters inside their parts
@@ -249,7 +260,7 @@ export async function exportEpub(bookPath: string, out: string): Promise<void> {
 ${info.author.trim() ? `<dc:creator>${esc(info.author.trim())}</dc:creator>` : ''}
 <meta property="dcterms:modified">${modified}</meta>
 </metadata>
-<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="book.css" media-type="text/css"/>${image ? `<item id="scene-img" href="${imageFile}" media-type="${image.mime}"/>` : ''}${manifest}</manifest>
+<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="book.css" media-type="text/css"/>${image ? `<item id="scene-img" href="${imageFile}" media-type="${image.mime}"/>` : ''}${[...maps.keys()].map((id, i) => `<item id="map-img-${i}" href="${mapFile(id)}" media-type="image/jpeg"/>`).join('')}${manifest}</manifest>
 <spine page-progression-direction="${uiDir()}">${spine}</spine>
 </package>`
   )

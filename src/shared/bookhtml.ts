@@ -24,6 +24,8 @@ export interface BookData {
   publish: PublishSettings
   /** Feature 48: the scene break image's address (a data: URL, or a file name inside the ePub); none = the sign */
   sceneImage?: string
+  /** Round 20: each map page's picture (map id → data: URL or a file name inside the ePub); a map without one is left out */
+  mapImages?: Record<string, string>
 }
 
 /** A chapter with no text at all (scene breaks do not count): a planned chapter, only a name and a synopsis so far (feature 66) */
@@ -284,13 +286,18 @@ export function tocHtml(entries: TocEntry[], pages?: Record<string, number>, lin
   return `<ol class="bk-toc-list">${items}</ol>`
 }
 
-export function matterHtml(page: MatterPage, title: string, info: BookInfo, toc: TocEntry[], pages?: Record<string, number>): string {
+export function matterHtml(page: MatterPage, title: string, info: BookInfo, toc: TocEntry[], pages?: Record<string, number>, mapImages?: Record<string, string>): string {
   if (page.kind === 'title') {
     const extra = page.text.trim() ? `<div class="bk-title-extra">${linesHtml(page.text)}</div>` : ''
     return titlePageHtml(title, info) + extra
   }
   const heading = page.heading.trim() ? `<h1 class="bk-m-title"${dirOf(page.heading)}>${esc(page.heading.trim())}</h1>` : ''
   if (page.kind === 'toc') return heading + tocHtml(toc, pages)
+  if (page.kind === 'map') {
+    const src = page.mapId ? mapImages?.[page.mapId] : undefined
+    const caption = page.text.trim() ? `<figcaption>${linesHtml(page.text)}</figcaption>` : ''
+    return heading + (src ? `<figure class="bk-map-fig"><img src="${esc(src)}" alt="${esc(page.heading.trim() || 'map')}"/>${caption}</figure>` : '')
+  }
   return heading + `<div class="bk-m-text">${linesHtml(page.text)}</div>`
 }
 
@@ -330,8 +337,10 @@ export function bookSections(data: BookData, noteMode: 'end' | 'epub' = 'end', p
   const toc = tocEntries(data)
   const out: Section[] = []
   const withMatter = publish.layout.matter
-  const matter = (p: MatterPage): Section => ({ kind: 'matter', id: p.id, page: p, html: matterHtml(p, data.title, publish.info, toc, pages) })
-  if (withMatter) out.push(...frontPages(publish.matter).map(matter))
+  const matter = (p: MatterPage): Section => ({ kind: 'matter', id: p.id, page: p, html: matterHtml(p, data.title, publish.info, toc, pages, data.mapImages) })
+  // a map page whose map has no picture (deleted, or not drawn yet) is left out
+  const shown = (p: MatterPage) => p.kind !== 'map' || !!(p.mapId && data.mapImages?.[p.mapId])
+  if (withMatter) out.push(...frontPages(publish.matter).filter(shown).map(matter))
   const byId = new Map(data.chapters.filter((c) => !leftOut(c)).map((c) => [c.id, c]))
   const chapter = (id: string, partTitle?: string) => {
     const c = byId.get(id)
@@ -348,7 +357,7 @@ export function bookSections(data: BookData, noteMode: 'end' | 'epub' = 'end', p
       n.children.forEach((id) => chapter(id, n.title))
     } else chapter(n.id)
   }
-  if (withMatter) out.push(...backPages(publish.matter).map(matter))
+  if (withMatter) out.push(...backPages(publish.matter).filter(shown).map(matter))
   return out
 }
 
@@ -431,6 +440,9 @@ ${s}.bk-notes li { margin-bottom: 0.3em; }
 ${s}.bk-matter { text-align: start; }
 ${s}.bk-matter.centered { display: flex; flex-direction: column; justify-content: center; text-align: center; }
 ${s}.bk-matter.centered .bk-m-text { margin-bottom: 15%; }
+${s}.bk-map-fig { margin: 0; text-align: center; }
+${s}.bk-map-fig img { display: block; width: 100%; height: auto; }
+${s}.bk-map-fig figcaption { margin-top: 0.8em; font-size: 0.9em; }
 ${s}.bk-title .bk-t { line-height: 1.2; }
 ${s}.bk-title .bk-sub { margin-top: 0.6em; }
 ${s}.bk-title .bk-author { margin-top: 3em; }

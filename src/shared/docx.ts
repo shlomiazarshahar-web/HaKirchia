@@ -321,6 +321,8 @@ export type DocxBookItem =
   | { kind: 'toc'; heading: string; entries: string[] }
   | { kind: 'part'; title: string }
   | { kind: 'chapter'; title: string; doc: PMNode }
+  /** Round 20: a picture on a page of its own (a map), as wide as the text, with lines under it */
+  | { kind: 'image'; heading: string; jpg: Uint8Array; w: number; h: number; lines: string[] }
 
 export interface DocxBookOptions {
   /** Page size in millimetres */
@@ -368,9 +370,25 @@ const spacer = (pageBreak: boolean, after: number) =>
 
 const mmToTwips = (mm: number) => Math.round(mm * 56.6929)
 
-function itemXml(item: DocxBookItem, first: boolean, notes: Notes, titleStyle = 'Heading1', styleFor: (base: string) => string = (b) => b): string {
+/** A picture in its own paragraph, centred (DrawingML inline) */
+function pictureXml(rel: string, n: number, cx: number, cy: number, pageBreak: boolean): string {
+  return `<w:p><w:pPr><w:pStyle w:val="MatterText"/>${pageBreak ? '<w:pageBreakBefore/>' : ''}<w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="Map ${n}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="map${n}.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rel}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`
+}
+
+function itemXml(item: DocxBookItem, first: boolean, notes: Notes, titleStyle = 'Heading1', styleFor: (base: string) => string = (b) => b, media?: { rel: string; n: number; widthMm: number }): string {
   const pageBreak = !first
   switch (item.kind) {
+    case 'image': {
+      const out: string[] = []
+      if (item.heading) out.push(textPara(item.heading, styleFor('MatterHeading'), { pageBreak }))
+      else out.push(spacer(pageBreak, 1200))
+      if (media) {
+        const cx = Math.round(media.widthMm * 36000)
+        out.push(pictureXml(media.rel, media.n, cx, Math.round((cx * item.h) / item.w), false))
+      }
+      item.lines.forEach((l) => out.push(textPara(l, 'MatterText', { center: true })))
+      return out.join('')
+    }
     case 'title': {
       const out = [spacer(pageBreak, 2800), textPara(item.title, styleFor('BookTitle'))]
       if (item.subtitle) out.push(textPara(item.subtitle, 'MatterText', { center: true }))
@@ -416,17 +434,37 @@ export async function bookToDocx(items: DocxBookItem[], title: string, opts: Doc
     (st.bookTitle ? overrideStyle(ids.bookTitle, 'Book Title (book)', 'BookTitle', st.bookTitle) : '') +
     (st.matterTitle ? overrideStyle(ids.matterTitle, 'Matter Heading (book)', 'MatterHeading', st.matterTitle) : '')
   const styleFor = (base: string) => (base === 'PartTitle' && st.partTitle ? ids.partTitle : base === 'BookTitle' && st.bookTitle ? ids.bookTitle : base === 'MatterHeading' && st.matterTitle ? ids.matterTitle : base)
-  const body = items.map((it, i) => itemXml(it, i === 0, notes, titleStyle, styleFor)).join('')
+  // round 20: pictures (maps) go in word/media, each with its own relationship
+  const pictures: { rel: string; n: number; jpg: Uint8Array }[] = []
+  const widthMm = opts.pageW - 2 * opts.margin.side
+  const body = items
+    .map((it, i) => {
+      let media: { rel: string; n: number; widthMm: number } | undefined
+      if (it.kind === 'image' && it.jpg) {
+        const n = pictures.length + 1
+        pictures.push({ rel: `rIdImg${n}`, n, jpg: it.jpg })
+        media = { rel: `rIdImg${n}`, n, widthMm }
+      }
+      return itemXml(it, i === 0, notes, titleStyle, styleFor, media)
+    })
+    .join('')
   const hasNotes = notes.length > 0
   const side = mmToTwips(opts.margin.side)
   const sect = `<w:sectPr><w:pgSz w:w="${mmToTwips(opts.pageW)}" w:h="${mmToTwips(opts.pageH)}"/><w:pgMar w:top="${mmToTwips(opts.margin.top)}" w:right="${side}" w:bottom="${mmToTwips(opts.margin.bottom)}" w:left="${side}" w:header="567" w:footer="567" w:gutter="0"/><w:bidi/></w:sectPr>`
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="${W_NS}"><w:body>${body}${sect}</w:body></w:document>`
+<w:document xmlns:w="${W_NS}"${pictures.length ? ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"' : ''}><w:body>${body}${sect}</w:body></w:document>`
   const hasToc = items.some((i) => i.kind === 'toc')
-  zip.file('[Content_Types].xml', hasNotes ? CONTENT_TYPES.replace('</Types>', `${FOOTNOTES_CT}</Types>`) : CONTENT_TYPES)
+  let ct = hasNotes ? CONTENT_TYPES.replace('</Types>', `${FOOTNOTES_CT}</Types>`) : CONTENT_TYPES
+  let rels = hasNotes ? DOC_RELS.replace('</Relationships>', `${FOOTNOTES_REL}</Relationships>`) : DOC_RELS
+  if (pictures.length) {
+    ct = ct.replace('<Default Extension="xml"', '<Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="xml"')
+    rels = rels.replace('</Relationships>', pictures.map((p) => `<Relationship Id="${p.rel}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/map${p.n}.jpg"/>`).join('') + '</Relationships>')
+    for (const p of pictures) zip.file(`word/media/map${p.n}.jpg`, p.jpg)
+  }
+  zip.file('[Content_Types].xml', ct)
   zip.file('_rels/.rels', ROOT_RELS)
   zip.file('word/document.xml', documentXml)
-  zip.file('word/_rels/document.xml.rels', hasNotes ? DOC_RELS.replace('</Relationships>', `${FOOTNOTES_REL}</Relationships>`) : DOC_RELS)
+  zip.file('word/_rels/document.xml.rels', rels)
   zip.file('word/styles.xml', stylesXml(opts.font, opts.fontSize, BOOK_STYLES + extra, paraStylesXml(opts.fontSize, opts.paraStyles)))
   // updateFields: Word asks to update the table of contents (page numbers) when the file opens
   zip.file('word/settings.xml', SETTINGS.replace('__FOOTNOTE_PR__', (hasToc ? '<w:updateFields w:val="true"/>' : '') + (hasNotes ? FOOTNOTE_PR : '')))

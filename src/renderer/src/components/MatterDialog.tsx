@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { Book } from '@shared/types'
 import { MATTER_KINDS, moveMatter, newMatterPage, type MatterKind, type MatterPage, type PublishSettings } from '@shared/publish'
 import { Icon } from './Icons'
+import { api } from '../api'
+import type { MapInfo } from '@shared/maps'
 
 interface Props {
   book: Book
@@ -18,7 +20,7 @@ interface Props {
   onRenameBook?: (title: string) => void
 }
 
-const ADDABLE: MatterKind[] = ['title', 'copyright', 'dedication', 'motto', 'toc', 'thanks', 'about', 'other']
+const ADDABLE: MatterKind[] = ['title', 'copyright', 'dedication', 'motto', 'toc', 'thanks', 'about', 'map', 'other']
 
 export function MatterDialog({ book, onSave, onClose, startId, onRenameBook }: Props) {
   const [info, setInfo] = useState(book.publish.info)
@@ -27,6 +29,11 @@ export function MatterDialog({ book, onSave, onClose, startId, onRenameBook }: P
   const [adding, setAdding] = useState(startId === 'new')
   const [title, setTitle] = useState(book.title)
   const first = useRef<HTMLInputElement>(null)
+  // round 20: the book's maps, for a map page
+  const [maps, setMaps] = useState<MapInfo[]>([])
+  useEffect(() => {
+    void api.listMaps(book.path).then((r) => r.ok && r.value && setMaps(r.value))
+  }, [book.path])
   const page = pages.find((p) => p.id === sel) ?? null
   const changed = title.trim() !== book.title || JSON.stringify(info) !== JSON.stringify(book.publish.info) || JSON.stringify(pages) !== JSON.stringify(book.publish.matter)
 
@@ -70,7 +77,7 @@ export function MatterDialog({ book, onSave, onClose, startId, onRenameBook }: P
         {list.length === 0 && <small className="mx-none">{tx('אין עמודים')}</small>}
         {list.map((p, i) => (
           <div key={p.id} className={`mx-item${p.id === sel ? ' on' : ''}`} onClick={() => setSel(p.id)}>
-            <span className="mx-name">{p.kind === 'other' || p.kind === 'thanks' || p.kind === 'about' ? p.heading || MATTER_KINDS[p.kind].label : MATTER_KINDS[p.kind].label}</span>
+            <span className="mx-name">{p.kind === 'other' || p.kind === 'thanks' || p.kind === 'about' || p.kind === 'map' ? p.heading || MATTER_KINDS[p.kind].label : MATTER_KINDS[p.kind].label}</span>
             <button className="ib icon" title={tx('למעלה')} aria-label={tx('הזזה למעלה')} disabled={i === 0} onClick={(e) => (e.stopPropagation(), setPages((l) => moveMatter(l, p.id, -1)))}>
               <Icon name="up" />
             </button>
@@ -158,7 +165,26 @@ export function MatterDialog({ book, onSave, onClose, startId, onRenameBook }: P
                       {tx('כותרת בראש העמוד {0}', page.kind === 'dedication' || page.kind === 'motto' || page.kind === 'copyright' ? tx('(בדרך כלל בלי)') : '')}
                       <input ref={first} dir="auto" value={page.heading} onChange={(e) => patch(page.id, { heading: e.target.value })} />
                     </label>
-                    {page.kind === 'toc' ? (
+                    {page.kind === 'map' ? (
+                      <>
+                        <label className="field">
+                          {tx('המפה')}
+                          <select value={page.mapId ?? ''} onChange={(e) => patch(page.id, { mapId: e.target.value || undefined })}>
+                            <option value="">{maps.length ? tx('(בחירת מפה)') : tx('(עוד אין מפות בלשונית המפות)')}</option>
+                            {maps.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="field">
+                          {tx('שורות מתחת למפה (לא חובה)')}
+                          <textarea dir="auto" rows={3} value={page.text} onChange={(e) => patch(page.id, { text: e.target.value })} />
+                        </label>
+                        <p className="lp-note">{tx('המפה מצוירת מחדש בכל ייצוא, כמו שהיא בלשונית המפות (בלי הערות פרטיות)')}</p>
+                      </>
+                    ) : page.kind === 'toc' ? (
                       <p className="lp-note">{tx('תוכן העניינים נבנה לבד מהחלקים והפרקים, עם מספרי העמודים (ב־Word: מתעדכן כשהקובץ נפתח).')}</p>
                     ) : (
                       <label className="field">

@@ -1,4 +1,5 @@
 import { tx, intlLocale, getLocale } from '@shared/i18n'
+import { saveBookMaps } from './mapexport'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Editor } from '@tiptap/react'
 import type { Book, Bookmark, Chapter, ChapterStatus, OpResult, OutlineNode, PartNode, RecentBook, Theme } from '@shared/types'
@@ -1113,6 +1114,8 @@ export default function App() {
     const label = format === 'pdf' ? 'PDF' : format === 'docx' ? 'Word' : 'ePub'
     setExporting(label)
     try {
+      // round 20: the maps that are pages of the book are drawn now, so the export has them as they are
+      await saveBookMaps(book).catch(() => undefined)
       const r = await api.exportBook(book.path, book.title, format)
       if (!r.ok) return show(tx('הייצוא ל־{0} נכשל: {1}', label, r.error ?? ''), true)
       if (!r.value) return
