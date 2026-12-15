@@ -58,6 +58,7 @@ import { SoundsButton, SoundsPanel } from './components/Sounds'
 import { initSounds } from './sounds'
 import { setGlossaryTerms, setTermClick } from './background'
 import { ReviewPanel } from './components/Review'
+import { ProofPane } from './components/Proof'
 import { Workshop } from './components/Workshop'
 import { initAi } from './ai'
 import { BackupDialog, BackupStatus, RecoveryDialog } from './components/Safety'
@@ -571,7 +572,7 @@ export default function App() {
         i = i + 1
       } else {
         // full: never over the original, Google Translate or the review
-        const j = l.panes.findIndex((p, k) => k !== i && !['pdf', 'web', 'review'].includes(p.content.kind))
+        const j = l.panes.findIndex((p, k) => k !== i && !['pdf', 'web', 'review', 'bilingual', 'proof'].includes(p.content.kind))
         i = j >= 0 ? j : l.panes.findIndex((_, k) => k !== i)
       }
     }
@@ -796,6 +797,15 @@ export default function App() {
     void openBeside({ kind: 'review' })
   }
 
+  /** Feature 79: the proofreading pane, beside the chapter */
+  const toggleProof = () => {
+    if (!book) return
+    if (focusMode) exitFocus()
+    const at = split ? split.panes.findIndex((p) => p.content.kind === 'proof') : -1
+    if (split && at >= 0 && view === 'write') return updateSplit(closePane(split, at))
+    void openBeside({ kind: 'proof' })
+  }
+
   /** Moves the selected text to the drawer (Ctrl+Shift+M); without a selection, opens the drawer */
   const toDrawer = () => {
     if (!book) return
@@ -905,7 +915,7 @@ export default function App() {
   // ---------------------------------------------------------------------------
 
   /** Shows something next to the pane in focus (a background page, the glossary), or brings it forward when already shown */
-  const openBeside = async (content: { kind: 'material'; id: string } | { kind: 'glossary' } | { kind: 'review' } | { kind: 'plan' }) => {
+  const openBeside = async (content: { kind: 'material'; id: string } | { kind: 'glossary' } | { kind: 'review' } | { kind: 'plan' } | { kind: 'proof' }) => {
     if (!book || !split) return
     if (view !== 'write') {
       await flushAll()
@@ -922,7 +932,7 @@ export default function App() {
     const isPage = content.kind === 'material' || content.kind === 'glossary'
     const aside = isPage ? split.panes.findIndex((p) => p.content.kind === 'material' || p.content.kind === 'glossary') : -1
     // the original and Google Translate are never pushed out (round 11: a new background page used to open over the PDF)
-    const kept = (k: string) => k === 'pdf' || k === 'web'
+    const kept = (k: string) => k === 'pdf' || k === 'web' || k === 'bilingual'
     if (aside >= 0) {
       // a background page is already open: it makes way for this one
       at = aside
@@ -1420,6 +1430,10 @@ export default function App() {
               <Icon name="review" />
               <span className="lbl">{tx('ביקורת')}</span>
             </button>
+            <button className="ib" title={tx('הגהה מכנית, בלי Claude: רווחים כפולים, פיסוק, מירכאות, מילים כפולות')} aria-pressed={inWrite && !!split?.panes.some((p) => p.content.kind === 'proof')} onClick={toggleProof}>
+              <Icon name="check" />
+              <span className="lbl">{tx('הגהה')}</span>
+            </button>
             <button className="ib" title={tx('מגירה: טקסט שנחתך או נמחק, ואפשר להחזיר אותו (Ctrl+Shift+M מעביר את הטקסט המסומן)')} aria-pressed={drawerOpen} onClick={toggleDrawer}>
               <Icon name="drawer" />
               <span className="lbl">{tx('מגירה')}</span>
@@ -1644,6 +1658,7 @@ export default function App() {
                 renderPlan={() => (
                   <PlanPane activeId={activeId} onOpenChapter={openFromPlan} onOutline={saveOutline} onMeta={updateMeta} onContextMenu={(chapter, x, y) => setMenu({ chapter, x, y })} onOpenInPlan={openInPlan} />
                 )}
+                renderProof={(ch) => <ProofPane book={book} chapter={ch} onBook={setBook} goTo={(id, t) => void goTo(id, t)} show={show} />}
                 renderReview={(onClose) => (
                   <ReviewPanel key={book.path} target={{ mode: 'book', book, chapter: reviewChapter, editor, goTo: (id, t) => void goTo(id, t) }} onClose={onClose} show={show} />
                 )}

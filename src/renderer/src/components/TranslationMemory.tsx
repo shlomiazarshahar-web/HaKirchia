@@ -11,7 +11,7 @@ import type { Book, Chapter } from '@shared/types'
 import { chapterRange, countsAsParagraph, type SourcePara } from '@shared/translation'
 import { buildMemory, findInMemory, findPhrase, type TmIndex, type TmMatch, type TmPair } from '@shared/trmemory'
 import { api } from '../api'
-import { pdfParagraphs } from '../translate'
+import { fixedParagraphs } from '../translate'
 import { Icon } from './Icons'
 
 const OPEN_KEY = 'hakirchia.tmOpen'
@@ -86,7 +86,7 @@ export function TranslationMemory({ book, chapter, editor, paras, from, to, pick
         if (!src || !texts) continue
         let structure
         try {
-          structure = await pdfParagraphs(book.path, src.pdf)
+          structure = await fixedParagraphs(book.path, book.sources, src.pdf)
         } catch {
           continue
         }

@@ -194,6 +194,21 @@ export function addNote(chapterId: string, text: string, editor?: Editor | null)
   return n
 }
 
+/** Many notes at once (feature 69: a beta reader's comments), saved together */
+export function addNotes(list: PrivateNote[]): void {
+  if (list.length) setNotes([...notes.get().list, ...list], 'now')
+}
+
+/** Where some words of a chapter are, as a note's anchor: from the open editor when there is one */
+export function anchorFor(editor: Editor | null | undefined, paraText: string, from: number, to: number): NonNullable<PrivateNote['anchor']> {
+  const before = paraText.slice(Math.max(0, from - 40), from)
+  const after = paraText.slice(from, from + 40)
+  const quote = paraText.slice(from, to).slice(0, 400)
+  let pos = 0
+  if (editor && !editor.isDestroyed) pos = locatePlace(editor.state.doc, { pos: 0, before, after })
+  return { pos, before, after, quote }
+}
+
 export function updateNote(id: string, text: string): void {
   setNotes(
     notes.get().list.map((n) => (n.id === id ? { ...n, text } : n)),

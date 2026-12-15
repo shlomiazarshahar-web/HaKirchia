@@ -11,10 +11,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { TextLayer } from 'pdfjs-dist'
 import type { Editor } from '@tiptap/react'
 import type { Book, Chapter } from '@shared/types'
-import { chapterRange, countsAsParagraph, imageScenes, splitPlan, suggestChapter, translationProgress, type ChapterSource, type PdfImage, type SceneMark, type SourcePara, type SourceRef, type SourceStructure, type SplitItem } from '@shared/translation'
+import { chapterRange, countsAsParagraph, fixStructure, imageScenes, sourceFixes, splitPlan, suggestChapter, translationProgress, type ChapterSource, type PdfImage, type SceneMark, type SourcePara, type SourceRef, type SourceStructure, type SplitItem, compareRefs } from '@shared/translation'
 import { api, flushAll, notifyDiskChange } from '../api'
 import { editorsFor, useEditorsVersion } from '../nav'
-import { loadParagraphCounts, loadPdf, pdfImages, pdfParagraphs, sendToTranslate, useParagraphCounts, type LoadedPdf } from '../translate'
+import { loadParagraphCounts, loadPdf, onShowInPdf, pdfImages, pdfParagraphs, sendToTranslate, useParagraphCounts, type LoadedPdf } from '../translate'
 import { Icon } from './Icons'
 import { TranslationMemory } from './TranslationMemory'
 
@@ -27,6 +27,8 @@ interface Props {
   onNotice: (msg: string) => void
   /** Opens a Google Translate pane when there is none (the sent text waits for it) */
   onNeedTranslatePane: () => void
+  /** Feature 75: shows the bilingual table in this pane instead */
+  onTable?: () => void
 }
 
 const SYNC_KEY = 'hakirchia.pdfSync'
@@ -53,7 +55,7 @@ const opening = (t: string) => {
   return w.length < t.length ? w + '…' : w
 }
 
-export function PdfPane({ book, chapter, onBook, onError, onNotice, onNeedTranslatePane }: Props) {
+export function PdfPane({ book, chapter, onBook, onError, onNotice, onNeedTranslatePane, onTable }: Props) {
   const src = chapter ? book.sources?.[chapter.id] : undefined
   const [files, setFiles] = useState<string[] | null>(null)
 
@@ -145,6 +147,7 @@ export function PdfPane({ book, chapter, onBook, onError, onNotice, onNeedTransl
       onError={onError}
       onNotice={onNotice}
       onNeedTranslatePane={onNeedTranslatePane}
+      onTable={onTable}
     />
   )
 }
@@ -161,6 +164,7 @@ interface ReaderProps {
   onError: (msg: string) => void
   onNotice: (msg: string) => void
   onNeedTranslatePane: () => void
+  onTable?: () => void
 }
 
 /** Where things are on the chapter's side: its scrolling area and its paragraphs (title first) */
@@ -182,9 +186,12 @@ function chapterSide(editor: Editor | undefined): { scroller: HTMLElement; block
 
 const topIn = (el: HTMLElement, scroller: HTMLElement) => el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
 
-function PdfReader({ book, chapter, src, files, onSave, onBook, onLink, onAddFile, onError, onNotice, onNeedTranslatePane }: ReaderProps) {
+function PdfReader({ book, chapter, src, files, onSave, onBook, onLink, onAddFile, onError, onNotice, onNeedTranslatePane, onTable }: ReaderProps) {
   const [pdf, setPdf] = useState<LoadedPdf | null>(null)
-  const [structure, setStructure] = useState<SourceStructure | null>(null)
+  const [rawStructure, setStructure] = useState<SourceStructure | null>(null)
+  // the joins and splits made by hand in the bilingual table (feature 75) count here too
+  const fixKey = JSON.stringify(sourceFixes(book.sources, src.pdf))
+  const structure = useMemo(() => (rawStructure ? fixStructure(rawStructure, JSON.parse(fixKey)) : null), [rawStructure, fixKey])
   const paras = structure?.paras ?? null
   const [images, setImages] = useState<PdfImage[] | null>(null)
   const [dismissed, setDismissed] = useState(() => readPref(DISMISS_KEY, '').split('|'))
@@ -354,6 +361,23 @@ function PdfReader({ book, chapter, src, files, onSave, onBook, onLink, onAddFil
     if (!v || top === null) return
     v.scrollTop = top + frac * paraHeight(i) - 12
   }
+
+  // Feature 75: "קפיצה ל־PDF" from the bilingual table
+  const showRef = useRef<(r: SourceRef) => void>(() => {})
+  showRef.current = (r: SourceRef) => {
+    if (!paras || !pdf) return void (waiting.current = r)
+    waiting.current = null
+    let i = paras.findIndex((p) => compareRefs(p.ref, r) >= 0)
+    if (i < 0) i = paras.length - 1
+    setPicked(i)
+    quietUntil.current.pdf = Date.now() + 400
+    scrollToPara(i)
+  }
+  const waiting = useRef<SourceRef | null>(null)
+  useEffect(() => onShowInPdf((r) => showRef.current(r)), [])
+  useEffect(() => {
+    if (waiting.current && paras && pdf) requestAnimationFrame(() => waiting.current && showRef.current(waiting.current))
+  }, [paras, pdf])
 
   /** Brings the PDF to the paragraph at the top of the chapter (the chapter leads). False when it can't. */
   const followChapter = (quiet = 120): boolean => {
@@ -601,6 +625,12 @@ function PdfReader({ book, chapter, src, files, onSave, onBook, onLink, onAddFil
         <Icon name="send" />
         <span className="lbl2">{tx('לתרגום')}</span>
       </button>
+      {onTable && (
+        <button className="ib" title={tx('המקור והתרגום בטבלה, פסקה מול פסקה, לקריאת הגהה')} onClick={onTable}>
+          <Icon name="table" />
+          <span className="lbl2">{tx('טבלה')}</span>
+        </button>
+      )}
     </div>
   )
 

@@ -5,11 +5,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import type { AltDraft, Book, Chapter, DrawerItem, PMNode, PrivateNote, Version } from '@shared/types'
 import { diffTexts, type DiffResult } from '@shared/diff'
+import { commentNoteText, placeComment, type WordComment } from '@shared/comments'
 import { sceneRange } from '@shared/drafts'
 import { firstWords } from '@shared/scenes'
 import { api, flushAll } from '../api'
 import { editorChapter, editorsFor, sceneAt, scenesIn } from '../nav'
-import { addNote, insertFromDrawer, removeFromDrawer, removeNote, setActiveNote, setDrawerAuto, showNote, updateNote, useDrawer, useNotes } from '../drafts'
+import { addNote, addNotes, anchorFor, insertFromDrawer, removeFromDrawer, removeNote, setActiveNote, setDrawerAuto, showNote, updateNote, useDrawer, useNotes } from '../drafts'
 import { Icon } from './Icons'
 
 // ---------------------------------------------------------------------------
@@ -304,14 +305,26 @@ export function NotesSection(ctx: DraftsContext & { focusNote?: string | null })
     const ed = editorOf(book.path, chapter.id, ctx.editor)
     if (!ed || !showNote(ed, n.id)) ctx.show(tx('המילים שההערה הזו הייתה עליהן כבר לא נמצאות בפרק. ההערה עצמה נשמרה.'), true)
   }
+  const [importing, setImporting] = useState<{ fileName: string; comments: WordComment[] } | null>(null)
+  const pickComments = async () => {
+    const r = await api.wordComments()
+    if (!r.ok) return ctx.show(r.error ?? tx('לא ניתן לקרוא את הקובץ'), true)
+    if (!r.value) return
+    if (!r.value.comments.length) return ctx.show(tx('בקובץ "{0}" אין הערות.', r.value.fileName), true)
+    setImporting(r.value)
+  }
   return (
     <div className="isec" ref={box}>
       <h3>
         {tx('הערות פרטיות')}
+        <button className="ib icon" title={tx('ייבוא הערות מקובץ Word שקורא החזיר: כל הערה נכנסת כהערה פרטית למקום שלה בפרק')} aria-label={tx('ייבוא הערות מ־Word')} onClick={() => void pickComments()}>
+          <Icon name="import" />
+        </button>
         <button className="ib icon" title={tx('הערה חדשה. אם יש טקסט מסומן, ההערה תהיה עליו (Ctrl+Alt+M)')} aria-label={tx('הערה חדשה')} onClick={add}>
           <Icon name="plus" />
         </button>
       </h3>
+      {importing && <ImportCommentsDialog {...ctx} file={importing} onClose={() => setImporting(null)} />}
       {list.length === 0 && <div className="lp-note">{tx('הערות לעצמך: לא נכנסות לקובץ הפרק ולא לייצוא. מסמנים מילים ולוחצים על +, או Ctrl+Alt+M.')}</div>}
       {list.map((n) => (
         <div className="note pnote-card" key={n.id} onMouseEnter={() => setActiveNote(n.id)} onMouseLeave={() => setActiveNote(null)}>
@@ -341,6 +354,107 @@ export function NotesSection(ctx: DraftsContext & { focusNote?: string | null })
           </small>
         </div>
       ))}
+    </div>
+  )
+}
+
+/**
+ * Feature 69: the comments of a Word file a beta reader sent back, placed in the book as it is now.
+ * Shows what was found where, then adds them as private notes.
+ */
+function ImportCommentsDialog(ctx: DraftsContext & { file: { fileName: string; comments: WordComment[] }; onClose: () => void }) {
+  const { book, chapter, file, onClose } = ctx
+  const [scope, setScope] = useState<'book' | 'chapter'>('book')
+  const [texts, setTexts] = useState<Record<string, string[]> | null>(null)
+  const [busy, setBusy] = useState(false)
+  const notesNow = useNotes()
+  useEffect(() => {
+    let alive = true
+    void (async () => {
+      await flushAll()
+      const r = await api.proofTexts(book.path)
+      if (!alive) return
+      if (!r.ok || !r.value) {
+        ctx.show(r.error ?? tx('לא ניתן לקרוא את הפרקים'), true)
+        return onClose()
+      }
+      setTexts(Object.fromEntries(Object.entries(r.value).map(([id, ps]) => [id, ps.map((p) => p.text)])))
+    })()
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const chapters = useMemo(() => (texts ? book.chapters.filter((c) => scope === 'book' || c.id === chapter.id).map((c) => ({ id: c.id, paras: texts[c.id] ?? [] })) : []), [texts, scope, book.chapters, chapter.id])
+  const placed = useMemo(() => file.comments.map((c) => ({ c, p: placeComment(c, chapters) })), [file.comments, chapters])
+  const title = (id: string | null) => book.chapters.find((c) => c.id === (id ?? chapter.id))?.title ?? ''
+  const nExact = placed.filter((x) => x.p.how === 'exact').length
+  const nNear = placed.filter((x) => x.p.how === 'near').length
+  const nNone = placed.length - nExact - nNear
+
+  const run = () => {
+    if (!texts) return
+    setBusy(true)
+    const existing = new Set(notesNow.list.map((n) => `${n.chapterId}|${n.text}`))
+    const list: PrivateNote[] = []
+    for (const { c, p } of placed) {
+      const chapterId = p.chapterId ?? chapter.id
+      const text = commentNoteText(c, p.how)
+      if (existing.has(`${chapterId}|${text}`)) continue
+      const para = p.chapterId ? texts[p.chapterId]?.[p.para] : undefined
+      const anchor = para !== undefined && p.to > p.from ? anchorFor(editorsFor(book.path, chapterId)[0], para, p.from, p.to) : undefined
+      const at = c.date ? Date.parse(c.date) : NaN
+      list.push({ id: crypto.randomUUID(), chapterId, text, at: Number.isFinite(at) ? at : Date.now(), ...(anchor ? { anchor } : {}) })
+    }
+    addNotes(list)
+    setBusy(false)
+    const skipped = placed.length - list.length
+    ctx.show(tx('נוספו {0} הערות פרטיות מ־"{1}"{2}', list.length, file.fileName, skipped ? tx(' ({0} כבר היו)', skipped) : ''))
+    onClose()
+  }
+
+  return (
+    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog wide" role="dialog" aria-label={tx('ייבוא הערות מ־Word')} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+        <h2>{tx('הערות מ־"{0}"', file.fileName)}</h2>
+        <div className="chips-row">
+          <button className="fchip" aria-pressed={scope === 'book'} onClick={() => setScope('book')}>
+            {tx('המקום נמצא בכל הספר (כתב יד שלם)')}
+          </button>
+          <button className="fchip" aria-pressed={scope === 'chapter'} onClick={() => setScope('chapter')}>
+            {tx('רק בפרק "{0}"', chapter.title)}
+          </button>
+        </div>
+        {!texts ? (
+          <p>{tx('קורא את הפרקים…')}</p>
+        ) : (
+          <>
+            <p>
+              {tx('{0} הערות: {1} נמצאו במקומן, {2} במקום קרוב (הטקסט השתנה), {3} לא נמצאו ויהיו הערות כלליות לפרק "{4}".', placed.length, nExact, nNear, nNone, chapter.title)}
+            </p>
+            <div className="wc-list">
+              {placed.map(({ c, p }, i) => (
+                <div key={i} className={`wc-item ${p.how}`}>
+                  <small>
+                    {p.how === 'exact' ? tx('נמצא') : p.how === 'near' ? tx('קרוב') : tx('לא נמצא')} · {title(p.chapterId)}
+                    {c.author ? ` · ${c.author}` : ''}
+                  </small>
+                  {c.quote && <q dir="auto">{firstWords(c.quote, 12, 90)}</q>}
+                  <span dir="auto">{c.text}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+        <div className="actions">
+          <button className="btn" disabled={!texts || busy} onClick={run}>
+            {tx('ייבוא {0} הערות', placed.length)}
+          </button>
+          <button className="btn ghost" onClick={onClose}>
+            {tx('ביטול')}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }
