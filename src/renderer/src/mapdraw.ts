@@ -15,6 +15,7 @@ import {
   heightAt,
   mountainsOf,
   pinName,
+  riverToSea,
   type LineKind,
   type MapDoc,
   type MapLabel,
@@ -236,7 +237,7 @@ export class MapPainter {
       ctx.lineWidth = 1.3
       ctx.stroke(this.coast)
     }
-    if (L.rivers) for (const l of doc.lines) if (l.k === 'river') this.line(ctx, l.k, l.pts, pal)
+    if (L.rivers) for (const l of doc.lines) if (l.k === 'river') this.line(ctx, l.k, riverToSea(l.pts, doc.heights, doc.sea), pal)
     if (L.borders) for (const l of doc.lines) if (l.k === 'border') this.line(ctx, l.k, l.pts, pal)
     if (L.roads) for (const l of doc.lines) if (l.k === 'road' || l.k === 'path') this.line(ctx, l.k, l.pts, pal)
     if (o.sel?.kind === 'line' && !o.forExport) {

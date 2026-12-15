@@ -15,6 +15,7 @@ import {
   normalizeMapData,
   newWorld,
   pinName,
+  riverToSea,
   simplify,
   smooth,
   snapToPins
@@ -96,6 +97,17 @@ describe('lines', () => {
     expect(out[0].pts).toEqual([0, 0, 10, 0, 20, 0])
     expect(out[1].pts).toEqual([40, 0, 50, 0])
     expect(eraseLines(lines, 25, 50, 6)).toBe(lines)
+  })
+  it('a river stops at the sea, and one drawn from the sea is turned around', () => {
+    const h = new Float32Array(GW * GH).fill(0.3)
+    for (let y = 0; y < GH; y++) for (let x = 0; x < 250; x++) h[y * GW + x] = 0.7 // land is x < 500
+    const out = riverToSea([100, 300, 400, 300, 600, 300, 800, 300], h, 0.5)
+    expect(out.length).toBe(6)
+    expect(out[4]).toBeGreaterThan(490)
+    expect(out[4]).toBeLessThan(505)
+    const back = riverToSea([800, 300, 600, 300, 400, 300, 100, 300], h, 0.5)
+    expect(back.slice(0, 2)).toEqual([100, 300])
+    expect(riverToSea([600, 300, 800, 300], h, 0.5)).toEqual([])
   })
   it('roads snap their ends to a near place', () => {
     const pins = [{ id: 'p', x: 100, y: 100, sym: 'city' as const }]

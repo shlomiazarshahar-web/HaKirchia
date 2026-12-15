@@ -526,6 +526,56 @@ export function lineDistance(pts: number[], x: number, y: number): number {
   return best
 }
 
+/**
+ * A river ends where it reaches the sea (the line drawn on, or a sea level raised later, is not shown).
+ * A river drawn from the sea inland is turned around, so it widens towards its mouth.
+ */
+export function riverToSea(pts: number[], h: Float32Array, sea: number): number[] {
+  const n = pts.length / 2
+  if (n < 2) return pts
+  const wet = (i: number) => heightAt(h, pts[i * 2], pts[i * 2 + 1]) < sea
+  let p = pts
+  if (wet(0) && !wet(n - 1)) {
+    p = []
+    for (let i = n - 1; i >= 0; i--) p.push(pts[i * 2], pts[i * 2 + 1])
+  }
+  const isWet = (i: number) => heightAt(h, p[i * 2], p[i * 2 + 1]) < sea
+  let start = 0
+  while (start < n && isWet(start)) start++
+  if (start >= n) return []
+  const out: number[] = []
+  if (start > 0) out.push(...coast(p, start - 1, start, h, sea))
+  for (let i = start; i < n; i++) {
+    if (isWet(i)) {
+      out.push(...coast(p, i - 1, i, h, sea))
+      break
+    }
+    out.push(p[i * 2], p[i * 2 + 1])
+  }
+  return out
+}
+
+/** The point between two points of a line where it crosses the coast (by halving) */
+function coast(p: number[], a: number, b: number, h: Float32Array, sea: number): [number, number] {
+  let ax = p[a * 2]
+  let ay = p[a * 2 + 1]
+  let bx = p[b * 2]
+  let by = p[b * 2 + 1]
+  const aWet = heightAt(h, ax, ay) < sea
+  for (let k = 0; k < 12; k++) {
+    const mx = (ax + bx) / 2
+    const my = (ay + by) / 2
+    if (heightAt(h, mx, my) < sea === aWet) {
+      ax = mx
+      ay = my
+    } else {
+      bx = mx
+      by = my
+    }
+  }
+  return [(ax + bx) / 2, (ay + by) / 2]
+}
+
 /** Roads and paths start and end on a place when drawn close to one */
 export function snapToPins(pts: number[], pins: MapPin[], within = 14): number[] {
   const out = pts.slice()
