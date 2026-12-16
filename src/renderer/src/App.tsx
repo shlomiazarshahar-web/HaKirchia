@@ -24,6 +24,7 @@ import { MasterView } from './components/MasterView'
 import { PlanArea } from './components/PlanArea'
 import { SplitView } from './components/SplitView'
 import { FormatBar } from './components/FormatBar'
+import { fitClass, useFit } from './fit'
 import { Inspector } from './components/Inspector'
 import { ConfirmDialog, NewBookDialog } from './components/Dialogs'
 import { NiqqudAtCursor, WritingSettings } from './components/HebrewTools'
@@ -169,6 +170,9 @@ export default function App() {
   }, [saveState])
   const editorsVersion = useEditorsVersion()
   const prefs = usePrefs()
+  /** Round 21: the top bar (screens, search, export, settings) stays on one line at any width and language */
+  const topRef = useRef<HTMLDivElement>(null)
+  const topFit = useFit(topRef, 3, `${book?.path ?? ''}|${book?.chapters.length ? 1 : 0}|${view}`)
   const paraCounts = useParagraphCounts(book?.path)
   const splitSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const savedLayouts = useRef<Record<string, PaneLayout>>({})
@@ -1364,7 +1368,7 @@ export default function App() {
         )}
       </div>
 
-      <div className="topbar">
+      <div ref={topRef} className={`topbar${fitClass(topFit)}`}>
         <button className="ib" title={tx('כל הספרים')} aria-pressed={!book} onClick={goHome}>
           <Icon name="shelf" />
           {tx('ספרייה')}
@@ -1375,11 +1379,11 @@ export default function App() {
             <div className="tabs" role="tablist">
               <button className="tab" role="tab" aria-selected={homeTab === 'books'} onClick={() => setHomeTab('books')}>
                 <Icon name="book" />
-                {tx('הספרים שלי')}
+                <span className="tl">{tx('הספרים שלי')}</span>
               </button>
               <button className="tab" role="tab" aria-selected={homeTab === 'workshop'} title={tx('תרגילי כתיבה קצרים, בלי לפתוח ספר')} onClick={() => setHomeTab('workshop')}>
                 <Icon name="workshop" />
-                {tx('סדנה')}
+                <span className="tl">{tx('סדנה')}</span>
               </button>
             </div>
           </>
@@ -1390,23 +1394,23 @@ export default function App() {
             <div className="tabs" role="tablist">
               <button className="tab" role="tab" aria-selected={view === 'write' && !trMode} onClick={() => switchView('write')}>
                 <Icon name="pen" />
-                {tx('כתיבה')}
+                <span className="tl">{tx('כתיבה')}</span>
               </button>
               <button className="tab" role="tab" aria-selected={view === 'master'} title={tx('כל הפרקים ברצף')} onClick={() => switchView('master')}>
                 <Icon name="master" />
-                {MASTER_LABEL}
+                <span className="tl">{MASTER_LABEL}</span>
               </button>
               <button className="tab" role="tab" aria-selected={view === 'board'} title={tx('תכנון הספר: כרטיס לכל פרק, ציר הזמן של הסיפור ולוח השראה')} onClick={() => switchView('board')}>
                 <Icon name="grid" />
-                {tx('תכנון')}
+                <span className="tl">{tx('תכנון')}</span>
               </button>
               <button className="tab" role="tab" aria-selected={view === 'map'} title={tx('מפות העולם של הספר: יבשה, מקומות ושמות')} onClick={() => switchView('map')}>
                 <Icon name="map" />
-                {tx('מפות')}
+                <span className="tl">{tx('מפות')}</span>
               </button>
               <button className="tab" role="tab" aria-selected={view === 'read'} disabled={empty} title={tx('מצב קריאה: הספר כמו ספר מודפס, עמוד מול עמוד, בלי כלי עריכה')} onClick={() => switchView('read')}>
                 <Icon name="book" />
-                {tx('קריאה')}
+                <span className="tl">{tx('קריאה')}</span>
               </button>
             </div>
           </>
@@ -1422,31 +1426,6 @@ export default function App() {
             <button className="ib" title={tx('מעבר מהיר לפרק, חלק או סימנייה (Ctrl+P)')} onClick={() => setQuick(true)}>
               <Icon name="jump" />
               <span className="lbl">{tx('מעבר מהיר')}</span>
-            </button>
-            <button
-              className="ib"
-              title={tx('התחלת תרגום: המקור (PDF, ePub או Word) וגוגל תרגום נפתחים בחלונות ליד הפרק. בספר בלי מקור, בוחרים קודם את הקובץ')}
-              aria-pressed={inWrite && !!split?.panes.some((p) => p.content.kind === 'pdf')}
-              onClick={() => void startTranslation()}
-            >
-              <Icon name="translate" />
-              <span className="lbl">{tx('התחלת תרגום')}</span>
-            </button>
-            <button className="ib" title={tx('תכנון בחלון ליד הכתיבה: הכרטיסים בטור צר או ציר הזמן, הפרק שכותבים מודגש')} aria-pressed={inWrite && !!split?.panes.some((p) => p.content.kind === 'plan')} onClick={togglePlanPane}>
-              <Icon name="cards" />
-              <span className="lbl">{tx('תכנון בצד')}</span>
-            </button>
-            <button className="ib" title={tx('ביקורת כתיבה עם Claude: על קטע מסומן, על הפרק או על כל הספר')} aria-pressed={reviewOpen || (inWrite && !!split?.panes.some((p) => p.content.kind === 'review'))} onClick={toggleReview}>
-              <Icon name="review" />
-              <span className="lbl">{tx('ביקורת')}</span>
-            </button>
-            <button className="ib" title={tx('הגהה מכנית, בלי Claude: רווחים כפולים, פיסוק, מירכאות, מילים כפולות')} aria-pressed={inWrite && !!split?.panes.some((p) => p.content.kind === 'proof')} onClick={toggleProof}>
-              <Icon name="check" />
-              <span className="lbl">{tx('הגהה')}</span>
-            </button>
-            <button className="ib" title={tx('מגירה: טקסט שנחתך או נמחק, ואפשר להחזיר אותו (Ctrl+Shift+M מעביר את הטקסט המסומן)')} aria-pressed={drawerOpen} onClick={toggleDrawer}>
-              <Icon name="drawer" />
-              <span className="lbl">{tx('מגירה')}</span>
             </button>
           </>
         )}
@@ -1494,36 +1473,75 @@ export default function App() {
             )}
           </span>
         )}
-        {inWrite && !empty && (
-          <button className="ib" title={tx('מצב כתיבה ממוקדת: רק הטקסט, על כל המסך (F11 או Ctrl+Shift+כ)')} onClick={toggleFocus}>
-            <Icon name="focus" />
-            <span className="lbl">{tx('כתיבה ממוקדת')}</span>
-          </button>
-        )}
         <button className="ib theme-btn" title={tx('{0} (Ctrl+Shift+ג)', themeLabel)} aria-label={themeLabel} onClick={toggleTheme}>
           <Icon name={theme === 'light' ? 'moon' : 'sun'} />
-          {theme === 'light' ? tx('כהה') : tx('בהיר')}
+          <span className="lbl">{theme === 'light' ? tx('כהה') : tx('בהיר')}</span>
         </button>
         <button className="ib" title={tx('הגדרות: מראה, כתיבה, סנכרון בין מחשבים, גיבוי ועדכונים, Claude')} onClick={() => setDialog({ kind: 'settings' })}>
           <Icon name="gear" />
           <span className="lbl">{tx('הגדרות')}</span>
         </button>
-        {inWrite && !empty && (
-          <>
-            <button
-              className="ib"
-              title={split!.panes.length >= MAX_PANES ? tx('אפשר עד שלושה חלונות') : tx('עוד חלון לצד החלון הפעיל (Ctrl+Shift+N)')}
-              disabled={split!.panes.length >= MAX_PANES}
-              onClick={addPaneNow}
-            >
-              <Icon name="pane-plus" />
-              <span className="lbl">{tx('חלון נוסף')}</span>
-            </button>
-          </>
-        )}
       </div>
 
-      {book && !inBoard && !inMap && !inRead && <FormatBar editor={editor} onBookmark={toggleBookmark} onNote={addNoteHere} onDrawer={toDrawer} />}
+      {/* Round 21: the second bar holds the options of the screen on view (writing / the whole book) */}
+      {book && !inBoard && !inMap && !inRead && (
+        <FormatBar editor={editor} onBookmark={toggleBookmark} onNote={addNoteHere} fitKey={`${view}|${split?.panes.length ?? 0}|${empty}`}>
+          {!empty && (
+            <>
+              <button
+                className="ib minor"
+                title={tx('מגירה: טקסט שנחתך או נמחק, ואפשר להחזיר אותו (Ctrl+Shift+M מעביר את הטקסט המסומן)')}
+                aria-pressed={drawerOpen}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={toDrawer}
+              >
+                <Icon name="drawer" />
+                <span className="lbl">{tx('מגירה')}</span>
+              </button>
+              <span className="sep" />
+              <button
+                className="ib"
+                title={tx('התחלת תרגום: המקור (PDF, ePub או Word) וגוגל תרגום נפתחים בחלונות ליד הפרק. בספר בלי מקור, בוחרים קודם את הקובץ')}
+                aria-pressed={inWrite && !!split?.panes.some((p) => p.content.kind === 'pdf')}
+                onClick={() => void startTranslation()}
+              >
+                <Icon name="translate" />
+                <span className="lbl">{tx('תרגום')}</span>
+              </button>
+              <button className="ib p2" title={tx('תכנון בחלון ליד הכתיבה: הכרטיסים בטור צר או ציר הזמן, הפרק שכותבים מודגש')} aria-pressed={inWrite && !!split?.panes.some((p) => p.content.kind === 'plan')} onClick={togglePlanPane}>
+                <Icon name="cards" />
+                <span className="lbl">{tx('תכנון בצד')}</span>
+              </button>
+              <button className="ib" title={tx('ביקורת כתיבה עם Claude: על קטע מסומן, על הפרק או על כל הספר')} aria-pressed={reviewOpen || (inWrite && !!split?.panes.some((p) => p.content.kind === 'review'))} onClick={toggleReview}>
+                <Icon name="review" />
+                <span className="lbl">{tx('ביקורת')}</span>
+              </button>
+              <button className="ib p3" title={tx('הגהה מכנית, בלי Claude: רווחים כפולים, פיסוק, מירכאות, מילים כפולות')} aria-pressed={inWrite && !!split?.panes.some((p) => p.content.kind === 'proof')} onClick={toggleProof}>
+                <Icon name="check" />
+                <span className="lbl">{tx('הגהה')}</span>
+              </button>
+              {inWrite && (
+                <>
+                  <span className="sep" />
+                  <button
+                    className="ib minor"
+                    title={split!.panes.length >= MAX_PANES ? tx('אפשר עד שלושה חלונות') : tx('עוד חלון לצד החלון הפעיל (Ctrl+Shift+N)')}
+                    disabled={split!.panes.length >= MAX_PANES}
+                    onClick={addPaneNow}
+                  >
+                    <Icon name="pane-plus" />
+                    <span className="lbl">{tx('חלון נוסף')}</span>
+                  </button>
+                  <button className="ib minor" title={tx('מצב כתיבה ממוקדת: רק הטקסט, על כל המסך (F11 או Ctrl+Shift+כ)')} onClick={toggleFocus}>
+                    <Icon name="focus" />
+                    <span className="lbl">{tx('כתיבה ממוקדת')}</span>
+                  </button>
+                </>
+              )}
+            </>
+          )}
+        </FormatBar>
+      )}
 
       <BgContext.Provider value={bgActions}>
       <div className="body">
