@@ -17,6 +17,8 @@ import {
   heightAt,
   hillsOf,
   journeyLegs,
+  lineClearance,
+  onClearance,
   mountainsOf,
   pinName,
   riverToSea,
@@ -27,6 +29,7 @@ import {
   type Journey,
   type LineKind,
   type MapDoc,
+  type MapLine,
   type MapLabel,
   type MapPin,
   type MapStyle,
@@ -72,18 +75,19 @@ export const PALETTES: Record<MapStyle, Palette> = {
     pin: [162, 52, 43],
     paper: [244, 236, 214],
     seaInk: [63, 94, 99],
-    grain: 5,
+    grain: 2,
     // muted, like inks washed on old paper
+    // each its own colour, still soft like inks washed on old paper (שלומי: not all green)
     biome: {
       none: [240, 230, 201],
-      grass: [229, 228, 186],
-      forest: [208, 214, 172],
-      pine: [196, 207, 180],
-      jungle: [190, 206, 158],
-      steppe: [236, 222, 180],
-      desert: [243, 219, 168],
-      snow: [247, 246, 239],
-      swamp: [204, 206, 176]
+      grass: [212, 224, 158],
+      forest: [146, 172, 108],
+      pine: [118, 148, 122],
+      jungle: [104, 158, 92],
+      steppe: [224, 208, 146],
+      desert: [238, 196, 120],
+      snow: [249, 249, 246],
+      swamp: [150, 154, 116]
     }
   },
   color: {
@@ -103,14 +107,14 @@ export const PALETTES: Record<MapStyle, Palette> = {
     grain: 3,
     biome: {
       none: [198, 216, 162],
-      grass: [184, 214, 140],
-      forest: [128, 176, 104],
-      pine: [112, 156, 118],
-      jungle: [96, 168, 92],
-      steppe: [214, 206, 140],
-      desert: [234, 206, 140],
-      snow: [242, 246, 248],
-      swamp: [140, 160, 120]
+      grass: [178, 214, 120],
+      forest: [86, 142, 72],
+      pine: [70, 120, 96],
+      jungle: [52, 138, 70],
+      steppe: [214, 198, 120],
+      desert: [236, 192, 100],
+      snow: [244, 248, 250],
+      swamp: [118, 128, 92]
     }
   },
   ink: {
@@ -277,11 +281,12 @@ export class MapPainter {
           } else for (let k = 0; k < 3; k++) lc[k] = pal.low[k]
           // high land turns towards the colour of bare rock, whatever grows below
           const t = Math.min(1, (v - s) / (1 - s))
-          const up = Math.min(1, Math.pow(t * 1.15, 1.6)) * 0.85
+          const up = Math.min(1, Math.pow(t * 1.2, 2.2)) * 0.8
           for (let k = 0; k < 3; k++) c[k] = lc[k] + (pal.high[k] - lc[k]) * up
           if (relief && !pal.flat) {
             // light from the north-west
-            const sh = Math.max(-0.16, Math.min(0.05, (heightAt(h, mx - 2, my - 2) - heightAt(h, mx + 2, my + 2)) * 5))
+            // soft on low land, so the environments' colours stay clean; stronger in the hills and mountains
+            const sh = Math.max(-0.16, Math.min(0.05, (heightAt(h, mx - 2, my - 2) - heightAt(h, mx + 2, my + 2)) * 5)) * (0.3 + 0.7 * Math.min(1, t * 2))
             for (let k = 0; k < 3; k++) c[k] *= 1 + sh
           }
         }
@@ -346,9 +351,13 @@ export class MapPainter {
       ctx.lineWidth = 1.3
       ctx.stroke(this.coast)
     }
-    if (L.rivers) for (const l of doc.lines) if (l.k === 'river') this.line(ctx, l.k, riverToSea(l.pts, doc.heights, doc.sea), pal)
+    // the symbols first, then the rivers and roads through the gaps left for them
+    const rivers = L.rivers ? doc.lines.filter((l) => l.k === 'river').map((l) => riverToSea(l.pts, doc.heights, doc.sea)) : []
+    const roads = L.roads ? doc.lines.filter((l) => l.k === 'road' || l.k === 'path') : []
+    if (L.features) this.features(ctx, doc, pal, rivers, roads)
+    for (const pts of rivers) this.line(ctx, 'river', pts, pal)
     if (L.borders) for (const l of doc.lines) if (l.k === 'border') this.line(ctx, l.k, l.pts, pal)
-    if (L.roads) for (const l of doc.lines) if (l.k === 'road' || l.k === 'path') this.line(ctx, l.k, l.pts, pal)
+    for (const l of roads) this.line(ctx, l.k, l.pts, pal)
     if (o.sel?.kind === 'line' && !o.forExport) {
       const l = doc.lines.find((x) => x.id === o.sel!.id)
       if (l) {
@@ -361,7 +370,6 @@ export class MapPainter {
         ctx.restore()
       }
     }
-    if (L.features) this.features(ctx, doc, pal)
     if (L.journeys && doc.journeys.length) this.journeys(ctx, doc, o)
     this.decorations(ctx, doc, pal, o)
     if (L.labels) for (const lb of doc.labels) if (!(o.forExport && lb.k === 'note')) drawLabel(ctx, lb, pal, !o.forExport && o.sel?.kind === 'label' && o.sel.id === lb.id)
@@ -513,12 +521,24 @@ export class MapPainter {
     ctx.setLineDash([])
   }
 
-  private features(ctx: CanvasRenderingContext2D, doc: MapDoc, pal: Palette): void {
+  private clearKey: unknown[] = []
+  private clear: Uint8Array | null = null
+
+  private features(ctx: CanvasRenderingContext2D, doc: MapDoc, pal: Palette, rivers: number[][], roads: MapLine[]): void {
+    // where rivers and roads run, nothing grows over them (kept until the lines or the land change)
+    const key = [doc.lines, doc.heights, doc.sea, rivers.length, roads.length, this.coast]
+    if (!this.clear || key.some((k, i) => k !== this.clearKey[i])) {
+      this.clear = lineClearance([...rivers.map((pts) => ({ pts, r: 4 })), ...roads.map((l) => ({ pts: l.pts, r: 3.5 }))])
+      this.clearKey = key
+    }
+    const m0 = this.clear
     type Item = { y: number; draw: () => void }
     const items: Item[] = []
-    for (const st of this.symbols ?? []) items.push({ y: st.y, draw: () => drawBiomeSymbol(ctx, st.k, st.x, st.y, st.s, pal) })
-    for (const h of this.hills) items.push({ y: h.y, draw: () => drawHill(ctx, h.x, h.y, h.s, pal) })
-    for (const m of this.mountains) items.push({ y: m.y, draw: () => drawMountain(ctx, m.x, m.y, m.sz, pal) })
+    for (const st of this.symbols ?? []) if (!onClearance(m0, [[st.x, st.y], [st.x, st.y - 3.5 * st.s], [st.x - 2.5, st.y - 1.5], [st.x + 2.5, st.y - 1.5]])) items.push({ y: st.y, draw: () => drawBiomeSymbol(ctx, st.k, st.x, st.y, st.s, pal) })
+    for (const h of this.hills) if (!onClearance(m0, [[h.x, h.y], [h.x - 5 * h.s, h.y], [h.x + 4 * h.s, h.y], [h.x, h.y - 4 * h.s]])) items.push({ y: h.y, draw: () => drawHill(ctx, h.x, h.y, h.s, pal) })
+    for (const m of this.mountains)
+      if (!onClearance(m0, [[m.x, m.y], [m.x - m.sz * 0.8, m.y], [m.x + m.sz * 0.7, m.y], [m.x - m.sz * 0.1, m.y - m.sz], [m.x - m.sz * 0.4, m.y - m.sz * 0.5], [m.x + m.sz * 0.4, m.y - m.sz * 0.5]]))
+        items.push({ y: m.y, draw: () => drawMountain(ctx, m.x, m.y, m.sz, pal) })
     items.sort((a, b) => a.y - b.y)
     for (const it of items) it.draw()
   }

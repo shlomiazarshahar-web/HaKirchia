@@ -1071,3 +1071,37 @@ export function mapDocFrom(data: MapData, heights: Uint8Array | null, biomes: Ui
   else b = new Uint8Array(GW * GH)
   return { ...rest, heights: h, biomes: b }
 }
+
+/**
+ * Where rivers and roads run (round 20, from שלומי's test): a grid of cells, 1 where a line passes
+ * within `r` map units. Trees, hills and mountains are not drawn there, so the line crosses the land.
+ */
+export function lineClearance(lines: { pts: number[]; r: number }[]): Uint8Array {
+  const out = new Uint8Array(GW * GH)
+  for (const { pts, r } of lines) {
+    const rc = r / CELL
+    for (let i = 0; i + 3 < pts.length; i += 2) {
+      const ax = pts[i]
+      const ay = pts[i + 1]
+      const len = Math.hypot(pts[i + 2] - ax, pts[i + 3] - ay)
+      const steps = Math.max(1, Math.ceil(len))
+      for (let s = 0; s <= steps; s++) {
+        const gx = (ax + ((pts[i + 2] - ax) * s) / steps) / CELL
+        const gy = (ay + ((pts[i + 3] - ay) * s) / steps) / CELL
+        for (let j = Math.max(0, Math.floor(gy - rc)); j <= Math.min(GH - 1, Math.ceil(gy + rc)); j++)
+          for (let k = Math.max(0, Math.floor(gx - rc)); k <= Math.min(GW - 1, Math.ceil(gx + rc)); k++) if (Math.hypot(k + 0.5 - gx, j + 0.5 - gy) <= rc) out[j * GW + k] = 1
+      }
+    }
+  }
+  return out
+}
+
+/** Is any of the points on a cleared cell? */
+export function onClearance(mask: Uint8Array, pts: [number, number][]): boolean {
+  for (const [x, y] of pts) {
+    const k = Math.floor(x / CELL)
+    const j = Math.floor(y / CELL)
+    if (k >= 0 && j >= 0 && k < GW && j < GH && mask[j * GW + k]) return true
+  }
+  return false
+}

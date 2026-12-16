@@ -277,3 +277,14 @@ describe('round 20: distances and journeys', () => {
     ])
   })
 })
+
+describe('line clearance (rivers and roads cut through symbols)', () => {
+  it('marks cells near a line and nothing far away', async () => {
+    const { lineClearance, onClearance } = await import('../src/shared/maps')
+    const mask = lineClearance([{ pts: [100, 100, 300, 100], r: 4 }])
+    expect(onClearance(mask, [[200, 101]])).toBe(true)
+    expect(onClearance(mask, [[200, 120]])).toBe(false)
+    expect(onClearance(mask, [[500, 100]])).toBe(false)
+    expect(onClearance(mask, [[200, 130], [150, 98]])).toBe(true)
+  })
+})
