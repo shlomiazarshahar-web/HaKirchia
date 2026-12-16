@@ -680,7 +680,8 @@ export function contour(h: Float32Array, level: number, out: number[] = []): num
 export function eraseLines(lines: MapLine[], x: number, y: number, r: number): MapLine[] {
   const out: MapLine[] = []
   let changed = false
-  for (const l of lines) {
+  for (const l0 of lines) {
+    const l = { ...l0, pts: denseNear(l0.pts, x, y, r) }
     let piece: number[] = []
     const pieces: number[][] = []
     for (let i = 0; i < l.pts.length; i += 2) {
@@ -691,10 +692,27 @@ export function eraseLines(lines: MapLine[], x: number, y: number, r: number): M
       } else piece.push(l.pts[i], l.pts[i + 1])
     }
     if (piece.length >= 4) pieces.push(piece)
-    if (pieces.length === 1 && pieces[0].length === l.pts.length) out.push(l)
+    if (pieces.length === 1 && pieces[0].length === l.pts.length) out.push(l0)
     else pieces.forEach((p, n) => out.push({ ...l, id: n === 0 ? l.id : newId(), pts: p }))
   }
   return changed ? out : lines
+}
+
+/** Adds points every unit along the segments that pass within r of (x, y), so the eraser also cuts a long straight segment between two far points */
+function denseNear(pts: number[], x: number, y: number, r: number): number[] {
+  const out: number[] = [pts[0], pts[1]]
+  for (let i = 0; i + 3 < pts.length; i += 2) {
+    const ax = pts[i]
+    const ay = pts[i + 1]
+    const bx = pts[i + 2]
+    const by = pts[i + 3]
+    if (lineDistance([ax, ay, bx, by], x, y) < r) {
+      const n = Math.ceil(Math.hypot(bx - ax, by - ay))
+      for (let s = 1; s < n; s++) out.push(ax + ((bx - ax) * s) / n, ay + ((by - ay) * s) / n)
+    }
+    out.push(bx, by)
+  }
+  return out
 }
 
 /** Distance from a point to a line, in map units */

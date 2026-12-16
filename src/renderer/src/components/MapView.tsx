@@ -70,7 +70,7 @@ import { EDITOR_FONTS } from '../fonts'
 import { usePrefs } from '../prefs'
 
 type Family = 'move' | 'shape' | 'biomes' | 'places' | 'lines' | 'text' | 'measure'
-type ShapeTool = 'land' | 'sea' | 'raise' | 'lower' | 'ridge' | 'smooth' | 'rough' | 'erase'
+type ShapeTool = 'land' | 'sea' | 'raise' | 'lower' | 'ridge' | 'smooth' | 'rough'
 
 const FAMILIES: [Family, string, string][] = [
   ['move', tx('הזזה'), tx('גרירה מזיזה את המפה, מקום או שם. לחיצה בוחרת. גלגלת: זום')],
@@ -88,8 +88,7 @@ const SHAPE_TOOLS: [ShapeTool, string, string][] = [
   ['lower', tx('הנמכה'), tx('מורידה את הקרקע: בקעות ועמקים')],
   ['ridge', tx('רכס הרים'), tx('גרירה לאורך קו יוצרת רכס: גבוה באמצע, נמוך בקצוות')],
   ['smooth', tx('החלקה'), tx('מעגלת קו חוף משונן מדי או מיישרת שטח')],
-  ['rough', tx('חוף משונן'), tx('מוסיפה פרטים קטנים לקו החוף: לשונות, מפרצונים, איים')],
-  ['erase', tx('מחיקת קווים'), tx('מוחקת חלקים של נהרות, דרכים וגבולות, בלי לגעת ביבשה')]
+  ['rough', tx('חוף משונן'), tx('מוסיפה פרטים קטנים לקו החוף: לשונות, מפרצונים, איים')]
 ]
 export const BIOME_LABEL: Record<Biome, string> = {
   none: tx('בלי סביבה'),
@@ -195,7 +194,7 @@ export function MapView() {
   const [shapeTool, setShapeTool] = useState<ShapeTool>('land')
   const [biomeTool, setBiomeTool] = useState<Biome>('forest')
   const [pinSym, setPinSym] = useState<PinSym>('city')
-  const [lineTool, setLineTool] = useState<LineKind>('river')
+  const [lineTool, setLineTool] = useState<LineKind | 'erase'>('river')
   const [textTool, setTextTool] = useState<LabelKind>('region')
   const [size, setSize] = useState(18)
   const [strength, setStrength] = useState(0.5)
@@ -630,16 +629,17 @@ export function MapView() {
       else if (shapeTool === 'lower') rect = bump(d.heights, p.x, p.y, r, -(0.01 + 0.04 * k))
       else if (shapeTool === 'smooth') rect = smooth(d.heights, p.x, p.y, r, 0.3 + 0.6 * k)
       else if (shapeTool === 'rough') rect = roughen(d.heights, p.x, p.y, r, 0.04 + 0.12 * k, d.sea, d.seed + Math.floor(p.x * 7 + p.y))
-      else if (shapeTool === 'erase') {
-        const lines = eraseLines(d.lines, p.x, p.y, r)
-        if (lines !== d.lines) {
-          d.lines = lines
-          changed(false)
-        }
-        return
-      }
       if (rect) {
         painter.current?.heightsChanged(rect)
+        changed(false)
+      }
+      return
+    }
+    if (family === 'lines') {
+      // the line eraser: cuts any river, road, path or border under the brush
+      const lines = eraseLines(d.lines, p.x, p.y, r)
+      if (lines !== d.lines) {
+        d.lines = lines
         changed(false)
       }
       return
@@ -743,7 +743,7 @@ export function MapView() {
       endAction()
       return
     }
-    if (family === 'lines') {
+    if (family === 'lines' && lineTool !== 'erase') {
       op.current = { k: 'line', kind: lineTool, pts: [p.x, p.y] }
       return
     }
@@ -1152,7 +1152,7 @@ export function MapView() {
       </section>
     )
 
-  const brushFamily = family === 'shape' || family === 'biomes'
+  const brushFamily = family === 'shape' || family === 'biomes' || (family === 'lines' && lineTool === 'erase')
   const t = size2.current.w ? transform() : { s: 1, ox: 0, oy: 0 }
   const selPin = sel?.kind === 'pin' ? d?.pins.find((p) => p.id === sel.id) : undefined
   const selLabel = sel?.kind === 'label' ? d?.labels.find((p) => p.id === sel.id) : undefined
@@ -1471,7 +1471,15 @@ export function MapView() {
                     {label}
                   </button>
                 ))}
-                <span className="map-hint">{tx('מציירים בגרירה. אחר כך, בכלי ההזזה, אפשר לבחור קו ולגרור נקודה בו')}</span>
+                <button className="fchip" aria-pressed={lineTool === 'erase'} title={tx('מוחקת חלקים של נהרות, דרכים, שבילים וגבולות, בלי לגעת ביבשה')} onClick={() => setLineTool('erase')}>
+                  <Icon name="trash" />
+                  {tx('מחיקה')}
+                </button>
+                <span className="map-hint">
+                  {lineTool === 'erase'
+                    ? tx('מעבירים את המברשת על קו כדי למחוק את החלק הזה. כדי למחוק קו שלם בוחרים אותו בכלי ההזזה ולוחצים Delete')
+                    : tx('מציירים בגרירה. אחר כך, בכלי ההזזה, אפשר לבחור קו ולגרור נקודה בו')}
+                </span>
               </>
             )}
             {family === 'text' && (
@@ -1502,7 +1510,7 @@ export function MapView() {
                   {tx('גודל')}
                   <input type="range" min={4} max={80} value={size} onChange={(e) => setSize(+e.target.value)} />
                 </label>
-                {family === 'shape' && shapeTool !== 'erase' && (
+                {family === 'shape' && (
                   <label>
                     {tx('עוצמה')}
                     <input type="range" min={0} max={1} step={0.05} value={strength} onChange={(e) => setStrength(+e.target.value)} />

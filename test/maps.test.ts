@@ -110,9 +110,18 @@ describe('lines', () => {
     const lines = [{ id: 'a', k: 'road' as const, pts: [0, 0, 10, 0, 20, 0, 30, 0, 40, 0, 50, 0] }]
     const out = eraseLines(lines, 30, 1, 3)
     expect(out).toHaveLength(2)
-    expect(out[0].pts).toEqual([0, 0, 10, 0, 20, 0])
-    expect(out[1].pts).toEqual([40, 0, 50, 0])
+    // the cut follows the brush, not just the corners
+    expect(out[0].pts.slice(0, 6)).toEqual([0, 0, 10, 0, 20, 0])
+    expect(out[0].pts.at(-2)).toBeGreaterThan(26)
+    expect(out[0].pts.at(-2)).toBeLessThan(28)
+    expect(out[1].pts.at(-2)).toBe(50)
+    expect(out[1].pts[0]).toBeGreaterThan(32)
     expect(eraseLines(lines, 25, 50, 6)).toBe(lines)
+    // a long straight segment is cut where the brush crosses it
+    const long = eraseLines([{ id: 'b', k: 'border' as const, pts: [0, 0, 200, 0] }], 100, 0, 5)
+    expect(long).toHaveLength(2)
+    expect(long[0].pts).toEqual([0, 0].concat(long[0].pts.slice(2)))
+    expect(long[1].pts.slice(-2)).toEqual([200, 0])
   })
   it('a river stops at the sea, and one drawn from the sea is turned around', () => {
     const h = new Float32Array(GW * GH).fill(0.3)
