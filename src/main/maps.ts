@@ -57,7 +57,7 @@ async function find(bookPath: string, id: string): Promise<Entry | undefined> {
   return (await scan(bookPath)).find((e) => e.info.id === id)
 }
 
-export function loadMap(bookPath: string, id: string): Promise<{ data: MapData; heights: Uint8Array | null }> {
+export function loadMap(bookPath: string, id: string): Promise<{ data: MapData; heights: Uint8Array | null; biomes: Uint8Array | null }> {
   return serial(bookPath, async () => {
     const e = await find(bookPath, id)
     if (!e) throw new Error(tx('המפה לא נמצאה בתיקייה "{0}"', MAPS_DIR))
@@ -70,7 +70,15 @@ export function loadMap(bookPath: string, id: string): Promise<{ data: MapData; 
         heights = null
       }
     }
-    return { data: normalizeMapData(raw, e.info.name), heights }
+    let biomes: Uint8Array | null = null
+    if (typeof raw.biomes === 'string') {
+      try {
+        biomes = new Uint8Array(inflateSync(Buffer.from(raw.biomes, 'base64')))
+      } catch {
+        biomes = null
+      }
+    }
+    return { data: normalizeMapData(raw, e.info.name), heights, biomes }
   })
 }
 
@@ -83,7 +91,7 @@ function freeFile(base: string, taken: Set<string>): string {
 }
 
 /** Writes the map; the file follows the map's name when it changes */
-export function saveMap(bookPath: string, data: MapData, heights: Uint8Array): Promise<MapInfo> {
+export function saveMap(bookPath: string, data: MapData, heights: Uint8Array, biomes: Uint8Array): Promise<MapInfo> {
   return serial(bookPath, async () => {
     await fs.mkdir(dirOf(bookPath), { recursive: true })
     const all = await scan(bookPath)
@@ -96,7 +104,7 @@ export function saveMap(bookPath: string, data: MapData, heights: Uint8Array): P
       if (file && file !== next) await fs.rename(join(dirOf(bookPath), file), join(dirOf(bookPath), next)).catch(() => undefined)
       file = next
     }
-    const json = { ...mapDataJson(data), heights: deflateSync(Buffer.from(heights)).toString('base64') }
+    const json = { ...mapDataJson(data), heights: deflateSync(Buffer.from(heights)).toString('base64'), biomes: deflateSync(Buffer.from(biomes)).toString('base64') }
     const target = join(dirOf(bookPath), file)
     const tmp = target + '.tmp'
     await fs.writeFile(tmp, JSON.stringify(json), 'utf8')
@@ -152,4 +160,30 @@ export function removeMapImage(bookPath: string, file: string): Promise<void> {
 export const showMapsFolder = async (bookPath: string) => {
   await fs.mkdir(dirOf(bookPath), { recursive: true })
   await shell.openPath(dirOf(bookPath))
+}
+
+/** Round 20: the picture of a map that goes into the exported book, next to the map's file */
+export const pictureName = (mapFile: string) => `${mapFile.slice(0, -EXT.length)} - ${tx('לספר')}.jpg`
+
+export function saveMapPicture(bookPath: string, id: string, jpg: Uint8Array): Promise<void> {
+  return serial(bookPath, async () => {
+    const e = await find(bookPath, id)
+    if (!e) throw new Error(tx('המפה לא נמצאה בתיקייה "{0}"', MAPS_DIR))
+    await fs.writeFile(join(dirOf(bookPath), pictureName(e.file)), jpg)
+  })
+}
+
+/** The book's pictures of these maps, as JPEG bytes (a map without a picture or file is left out) */
+export async function readMapPictures(bookPath: string, ids: string[]): Promise<Map<string, Uint8Array>> {
+  const out = new Map<string, Uint8Array>()
+  if (!ids.length) return out
+  for (const e of await scan(bookPath)) {
+    if (!ids.includes(e.info.id)) continue
+    try {
+      out.set(e.info.id, new Uint8Array(await fs.readFile(join(dirOf(bookPath), pictureName(e.file)))))
+    } catch {
+      /* not drawn yet */
+    }
+  }
+  return out
 }

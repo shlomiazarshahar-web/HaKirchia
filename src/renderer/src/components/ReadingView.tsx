@@ -6,6 +6,7 @@
 // How: the whole book is one multi-column box whose columns are exactly the pages' text areas.
 // Columns run from right to left; the box is moved sideways to show one spread at a time.
 
+import { useMapImages } from '../mapexport'
 import { isRtl, tx } from '@shared/i18n'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Book, PMNode } from '@shared/types'
@@ -88,13 +89,16 @@ export function ReadingView({ book, startId, onPublish, onEditMatter, onExport, 
     }
   }, [book.path, layout.sceneImage, layout.sceneImageTick])
 
+  // round 20: the maps that are pages of the book
+  const mapImages = useMapImages(book)
+
   const sections = useMemo(() => {
     if (!docs) return null
     return bookSections(
-      { title: book.title, chapters: book.chapters.map((c) => ({ id: c.id, title: c.title, noExport: c.noExport, doc: docs[c.id] ?? { type: 'doc', content: [] } })), outline: book.outline, publish: book.publish, sceneImage },
+      { title: book.title, chapters: book.chapters.map((c) => ({ id: c.id, title: c.title, noExport: c.noExport, doc: docs[c.id] ?? { type: 'doc', content: [] } })), outline: book.outline, publish: book.publish, sceneImage, mapImages },
       'end'
     )
-  }, [docs, book, sceneImage])
+  }, [docs, book, sceneImage, mapImages])
 
   const setLayout = (patch: Partial<BookLayout>) => onPublish({ ...book.publish, layout: { ...layout, ...patch } })
 

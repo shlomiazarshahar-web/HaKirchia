@@ -26,6 +26,7 @@ import * as recovery from './recovery'
 import * as backup from './backup'
 import * as maps from './maps'
 import type { MapData } from '../shared/maps'
+import type { MapCheckRequest } from '../shared/mapcheck'
 import { docxBlocks } from '../shared/docx'
 import { readWordComments } from '../shared/comments'
 import { sourceKind } from '../shared/sourcefile'
@@ -282,7 +283,8 @@ function registerIpc(): void {
   // Feature 23: maps (one file per map in the book's "מפות" folder)
   ipcMain.handle('maps:list', (_e, b: string) => wrap(() => maps.listMaps(b)))
   ipcMain.handle('maps:load', (_e, b: string, id: string) => wrap(() => maps.loadMap(b, id)))
-  ipcMain.handle('maps:save', (_e, b: string, data: MapData, heights: Uint8Array) => wrap(() => maps.saveMap(b, data, heights)))
+  ipcMain.handle('maps:save', (_e, b: string, data: MapData, heights: Uint8Array, biomes: Uint8Array) => wrap(() => maps.saveMap(b, data, heights, biomes)))
+  ipcMain.handle('maps:savePicture', (_e, b: string, id: string, jpg: Uint8Array) => wrap(() => maps.saveMapPicture(b, id, jpg)))
   ipcMain.handle('maps:delete', (_e, b: string, id: string) => wrap(() => maps.deleteMap(b, id)))
   ipcMain.handle('maps:readFile', (_e, b: string, file: string) => wrap(() => maps.readMapFile(b, file)))
   ipcMain.handle('maps:removeImage', (_e, b: string, file: string) => wrap(() => maps.removeMapImage(b, file)))
@@ -364,6 +366,7 @@ function registerIpc(): void {
   ipcMain.handle('ai:cancelBatch', (_e, id: string) => wrap(() => ai.cancelBatchReview(id)))
   ipcMain.handle('ai:followUp', (e, jobId: string, req: ReviewRequest, rv: Review, chat: ChatTurn[], q: string) => wrap(() => ai.followUp(e.sender, jobId, req, rv, chat, q)))
   ipcMain.handle('ai:findingReply', (e, jobId: string, req: ReviewRequest, rv: Review, f: Finding, msg: string) => wrap(() => ai.findingReply(e.sender, jobId, req, rv, f, msg)))
+  ipcMain.handle('ai:mapCheck', (_e, jobId: string, req: MapCheckRequest) => wrap(() => ai.mapCheck(jobId, req)))
   ipcMain.handle('ai:promptIdeas', (_e, jobId: string, theme: string, count: number, avoid: string[]) => wrap(() => ai.promptIdeas(jobId, theme, count, avoid)))
   ipcMain.handle('ai:cancel', (_e, jobId: string) => ai.cancel(jobId))
   // Hebrew writing tools (round 10): synonyms from Claude, automatic niqqud from Dicta (or Claude)

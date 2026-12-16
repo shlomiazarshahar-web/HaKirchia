@@ -7,7 +7,7 @@ import { tx } from './i18n'
 /** The editor's and Word's default font (same as DEFAULT_FONT in docx.ts) */
 const DEFAULT_FONT = 'Frank Ruhl Libre'
 
-export type MatterKind = 'title' | 'copyright' | 'dedication' | 'motto' | 'toc' | 'thanks' | 'about' | 'other'
+export type MatterKind = 'title' | 'copyright' | 'dedication' | 'motto' | 'toc' | 'thanks' | 'about' | 'map' | 'other'
 
 /** A front or back page (feature 36) */
 export interface MatterPage {
@@ -17,8 +17,10 @@ export interface MatterPage {
   where: 'front' | 'back'
   /** Heading shown on the page (the title page and the dedication usually have none) */
   heading: string
-  /** The page's text; each line is a paragraph */
+  /** The page's text; each line is a paragraph (a map page: the caption under the map) */
   text: string
+  /** Round 20: the map on a map page (its id in the book's maps folder) */
+  mapId?: string
 }
 
 export interface MatterKindInfo {
@@ -39,6 +41,7 @@ export const MATTER_KINDS: Record<MatterKind, MatterKindInfo> = {
   toc: { label: tx('תוכן העניינים'), hint: tx('נבנה לבד מהחלקים והפרקים'), where: 'front', heading: tx('תוכן העניינים'), centered: false },
   thanks: { label: tx('תודות'), hint: tx('תודות בסוף הספר'), where: 'back', heading: tx('תודות'), centered: false },
   about: { label: tx('על הכותב'), hint: tx('כמה מילים על הכותב'), where: 'back', heading: tx('על הכותב'), centered: false },
+  map: { label: tx('מפה'), hint: tx('מפה מלשונית המפות, על עמוד שלם'), where: 'front', heading: '', centered: true },
   other: { label: tx('עמוד אחר'), hint: tx('כל עמוד אחר, עם כותרת לבחירתכם'), where: 'front', heading: '', centered: false }
 }
 

@@ -7,6 +7,7 @@ import { join } from 'path'
 import Anthropic from '@anthropic-ai/sdk'
 import type { BetaMessage, BetaMessageParam, BetaTextBlockParam } from '@anthropic-ai/sdk/resources/beta/messages/messages'
 import { getSettings } from './settings'
+import { MAP_CHECK_SCHEMA, mapCheckMessage, mapCheckSystem, type MapCheckRequest } from '../shared/mapcheck'
 import { changesNote, costOf, modelOf, findingThreadMessages, normalizeAi, ANSWER_SCHEMA, parseReply, REPLY_FIELDS, promptIdeasMessage, reviewAsText, reviewMessage, systemPrompt, type AiSettings, type ChatTurn, type Finding, type Review, type ReviewRequest, type Usage } from '../shared/review'
 
 const keyFile = () => join(app.getPath('userData'), 'claude-key.bin')
@@ -292,4 +293,19 @@ export async function promptIdeas(jobId: string, theme: string, count: number, a
     .map((l) => l.replace(/^\s*(?:\d+[.)]|[-*•])\s*/, '').trim())
     .filter((l) => l.length > 3)
   return { prompts, usage: r.usage }
+}
+
+/** Round 20: Claude compares a map with the book's text (the writer's model, ordinary depth) */
+export async function mapCheck(jobId: string, req: MapCheckRequest): Promise<{ json: string; usage: Usage }> {
+  const s = aiSettings()
+  const body: Body = {
+    model: s.model,
+    max_tokens: 32000,
+    system: mapCheckSystem(),
+    thinking: { type: 'adaptive' },
+    output_config: { effort: 'medium', format: { type: 'json_schema', schema: MAP_CHECK_SCHEMA as unknown as Record<string, unknown> } },
+    messages: [{ role: 'user', content: mapCheckMessage(req) }]
+  }
+  const r = await streamOnce(body, jobId, () => undefined)
+  return { json: r.text, usage: r.usage }
 }

@@ -4,6 +4,8 @@
 // be a background page of the book. Pure functions only: the drawing is in the window
 // (renderer/mapdraw.ts) and the files in the main process (main/maps.ts).
 
+import { matchAll, type ChapterText } from './background'
+
 export const MAPS_DIR = 'מפות'
 /** The map in map units (the drawing scales it to the window) */
 export const MAP_W = 1000
@@ -16,10 +18,19 @@ export const CELL = MAP_W / GW
 export type MapStyle = 'parchment' | 'color' | 'ink'
 export const MAP_STYLES: MapStyle[] = ['parchment', 'color', 'ink']
 
-export type LayerId = 'relief' | 'image' | 'features' | 'rivers' | 'roads' | 'borders' | 'labels' | 'pins'
-export const LAYER_IDS: LayerId[] = ['relief', 'image', 'features', 'rivers', 'roads', 'borders', 'labels', 'pins']
+export type LayerId = 'relief' | 'image' | 'biomes' | 'features' | 'rivers' | 'roads' | 'borders' | 'journeys' | 'labels' | 'pins' | 'scale'
+export const LAYER_IDS: LayerId[] = ['relief', 'image', 'biomes', 'features', 'rivers', 'roads', 'borders', 'journeys', 'labels', 'pins', 'scale']
 
-/** Symbols scattered by the stamp brushes (mountains come from the heights themselves) */
+/**
+ * Round 20: environments (biomes). Each cell of the grid has one; the land takes its colour and its
+ * symbols are scattered by the app. Mountains and hills come from the height, in any environment.
+ * The number stored in the grid is the index in BIOMES ('none' = plain land, no symbols).
+ */
+export type Biome = 'none' | 'grass' | 'forest' | 'pine' | 'jungle' | 'steppe' | 'desert' | 'snow' | 'swamp'
+export const BIOMES: Biome[] = ['none', 'grass', 'forest', 'pine', 'jungle', 'steppe', 'desert', 'snow', 'swamp']
+export const biomeCode = (b: Biome): number => BIOMES.indexOf(b)
+
+/** Round 19's symbols, painted one by one; read from older files and turned into environments */
 export type StampKind = 'tree' | 'pine' | 'hill' | 'swamp' | 'dune'
 export const STAMP_KINDS: StampKind[] = ['tree', 'pine', 'hill', 'swamp', 'dune']
 export interface Stamp {
@@ -78,6 +89,40 @@ export interface MapBackground {
   opacity: number
 }
 
+/** How fast the characters travel, in km a day */
+export type TravelMode = 'foot' | 'horse' | 'ship'
+export const TRAVEL_MODES: TravelMode[] = ['foot', 'horse', 'ship']
+export const DEFAULT_SPEEDS: Record<TravelMode, number> = { foot: 25, horse: 45, ship: 120 }
+
+export interface MapScale {
+  /** How wide the whole map is, in km */
+  km: number
+  /** Shown in km or in miles */
+  unit: 'km' | 'mi'
+  speeds: Record<TravelMode, number>
+}
+export const DEFAULT_SCALE: MapScale = { km: 600, unit: 'km', speeds: { ...DEFAULT_SPEEDS } }
+
+/** A stop on a journey: a place on the map, and the chapter the character gets there in */
+export interface JourneyStop {
+  pinId: string
+  chapterId?: string
+}
+
+/** Round 20: the way a character goes, from place to place, chapter by chapter */
+export interface Journey {
+  id: string
+  /** The character's page; its name is the journey's name */
+  characterId?: string
+  /** The name when there is no page */
+  name?: string
+  /** Index in the journey colours */
+  color: number
+  mode: TravelMode
+  stops: JourneyStop[]
+}
+export const JOURNEY_COLORS = 6
+
 export interface MapDoc {
   id: string
   name: string
@@ -88,11 +133,38 @@ export interface MapDoc {
   layers: Record<LayerId, boolean>
   /** GW × GH, 0…1 */
   heights: Float32Array
-  stamps: Stamp[]
+  /** GW × GH, index in BIOMES */
+  biomes: Uint8Array
+  /** How many environment symbols, 0…1 */
+  density: number
   lines: MapLine[]
   pins: MapPin[]
   labels: MapLabel[]
+  journeys: Journey[]
+  scale: MapScale
   bg?: MapBackground
+  /** The last check against the book's text (Claude) */
+  check?: MapCheckResult
+}
+
+/** Round 20: what Claude found when comparing the map with the text */
+export interface MapFinding {
+  /** The place (or journey) it is about */
+  place: string
+  chapterId?: string
+  /** Exact words from the chapter, to jump to */
+  quote: string
+  problem: string
+  suggestion: string
+  /** Which side should probably change */
+  fix: 'map' | 'text' | 'either'
+}
+export interface MapCheckResult {
+  at: number
+  summary: string
+  findings: MapFinding[]
+  /** Dollars */
+  cost: number
 }
 
 /** A map as listed (the files are read whole only when opened) */
@@ -101,7 +173,7 @@ export interface MapInfo {
   name: string
 }
 
-export const DEFAULT_LAYERS: Record<LayerId, boolean> = { relief: true, image: true, features: true, rivers: true, roads: true, borders: true, labels: true, pins: true }
+export const DEFAULT_LAYERS: Record<LayerId, boolean> = { relief: true, image: true, biomes: true, features: true, rivers: true, roads: true, borders: true, journeys: true, labels: true, pins: true, scale: true }
 
 // ---------------------------------------------------------------------------
 // Noise (the same seed gives the same world on every computer)
@@ -281,26 +353,112 @@ export function blankHeights(): Float32Array {
 // What a new world starts with: forests, hills and rivers (all editable afterwards)
 // ---------------------------------------------------------------------------
 
-export function generateStamps(h: Float32Array, sea: number, seed: number): Stamp[] {
-  const out: Stamp[] = []
-  for (let y = 8; y < MAP_H; y += 10)
-    for (let x = 8; x < MAP_W; x += 9) {
-      const jx = x + (hash2(x, y, seed + 21) - 0.5) * 7
-      const jy = y + (hash2(x, y, seed + 22) - 0.5) * 7
-      const v = heightAt(h, jx, jy)
-      const land = (v - sea) / (1 - sea)
-      if (land < 0.04 || land > 0.55) continue
-      if (fbm(jx / 56, jy / 56, seed + 500) <= 0.56) continue
-      const s = 0.8 + hash2(x, y, seed + 23) * 0.4
-      out.push({ k: land > 0.3 ? 'pine' : 'tree', x: r1(jx), y: r1(jy), s: r2(s) })
+/** A world's environments: cold in the north, hot in the south, wet and dry by seeded noise */
+export function generateBiomes(h: Float32Array, sea: number, seed: number): Uint8Array {
+  const out = new Uint8Array(GW * GH)
+  const temp = new Float32Array(GW * GH)
+  const wet = new Float32Array(GW * GH)
+  const land: number[] = []
+  for (let y = 0; y < GH; y++)
+    for (let x = 0; x < GW; x++) {
+      const i = y * GW + x
+      const up = (h[i] - sea) / (1 - sea)
+      temp[i] = y / GH + (fbm(x / 90, y / 90, seed + 211, 3) - 0.5) * 0.55 - Math.max(0, up) * 0.35
+      wet[i] = fbm(x / 55, y / 55, seed + 307, 4)
+      if (h[i] >= sea) land.push(i)
     }
-  for (let y = 12; y < MAP_H; y += 19)
-    for (let x = 12; x < MAP_W; x += 23) {
-      const jx = x + (hash2(x, y, seed + 41) - 0.5) * 12
-      const jy = y + (hash2(x, y, seed + 42) - 0.5) * 10
-      const land = (heightAt(h, jx, jy) - sea) / (1 - sea)
-      if (land < 0.38 || land > 0.56 || hash2(x, y, seed + 43) < 0.55) continue
-      out.push({ k: 'hill', x: r1(jx), y: r1(jy), s: r2(0.8 + hash2(x, y, seed + 44) * 0.4) })
+  if (!land.length) return out
+  // by rank among the land cells, so every world has some of everything
+  const rank = (v: Float32Array) => {
+    const smp = land.filter((_, n) => n % 5 === 0).map((i) => v[i])
+    smp.sort((p, q) => p - q)
+    return (x: number) => {
+      let lo = 0
+      let hi = smp.length
+      while (lo < hi) {
+        const m = (lo + hi) >> 1
+        if (smp[m] < x) lo = m + 1
+        else hi = m
+      }
+      return lo / smp.length
+    }
+  }
+  const tr = rank(temp)
+  const wr = rank(wet)
+  const C = (b: Biome) => BIOMES.indexOf(b)
+  for (const i of land) {
+    const t = tr(temp[i])
+    const w = wr(wet[i])
+    const up = (h[i] - sea) / (1 - sea)
+    let b: Biome
+    if (t < 0.12) b = 'snow'
+    else if (t < 0.33) b = w > 0.45 ? 'pine' : 'grass'
+    else if (t < 0.72) b = w > 0.8 && up < 0.12 ? 'swamp' : w > 0.52 ? 'forest' : w > 0.25 ? 'grass' : 'steppe'
+    else b = w > 0.68 ? 'jungle' : w > 0.42 ? 'steppe' : 'desert'
+    out[i] = C(b)
+  }
+  return out
+}
+
+/** The cells a brush paints get the environment; the edge is uneven, like a drawn border */
+export function paintBiome(b: Uint8Array, x: number, y: number, radius: number, code: number, seed = 0): Rect {
+  const gx = x / CELL
+  const gy = y / CELL
+  const rad = Math.max(1, radius / CELL)
+  const r = cellRect(gx, gy, rad)
+  for (let j = r.y0; j <= r.y1; j++)
+    for (let i = r.x0; i <= r.x1; i++) {
+      const d = Math.hypot(i - gx, j - gy) / rad
+      if (d < 1 - 0.35 * fbm(i / 4, j / 4, seed + 901, 2)) b[j * GW + i] = code
+    }
+  return r
+}
+
+export function biomeAt(b: Uint8Array, x: number, y: number): Biome {
+  const i = Math.min(GW - 1, Math.max(0, Math.floor(x / CELL)))
+  const j = Math.min(GH - 1, Math.max(0, Math.floor(y / CELL)))
+  return BIOMES[b[j * GW + i]] ?? 'none'
+}
+
+/** Round 19's stamps become environments painted around them (hills now come from the height) */
+export function biomesFromStamps(stamps: Stamp[]): Uint8Array {
+  const out = new Uint8Array(GW * GH)
+  const to: Partial<Record<StampKind, Biome>> = { tree: 'forest', pine: 'pine', swamp: 'swamp', dune: 'desert' }
+  for (const s of stamps) {
+    const k = to[s.k]
+    if (k) paintBiome(out, s.x, s.y, 7, BIOMES.indexOf(k))
+  }
+  return out
+}
+
+/** How far apart the symbols of each environment are, in map units (at density 0.5) */
+const BIOME_GAP: Record<Biome, number> = { none: 0, grass: 15, forest: 6.5, pine: 6.5, jungle: 7, steppe: 17, desert: 19, snow: 21, swamp: 11 }
+
+export interface BiomeSymbol {
+  k: Biome
+  x: number
+  y: number
+  s: number
+}
+
+/** The symbols the environments scatter (they follow every change of the land and of the painting) */
+export function biomeSymbols(b: Uint8Array, h: Float32Array, sea: number, density: number): BiomeSymbol[] {
+  const out: BiomeSymbol[] = []
+  const step = 6
+  const dens = 0.25 + Math.max(0, Math.min(1, density)) * 1.5
+  const mount = sea + (1 - sea) * 0.6
+  for (let y = 8; y < MAP_H - 6; y += step * 0.9)
+    for (let x = 8; x < MAP_W - 6; x += step) {
+      const row = Math.round(y / (step * 0.9))
+      const jx = x + (row % 2) * step * 0.5 + (hash2(x, y, 61) - 0.5) * step * 0.8
+      const jy = y + (hash2(x, y, 62) - 0.5) * step * 0.7
+      const k = biomeAt(b, jx, jy)
+      if (k === 'none') continue
+      const gap = BIOME_GAP[k]
+      if (hash2(x, y, 63) > Math.min(1, ((step * step) / (gap * gap)) * dens)) continue
+      const v = heightAt(h, jx, jy)
+      if (v < sea + 0.006 || v > mount - 0.01) continue
+      out.push({ k, x: jx, y: jy, s: 0.8 + hash2(x, y, 64) * 0.4 })
     }
   return out
 }
@@ -362,6 +520,20 @@ export function generateRivers(h: Float32Array, sea: number, seed: number, max =
   return out
 }
 
+/** Hills where the land is fairly high, below the mountains (they follow every change of the heights) */
+export function hillsOf(h: Float32Array, sea: number): { x: number; y: number; s: number }[] {
+  const out: { x: number; y: number; s: number }[] = []
+  for (let y = 12; y < MAP_H; y += 19)
+    for (let x = 12; x < MAP_W; x += 23) {
+      const jx = x + (hash2(x, y, 41) - 0.5) * 12
+      const jy = y + (hash2(x, y, 42) - 0.5) * 10
+      const land = (heightAt(h, jx, jy) - sea) / (1 - sea)
+      if (land < 0.4 || land > 0.57 || hash2(x, y, 43) < 0.5) continue
+      out.push({ x: jx, y: jy, s: 0.8 + hash2(x, y, 44) * 0.4 })
+    }
+  return out
+}
+
 /** Mountain symbols drawn where the land is high (they follow every change of the heights) */
 export function mountainsOf(h: Float32Array, sea: number): { x: number; y: number; sz: number }[] {
   const out: { x: number; y: number; sz: number }[] = []
@@ -377,7 +549,6 @@ export function mountainsOf(h: Float32Array, sea: number): { x: number; y: numbe
 }
 
 export const r1 = (n: number) => Math.round(n * 10) / 10
-const r2 = (n: number) => Math.round(n * 100) / 100
 
 /** Drops points that add nothing to a drawn line (Ramer–Douglas–Peucker), flat x,y list */
 export function simplify(pts: number[], tol: number): number[] {
@@ -412,15 +583,30 @@ export function simplify(pts: number[], tol: number): number[] {
   return out
 }
 
-/** A new world on a map: heights, forests, hills and rivers. Places, names, roads and borders stay */
+/** A new world on a map: heights, environments and rivers. Places, names, roads, borders and journeys stay */
 export function newWorld(doc: MapDoc, seed: number): MapDoc {
   const heights = generateHeights(seed)
   const keep = doc.lines.filter((l) => l.k !== 'river')
-  return { ...doc, seed, heights, stamps: generateStamps(heights, doc.sea, seed), lines: [...generateRivers(heights, doc.sea, seed), ...keep] }
+  return { ...doc, seed, heights, biomes: generateBiomes(heights, doc.sea, seed), lines: [...generateRivers(heights, doc.sea, seed), ...keep] }
 }
 
 export function emptyMap(id: string, name: string, seed: number): MapDoc {
-  const base: MapDoc = { id, name, seed, sea: 0.5, style: 'parchment', layers: { ...DEFAULT_LAYERS }, heights: blankHeights(), stamps: [], lines: [], pins: [], labels: [] }
+  const base: MapDoc = {
+    id,
+    name,
+    seed,
+    sea: 0.5,
+    style: 'parchment',
+    layers: { ...DEFAULT_LAYERS },
+    heights: blankHeights(),
+    biomes: new Uint8Array(GW * GH),
+    density: 0.5,
+    lines: [],
+    pins: [],
+    labels: [],
+    journeys: [],
+    scale: { ...DEFAULT_SCALE, speeds: { ...DEFAULT_SPEEDS } }
+  }
   return newWorld(base, seed)
 }
 
@@ -494,7 +680,8 @@ export function contour(h: Float32Array, level: number, out: number[] = []): num
 export function eraseLines(lines: MapLine[], x: number, y: number, r: number): MapLine[] {
   const out: MapLine[] = []
   let changed = false
-  for (const l of lines) {
+  for (const l0 of lines) {
+    const l = { ...l0, pts: denseNear(l0.pts, x, y, r) }
     let piece: number[] = []
     const pieces: number[][] = []
     for (let i = 0; i < l.pts.length; i += 2) {
@@ -505,10 +692,27 @@ export function eraseLines(lines: MapLine[], x: number, y: number, r: number): M
       } else piece.push(l.pts[i], l.pts[i + 1])
     }
     if (piece.length >= 4) pieces.push(piece)
-    if (pieces.length === 1 && pieces[0].length === l.pts.length) out.push(l)
+    if (pieces.length === 1 && pieces[0].length === l.pts.length) out.push(l0)
     else pieces.forEach((p, n) => out.push({ ...l, id: n === 0 ? l.id : newId(), pts: p }))
   }
   return changed ? out : lines
+}
+
+/** Adds points every unit along the segments that pass within r of (x, y), so the eraser also cuts a long straight segment between two far points */
+function denseNear(pts: number[], x: number, y: number, r: number): number[] {
+  const out: number[] = [pts[0], pts[1]]
+  for (let i = 0; i + 3 < pts.length; i += 2) {
+    const ax = pts[i]
+    const ay = pts[i + 1]
+    const bx = pts[i + 2]
+    const by = pts[i + 3]
+    if (lineDistance([ax, ay, bx, by], x, y) < r) {
+      const n = Math.ceil(Math.hypot(bx - ax, by - ay))
+      for (let s = 1; s < n; s++) out.push(ax + ((bx - ax) * s) / n, ay + ((by - ay) * s) / n)
+    }
+    out.push(bx, by)
+  }
+  return out
 }
 
 /** Distance from a point to a line, in map units */
@@ -624,11 +828,12 @@ export function bytesToHeights(b: Uint8Array): Float32Array {
   return h
 }
 
-/** What the file holds besides the heights */
-export type MapData = Omit<MapDoc, 'heights'>
+/** What the file holds besides the heights and the environments (round 19 files: stamps instead) */
+export type MapData = Omit<MapDoc, 'heights' | 'biomes'> & { legacyStamps?: Stamp[] }
 
 const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
 const str = (v: unknown) => (typeof v === 'string' ? v : undefined)
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 
 /** Reads a map file's JSON leniently (an older or hand-edited file still opens) */
 export function normalizeMapData(raw: Record<string, unknown>, fallbackName: string): MapData {
@@ -652,6 +857,42 @@ export function normalizeMapData(raw: Record<string, unknown>, fallbackName: str
       ? [{ id: str(l.id) ?? newId(), k: LABEL_KINDS.includes(l.k as LabelKind) ? (l.k as LabelKind) : 'region', text: l.text, x: num(l.x, 500), y: num(l.y, 320), size: num(l.size, 20), arc: num(l.arc, 0), angle: num(l.angle, 0), font: str(l.font) }]
       : []
   )
+  const pinIds = new Set(pins.map((p) => p.id))
+  const journeys: Journey[] = arr(raw.journeys).flatMap((j: Record<string, unknown>) =>
+    j && typeof j === 'object'
+      ? [
+          {
+            id: str(j.id) ?? newId(),
+            characterId: str(j.characterId),
+            name: str(j.name),
+            color: Math.round(clamp(num(j.color, 0), 0, JOURNEY_COLORS - 1)),
+            mode: TRAVEL_MODES.includes(j.mode as TravelMode) ? (j.mode as TravelMode) : 'foot',
+            stops: arr(j.stops).flatMap((st: Record<string, unknown>) => (st && typeof st.pinId === 'string' && pinIds.has(st.pinId) ? [{ pinId: st.pinId, chapterId: str(st.chapterId) }] : []))
+          }
+        ]
+      : []
+  )
+  const sc = (raw.scale ?? {}) as Record<string, unknown>
+  const sp = (sc.speeds ?? {}) as Record<string, unknown>
+  const scale: MapScale = {
+    km: clamp(num(sc.km, DEFAULT_SCALE.km), 1, 100000),
+    unit: sc.unit === 'mi' ? 'mi' : 'km',
+    speeds: { foot: clamp(num(sp.foot, DEFAULT_SPEEDS.foot), 1, 2000), horse: clamp(num(sp.horse, DEFAULT_SPEEDS.horse), 1, 2000), ship: clamp(num(sp.ship, DEFAULT_SPEEDS.ship), 1, 2000) }
+  }
+  const ck = raw.check as Record<string, unknown> | undefined
+  const check: MapCheckResult | undefined =
+    ck && typeof ck === 'object'
+      ? {
+          at: num(ck.at, 0),
+          summary: str(ck.summary) ?? '',
+          cost: num(ck.cost, 0),
+          findings: arr(ck.findings).flatMap((f: Record<string, unknown>) =>
+            f && typeof f.problem === 'string'
+              ? [{ place: str(f.place) ?? '', chapterId: str(f.chapterId), quote: str(f.quote) ?? '', problem: f.problem, suggestion: str(f.suggestion) ?? '', fix: f.fix === 'map' || f.fix === 'text' ? f.fix : 'either' }]
+              : []
+          )
+        }
+      : undefined
   const bgRaw = raw.bg as Record<string, unknown> | undefined
   return {
     id: str(raw.id) ?? newId(),
@@ -660,29 +901,225 @@ export function normalizeMapData(raw: Record<string, unknown>, fallbackName: str
     sea: Math.max(0.2, Math.min(0.8, num(raw.sea, 0.5))),
     style: MAP_STYLES.includes(raw.style as MapStyle) ? (raw.style as MapStyle) : 'parchment',
     layers,
-    stamps,
+    density: clamp(num(raw.density, 0.5), 0, 1),
     lines,
     pins,
     labels,
-    bg: bgRaw && typeof bgRaw.file === 'string' ? { file: bgRaw.file, opacity: Math.max(0, Math.min(1, num(bgRaw.opacity, 0.7))) } : undefined
+    journeys,
+    scale,
+    bg: bgRaw && typeof bgRaw.file === 'string' ? { file: bgRaw.file, opacity: Math.max(0, Math.min(1, num(bgRaw.opacity, 0.7))) } : undefined,
+    ...(check ? { check } : {}),
+    ...(stamps.length ? { legacyStamps: stamps } : {})
   }
 }
 
-/** The JSON written to the file (without the heights) */
+/** The JSON written to the file (without the heights and the environments) */
 export function mapDataJson(d: MapData): Record<string, unknown> {
   return {
     format: 'hakirchia-map',
-    v: 1,
+    v: 2,
     id: d.id,
     name: d.name,
     seed: d.seed,
     sea: d.sea,
     style: d.style,
     layers: d.layers,
-    stamps: d.stamps.map((s) => [s.k, r1(s.x), r1(s.y), r2(s.s)]),
+    density: d.density,
     lines: d.lines.map((l) => ({ id: l.id, k: l.k, pts: l.pts.map(r1) })),
     pins: d.pins.map((p) => ({ id: p.id, x: r1(p.x), y: r1(p.y), sym: p.sym, materialId: p.materialId, name: p.name })),
     labels: d.labels,
-    bg: d.bg
+    journeys: d.journeys,
+    scale: d.scale,
+    bg: d.bg,
+    check: d.check
   }
+}
+
+// ---------------------------------------------------------------------------
+// Round 20: distances, journeys and the map by chapter
+// ---------------------------------------------------------------------------
+
+export const KM_PER_MILE = 1.609344
+
+/** Map units → km */
+export const unitsToKm = (units: number, scale: Pick<MapScale, 'km'>): number => (units * scale.km) / MAP_W
+
+/** A distance in the map's own unit (km or miles), rounded sensibly */
+export function shownDistance(km: number, scale: Pick<MapScale, 'unit'>): number {
+  const v = scale.unit === 'mi' ? km / KM_PER_MILE : km
+  return v < 10 ? Math.round(v * 10) / 10 : Math.round(v)
+}
+
+/** Days on the way, rounded to half a day (at least half) */
+export function travelDays(km: number, speed: number): number {
+  return Math.max(0.5, Math.round((km / Math.max(1, speed)) * 2) / 2)
+}
+
+export function pathLength(pts: number[]): number {
+  let n = 0
+  for (let i = 0; i + 3 < pts.length; i += 2) n += Math.hypot(pts[i + 2] - pts[i], pts[i + 3] - pts[i + 1])
+  return n
+}
+
+/** A round length for the scale bar: 1, 2 or 5 times a power of ten, about a fifth of the map */
+export function scaleBarLength(scale: Pick<MapScale, 'km' | 'unit'>): { value: number; units: number } {
+  const perUnit = (scale.km / MAP_W) / (scale.unit === 'mi' ? KM_PER_MILE : 1)
+  const want = 180 * perUnit
+  const p = Math.pow(10, Math.floor(Math.log10(want)))
+  const value = [1, 2, 5, 10].map((m) => m * p).reduce((best, v) => (Math.abs(v - want) < Math.abs(best - want) ? v : best), p)
+  return { value, units: value / perUnit }
+}
+
+export interface JourneyLeg {
+  from: MapPin
+  to: MapPin
+  /** The way between them: a road or path drawn between the two places, or a straight line */
+  pts: number[]
+  /** Map units */
+  len: number
+  chapterId?: string
+}
+
+/** The legs of a journey. A road or path that ends at both places is followed */
+export function journeyLegs(j: Journey, pins: MapPin[], lines: MapLine[]): JourneyLeg[] {
+  const byId = new Map(pins.map((p) => [p.id, p]))
+  const out: JourneyLeg[] = []
+  for (let i = 1; i < j.stops.length; i++) {
+    const a = byId.get(j.stops[i - 1].pinId)
+    const b = byId.get(j.stops[i].pinId)
+    if (!a || !b || a === b) continue
+    const near = (x: number, y: number, p: MapPin) => Math.hypot(x - p.x, y - p.y) < 3
+    let pts = [a.x, a.y, b.x, b.y]
+    for (const l of lines) {
+      if (l.k !== 'road' && l.k !== 'path') continue
+      const n = l.pts.length
+      if (near(l.pts[0], l.pts[1], a) && near(l.pts[n - 2], l.pts[n - 1], b)) {
+        pts = l.pts.slice()
+        break
+      }
+      if (near(l.pts[0], l.pts[1], b) && near(l.pts[n - 2], l.pts[n - 1], a)) {
+        pts = []
+        for (let k = n - 2; k >= 0; k -= 2) pts.push(l.pts[k], l.pts[k + 1])
+        break
+      }
+    }
+    out.push({ from: a, to: b, pts, len: pathLength(pts), chapterId: j.stops[i].chapterId })
+  }
+  return out
+}
+
+/** The stops reached by a chapter (index in book order); stops without a chapter always count */
+export function stopsUpTo(j: Journey, chapterIndex: Map<string, number>, upTo: number | null): JourneyStop[] {
+  if (upTo === null) return j.stops
+  const out: JourneyStop[] = []
+  for (const st of j.stops) {
+    const at = st.chapterId ? chapterIndex.get(st.chapterId) : undefined
+    if (at !== undefined && at > upTo) break
+    out.push(st)
+  }
+  return out
+}
+
+/** For each place with names: the first chapter (index in book order) its name appears in */
+export function firstChapters(places: { id: string; names: string[] }[], chapters: ChapterText[]): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const p of places) {
+    const names = p.names.map((n) => n.trim()).filter(Boolean)
+    if (!names.length) continue
+    const at = chapters.findIndex((c) => c.paras.some((t) => matchAll(t, names).length > 0))
+    if (at >= 0) out.set(p.id, at)
+  }
+  return out
+}
+
+/**
+ * A character's journey as the text tells it: in each chapter the character appears in, the place
+ * named most often near the character's name (two paragraphs either way). Consecutive repeats are one stop.
+ */
+export function suggestStops(character: string[], places: { pinId: string; names: string[] }[], chapters: ChapterText[]): JourneyStop[] {
+  const who = character.map((n) => n.trim()).filter(Boolean)
+  const where = places.map((p) => ({ ...p, names: p.names.map((n) => n.trim()).filter(Boolean) })).filter((p) => p.names.length)
+  if (!who.length || !where.length) return []
+  const out: JourneyStop[] = []
+  for (const ch of chapters) {
+    const near = new Set<number>()
+    ch.paras.forEach((t, i) => {
+      if (matchAll(t, who).length) for (let k = i - 2; k <= i + 2; k++) if (k >= 0 && k < ch.paras.length) near.add(k)
+    })
+    if (!near.size) continue
+    let best: { pinId: string; n: number; first: number } | null = null
+    for (const p of where) {
+      let n = 0
+      let first = Infinity
+      for (const i of near) {
+        const m = matchAll(ch.paras[i], p.names).length
+        if (m) {
+          n += m
+          first = Math.min(first, i)
+        }
+      }
+      // on a tie, the place the character was not at before (they moved), then the one named first
+      const prev = out[out.length - 1]?.pinId
+      const better = (b: { pinId: string; n: number; first: number }) => {
+        if (n !== b.n) return n > b.n
+        if ((b.pinId === prev) !== (p.pinId === prev)) return b.pinId === prev
+        return first < b.first
+      }
+      if (n && (!best || better(best))) best = { pinId: p.pinId, n, first }
+    }
+    if (best && out[out.length - 1]?.pinId !== best.pinId) out.push({ pinId: best.pinId, chapterId: ch.id })
+  }
+  return out
+}
+
+/** The compass direction from one point to another, as one of 8 (north is up) */
+export function direction(ax: number, ay: number, bx: number, by: number): 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW' {
+  const a = Math.atan2(-(by - ay), bx - ax) // 0 = east, counter-clockwise
+  const k = Math.round(a / (Math.PI / 4))
+  return (['E', 'NE', 'N', 'NW', 'W', 'SW', 'S', 'SE'] as const)[((k % 8) + 8) % 8]
+}
+
+/** A map as read from its file: round 19 files have stamps instead of environments */
+export function mapDocFrom(data: MapData, heights: Uint8Array | null, biomes: Uint8Array | null): MapDoc {
+  const { legacyStamps, ...rest } = data
+  const h = heights ? bytesToHeights(heights) : generateHeights(data.seed)
+  let b: Uint8Array
+  if (biomes && biomes.length === GW * GH) b = new Uint8Array(biomes)
+  else if (legacyStamps?.length) b = biomesFromStamps(legacyStamps)
+  else b = new Uint8Array(GW * GH)
+  return { ...rest, heights: h, biomes: b }
+}
+
+/**
+ * Where rivers and roads run (round 20, from שלומי's test): a grid of cells, 1 where a line passes
+ * within `r` map units. Trees, hills and mountains are not drawn there, so the line crosses the land.
+ */
+export function lineClearance(lines: { pts: number[]; r: number }[]): Uint8Array {
+  const out = new Uint8Array(GW * GH)
+  for (const { pts, r } of lines) {
+    const rc = r / CELL
+    for (let i = 0; i + 3 < pts.length; i += 2) {
+      const ax = pts[i]
+      const ay = pts[i + 1]
+      const len = Math.hypot(pts[i + 2] - ax, pts[i + 3] - ay)
+      const steps = Math.max(1, Math.ceil(len))
+      for (let s = 0; s <= steps; s++) {
+        const gx = (ax + ((pts[i + 2] - ax) * s) / steps) / CELL
+        const gy = (ay + ((pts[i + 3] - ay) * s) / steps) / CELL
+        for (let j = Math.max(0, Math.floor(gy - rc)); j <= Math.min(GH - 1, Math.ceil(gy + rc)); j++)
+          for (let k = Math.max(0, Math.floor(gx - rc)); k <= Math.min(GW - 1, Math.ceil(gx + rc)); k++) if (Math.hypot(k + 0.5 - gx, j + 0.5 - gy) <= rc) out[j * GW + k] = 1
+      }
+    }
+  }
+  return out
+}
+
+/** Is any of the points on a cleared cell? */
+export function onClearance(mask: Uint8Array, pts: [number, number][]): boolean {
+  for (const [x, y] of pts) {
+    const k = Math.floor(x / CELL)
+    const j = Math.floor(y / CELL)
+    if (k >= 0 && j >= 0 && k < GW && j < GH && mask[j * GW + k]) return true
+  }
+  return false
 }
