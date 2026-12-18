@@ -3,7 +3,7 @@ import { writeFileSync, mkdtempSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { execFileSync } from 'child_process'
-import { docToDocx, docxToDoc, isOurFile, countWords, guessDir, isIndented } from '../src/shared/docx'
+import { docToDocx, docxToDoc, isOurFile, countWords, guessDir, mainDir, isIndented } from '../src/shared/docx'
 import type { PMNode } from '../src/shared/types'
 
 const sample: PMNode = {
@@ -119,5 +119,17 @@ describe('helpers', () => {
     expect(countWords('שלום לך, עולם — 3 פעמים')).toBe(5)
     expect(guessDir('  "Hello" שלום')).toBe('ltr')
     expect(guessDir('123 שלום')).toBe('rtl')
+  })
+})
+
+describe('mainDir', () => {
+  it('keeps a Hebrew comment that starts in English right-to-left', () => {
+    expect(mainDir('gambit כאן פירושו תרגיל או תכסיס (blind bag), ולא "מהלך פתיחה".', 'ltr')).toBe('rtl')
+  })
+  it('is left-to-right for an English comment with a Hebrew word', () => {
+    expect(mainDir('The word שק here means a blind bag, not an opening move.', 'rtl')).toBe('ltr')
+  })
+  it('falls back when there are no letters', () => {
+    expect(mainDir('— 123 —', 'rtl')).toBe('rtl')
   })
 })

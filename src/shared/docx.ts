@@ -39,6 +39,22 @@ export function guessDir(text: string): Dir | null {
   return null
 }
 
+/**
+ * Direction of a mixed text by which script has more letters, so a Hebrew
+ * comment that happens to start with an English word stays right-to-left.
+ * With no letters at all, `fallback`.
+ */
+export function mainDir(text: string, fallback: Dir): Dir {
+  let rtl = 0
+  let ltr = 0
+  for (const ch of text) {
+    if (HEBREW_RE.test(ch)) rtl++
+    else if (STRONG_LTR_RE.test(ch)) ltr++
+  }
+  if (!rtl && !ltr) return fallback
+  return rtl >= ltr ? 'rtl' : 'ltr'
+}
+
 // ---------------------------------------------------------------------------
 // Writing
 // ---------------------------------------------------------------------------
