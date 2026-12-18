@@ -253,7 +253,7 @@ function AskTab({ book, goTo, onSettings }: { book: Book; goTo: (id: string, t?:
             <div className="kn-you">{x.q}</div>
             {x.a ? (
               <div className="kn-ans">
-                <p>{x.a.answer}</p>
+                <p>{withBold(x.a.answer)}</p>
                 {x.a.sources
                   .filter((s) => sourceChapter(s.chapter))
                   .map((s, j) => (
@@ -354,4 +354,9 @@ export function PageFacts({ book, material: m, goTo, onBook, show }: { book: Boo
       ))}
     </section>
   )
+}
+
+/** **bold** in an answer (Claude sometimes writes it) shown as bold, never as stars */
+function withBold(text: string) {
+  return text.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part.replace(/\*\*/g, '')))
 }

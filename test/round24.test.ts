@@ -46,6 +46,26 @@ describe('continuity', () => {
     expect(next.read.c1).toEqual({ sig: 'sig', at: 5 })
   })
 
+  it('adds a field Claude names when the page has none, joining two values for it', () => {
+    const ans = parseRead(
+      JSON.stringify({
+        facts: [
+          { subject: 'נועה', kind: 'character', text: 'עיניים ירוקות', quote: 'q', field: 'צבע עיניים', value: 'ירוק' },
+          { subject: 'נועה', kind: 'character', text: 'מנגנת', quote: 'q', field: 'כישורים', value: 'נגינה' },
+          { subject: 'נועה', kind: 'character', text: 'שוחה', quote: 'q', field: 'כישורים', value: 'שחייה' },
+          { subject: 'נועה', kind: 'character', text: 'שיער ארוך', quote: 'q', field: 'מראה', value: 'שיער ארוך' }
+        ],
+        issues: []
+      })
+    )
+    const { next, fills } = mergeRead(emptyContinuity(), 'c1', 's', ans, pages, ['c1'])
+    expect(fills).toEqual([
+      { pageId: 'p1', label: 'צבע עיניים', value: 'ירוק', add: true },
+      { pageId: 'p1', label: 'כישורים', value: 'נגינה; שחייה', add: true }
+    ])
+    expect(next.facts.map((f) => f.field)).toEqual(['צבע עיניים', 'כישורים', 'כישורים', undefined])
+  })
+
   it('keeps dismissed contradictions, does not repeat one, and drops chapters that are gone', () => {
     const base = mergeRead(emptyContinuity(), 'c2', 's', parseRead(JSON.stringify({ facts: [], issues: [{ title: 'עיניים', text: 'ירוקות מול חומות', quote: 'חומות', other_chapter: 1, other_quote: 'ירוקות' }] })), pages, ['c1', 'c2']).next
     expect(base.issues[0].b).toEqual({ chapterId: 'c1', quote: 'ירוקות' })

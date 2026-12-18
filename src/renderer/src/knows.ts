@@ -157,9 +157,11 @@ export async function runUpdate(book: Book, onBook: (b: Book) => void): Promise<
     // the empty fields Claude can answer (checked again against the page as it is now)
     for (const f of merged.fills) {
       const m = mats.find((x) => x.id === f.pageId)
-      const field = m?.fields.find((x) => x.label === f.label)
-      if (!m || !field || field.value.trim()) continue
-      const fields = m.fields.map((x) => (x === field ? { ...x, value: f.value } : x))
+      if (!m) continue
+      const field = m.fields.find((x) => x.label.trim() === f.label.trim())
+      // never over what the writer (or an earlier reading) wrote
+      if (field ? field.value.trim() : !f.add) continue
+      const fields = field ? m.fields.map((x) => (x === field ? { ...x, value: f.value } : x)) : [...m.fields, { label: f.label, value: f.value }]
       const u = await api.updateMaterial(path, m.id, { fields })
       if (u.ok && u.value) {
         mats = u.value.book.materials
@@ -177,7 +179,7 @@ export async function runUpdate(book: Book, onBook: (b: Book) => void): Promise<
   const open = c.issues.filter((x) => x.status === 'open').length
   const note = error
     ? error
-    : [todo.length === 1 ? tx('נקרא פרק אחד.') : tx('נקראו {0} פרקים.', todo.length), filled === 1 ? tx('מולא שדה ריק אחד בדף רקע.') : filled ? tx('מולאו {0} שדות ריקים בדפי הרקע.', filled) : '', open === 1 ? tx('סתירה אחת פתוחה.') : open ? tx('{0} סתירות פתוחות.', open) : tx('לא נמצאו סתירות.')].filter(Boolean).join(' ')
+    : [todo.length === 1 ? tx('נקרא פרק אחד.') : tx('נקראו {0} פרקים.', todo.length), filled === 1 ? tx('מולא שדה אחד בדף רקע.') : filled ? tx('מולאו {0} שדות בדפי הרקע.', filled) : '', open === 1 ? tx('סתירה אחת פתוחה.') : open ? tx('{0} סתירות פתוחות.', open) : tx('לא נמצאו סתירות.')].filter(Boolean).join(' ')
   set({ run: null, note })
   return error
 }

@@ -2008,8 +2008,8 @@ h4 .kn-mini { display: inline; margin-inline-start: 6px; }
 .kn-page summary::-webkit-details-marker { display: none; }
 .kn-ask { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 8px; }
 .kn-chat { flex: 1; display: flex; flex-direction: column; gap: 8px; }
-.kn-you { background: var(--w-soft); border-radius: 10px; padding: 6px 10px; margin-inline-start: auto; width: fit-content; max-width: 88%; font-size: 13.5px; margin-bottom: 6px; white-space: pre-wrap; }
-.kn-ans { border: 1px solid var(--w-line); background: var(--w-paper); border-radius: var(--radius); padding: 8px 10px; font-size: 13.5px; }
+.kn-you { background: var(--w-soft); border-radius: 10px; padding: 6px 10px; margin-inline-end: auto; width: fit-content; max-width: 88%; font-size: 13.5px; margin-bottom: 6px; white-space: pre-wrap; }
+.kn-ans { margin-inline-start: auto; max-width: 92%; border: 1px solid var(--w-line); background: var(--w-paper); border-radius: var(--radius); padding: 8px 10px; font-size: 13.5px; }
 .kn-ans p { margin: 0 0 6px; white-space: pre-wrap; }
 .kn-src { display: flex; gap: 8px; align-items: baseline; border-top: 1px solid var(--w-line); padding: 5px 0; }
 .kn-wait { display: flex; align-items: center; gap: 10px; color: var(--w-muted); }

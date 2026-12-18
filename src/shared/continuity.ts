@@ -145,7 +145,7 @@ export function readSystem(): string {
   return `אתה עובד בתוך "הכריכייה", מעבד תמלילים לכתיבת ספרים, ומנהל עבור הכותב "ספר המשכיות": רשימה של כל מה שהספר קובע על הדמויות, המקומות והעולם.
 בכל פעם אתה מקבל פרק אחד, את דפי הרקע שהכותב כתב, ואת מה שכבר נרשם מהפרקים האחרים.
 1. עובדות (facts): כתוב כל דבר קבוע או חשוב שהפרק קובע על דמות, מקום או חלק בעולם: גיל, מראה, משפחה, עיסוק, איפה גרים, תכונות, יכולות, חוקים של הקסם, ובמיוחד מי יודע מה ומאיזה רגע ("נועה יודעת על המכתב"). עובדה קצרה, בשפת הספר, בלי פרשנות. לא עלילה רגעית ("נועה הלכה למטבח") אלא מה שחשוב לזכור לפרקים הבאים. subject הוא השם של הדמות או המקום כמו שהוא מופיע בדפי הרקע (אם יש דף), אחרת כמו בטקסט. kind: character, place, world או other.
-2. שדות ריקים: אם לדמות או למקום יש דף רקע עם שדה ריק (value ריק) שהעובדה עונה עליו, כתוב בשדה field את שם השדה בדיוק כמו בדף, ובשדה value את מה שייכתב בו. אחרת השאר את field ואת value ריקים. לעולם אל תציע ערך לשדה שכבר כתוב בו משהו.
+2. שדות בדף הרקע: לדמות, מקום או דף עולם שיש להם דף, מלא את הדף בעצמך. אם העובדה עונה על שדה ריק שכבר קיים בדף (value ריק), כתוב בשדה field את שם השדה בדיוק כמו בדף, ובשדה value את מה שייכתב בו. אם זו תכונה קבועה וחשובה שאין לה שדה בדף (למשל צבע עיניים, משפחה, עיסוק, יכולות, מקום מגורים), בחר בעצמך שם שדה קצר וברור (מילה או שתיים) ו-Claude יוסיף אותו לדף; העדף שם של שדה קיים על פני שם חדש דומה. value קצר, כמו שכותבים בכרטיס דמות. לעולם אל תכתוב לשדה שכבר כתוב בו משהו. עובדה רגעית, או עובדה על מי שאין לו דף, נשארת עם field ו-value ריקים.
 3. סתירות (issues): רק סתירות ממשיות בין הפרק הזה לבין מה שנרשם מפרקים אחרים או מה שכתוב בדפי הרקע: צבע עיניים שהשתנה, גיל שלא מסתדר, דמות שיודעת משהו שעוד לא יכלה לדעת, מת שחוזר, מקום שזז. לא עניין של סגנון ולא השערות. other_chapter הוא מספר הפרק שבו נאמר הדבר הסותר, או 0 אם זה כתוב בדף הרקע. אל תעלה שוב סתירה מהרשימה שהכותב אמר שהיא בסדר.
 כל quote חייב להיות העתקה מדויקת של מילים רצופות מהטקסט (מהפרק הזה, ובסתירות other_quote מהמקום האחר כפי שנרשם), כדי שהתוכנה תמצא אותו.
 הדגשות מסומנות *כך* ו**כך**, והערות שוליים [^1]: הסימנים לא חלק מהטקסט ולא מצטטים אותם.${LANG_NOTE[getLocale()] ?? ''}`
@@ -265,11 +265,12 @@ export function knownText(c: Continuity, chapterIds: string[], skip: string): st
 /** A contradiction as one line, for "the writer said this is fine" */
 export const issueLine = (x: Pick<Issue, 'title' | 'text'>): string => `${x.title}${x.text ? `: ${x.text}` : ''}`
 
-/** A field to fill on a page: the page, the field's label, and what to write */
+/** A field to fill on a page: the page, the field's label, and what to write. add: a new field Claude named */
 export interface FieldFill {
   pageId: string
   label: string
   value: string
+  add?: boolean
 }
 
 let n = 0
@@ -289,12 +290,20 @@ export function mergeRead(c: Continuity, chapterId: string, sig: string, ans: Re
     const info = page ? pages.find((p) => p.id === page.id) : undefined
     let field: string | undefined
     if (info && f.field && f.value) {
-      const target = info.fields.find((x) => x.label.trim() === f.field.trim())
-      const key = `${info.id}|${target?.label}`
+      const label = f.field.trim()
+      const target = info.fields.find((x) => x.label.trim() === label)
+      const key = `${info.id}|${label}`
       if (target && !target.value.trim() && !filled.has(key)) {
         filled.add(key)
         fills.push({ pageId: info.id, label: target.label, value: f.value })
         field = target.label
+      } else if (!target && label.length <= 40) {
+        // round 3.3 (שלומי): Claude names a new field and adds it; a second value for it in the same chapter joins it
+        const prev = fills.find((x) => x.pageId === info.id && x.label === label)
+        if (prev) {
+          if (prev.add && !prev.value.includes(f.value)) prev.value = `${prev.value}; ${f.value}`
+        } else fills.push({ pageId: info.id, label, value: f.value, add: true })
+        field = label
       }
     }
     facts.push({ id: newId(), subject: page ? (info?.names[0] ?? f.subject) : f.subject, kind: page ? page.kind : f.kind, ...(page ? { pageId: page.id } : {}), text: f.text, chapterId, quote: f.quote, ...(field ? { field } : {}) })
@@ -357,7 +366,7 @@ const ASK_LANG: Record<string, string> = { en: '\nענה באנגלית.', ru: '
 
 export function askSystem(): string {
   return `אתה עובד בתוך "הכריכייה", מעבד תמלילים לכתיבת ספרים. הכותב שואל שאלות על הספר שלו, ואתה עונה לפי הטקסט של הספר (ולפי חומרי הרקע כשהם עוזרים).
-ענה בקצרה ולעניין, בשדה answer, בטקסט רגיל. אם התשובה לא מופיעה בספר, אמור זאת בפשטות ואל תמציא.
+ענה בקצרה ולעניין, בשדה answer, בטקסט רגיל: בלי כוכביות, כותרות או סימני עיצוב (אפשר שורה ריקה בין פסקאות). אם התשובה לא מופיעה בספר, אמור זאת בפשטות ואל תמציא.
 בשדה sources שים את המקומות בספר שעליהם התשובה נשענת (עד 6): chapter הוא מספר הפרק, ו-quote הוא העתקה מדויקת של מילים רצופות מהפרק (משפט או חלק ממשפט), כדי שהתוכנה תקפוץ אליו. בלי סימני הדגשה (*) ובלי סימני הערות שוליים.${ASK_LANG[getLocale()] ?? ''}`
 }
 
