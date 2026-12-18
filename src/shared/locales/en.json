@@ -2417,5 +2417,8 @@
  "המילים הנרדפות מגיעות מ־Claude, כמו ביקורת הכתיבה. עדיין לא הוגדר החיבור ל־Claude (מנוי או מפתח).": "Synonyms come from Claude, like writing reviews. The connection to Claude (subscription or key) is not set up yet.",
  "הגדרות Claude…": "Claude settings…",
  "על חשבון המנוי": "on the subscription",
- "{0} (והשאר על חשבון המנוי)": "{0} (the rest on the subscription)"
+ "{0} (והשאר על חשבון המנוי)": "{0} (the rest on the subscription)",
+ "פתיחת דף הדמות \"{0}\"": "Open the character page \"{0}\"",
+ "פתיחת דף המקום \"{0}\"": "Open the place page \"{0}\"",
+ "פתיחת הדף \"{0}\"": "Open the page \"{0}\""
 }

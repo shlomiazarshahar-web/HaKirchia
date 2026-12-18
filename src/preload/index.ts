@@ -111,6 +111,8 @@ const api = {
   nakdan: (text: string, by: 'dicta' | 'claude'): Promise<OpResult<NakdanToken[]>> => ipcRenderer.invoke('words:nakdan', text, by),
   /** The word under the mouse at a right-click, so the menu can offer its synonyms */
   contextWord: (word: string): void => ipcRenderer.send('context:word', word),
+  /** Feature 81: the open book's background pages and their names, for "open the character's page" in the right-click menu */
+  contextPages: (list: { id: string; kind: string; names: string[] }[]): void => ipcRenderer.send('context:pages', list),
   /** "מילים נרדפות" was picked in the right-click menu */
   onContextSynonyms: (fn: () => void) => {
     const h = () => fn()

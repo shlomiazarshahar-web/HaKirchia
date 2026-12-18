@@ -181,3 +181,23 @@ process.stdin.on('end', () => {
     await expect(cc.ask({ system: 's', messages: [{ role: 'user', content: 'LIMIT' }], model: 'claude-opus-5-5' }, 'job2', () => undefined)).rejects.toMatchObject({ code: 'limit', resetsAt: 1766070000 })
   })
 })
+
+describe('feature 81: open a character page from its name', async () => {
+  const { pageForName } = await import('../src/shared/background')
+  const pages = [
+    { id: 'n', kind: 'character' as const, names: ['נועה', 'נוּעָה הקטנה'] },
+    { id: 'k', kind: 'place' as const, names: ['קיושי', 'Kyoshi Island'] }
+  ]
+  it('finds the page by its name or another name, with niqqud, prefixes and punctuation', () => {
+    expect(pageForName(pages, 'נועה')?.id).toBe('n')
+    expect(pageForName(pages, 'נוֹעָה,')?.id).toBe('n')
+    expect(pageForName(pages, 'ולנועה')?.id).toBe('n')
+    expect(pageForName(pages, 'נועה הקטנה')?.id).toBe('n')
+    expect(pageForName(pages, 'kyoshi island')?.id).toBe('k')
+  })
+  it('offers nothing for other words', () => {
+    expect(pageForName(pages, 'נועם')).toBeNull()
+    expect(pageForName(pages, '')).toBeNull()
+    expect(pageForName([], 'נועה')).toBeNull()
+  })
+})

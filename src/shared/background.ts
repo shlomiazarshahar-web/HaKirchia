@@ -337,6 +337,28 @@ export function namesOf(m: Pick<Material, 'name' | 'aliases'>): string[] {
   return [...new Set([m.name, ...m.aliases].map((s) => s.trim()).filter(Boolean))]
 }
 
+/** A background page as the right-click menu knows it: its id, kind and every name it is called by */
+export interface PageName {
+  id: string
+  kind: MaterialKind
+  names: string[]
+}
+
+/**
+ * The background page that marked words are the name of (or one of its other names): exactly, without
+ * niqqud, or after one Hebrew prefix letter (ולנועה → נועה). Null when nothing matches.
+ */
+export function pageForName(pages: PageName[], text: string): PageName | null {
+  const clean = (s: string) => s.replace(new RegExp(`[${NIQQUD_CLASS}]`, 'g'), '').replace(/[״"׳'.,:;!?()]+$/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
+  const t = clean(text)
+  if (!t || t.length > 60) return null
+  const forms = [t]
+  // up to three prefix letters (ו, ה, ב, כ, ל, מ, ש): וכשנועה
+  for (let i = 0; i < 3 && /^[ובכלמשה]/.test(forms[forms.length - 1]); i++) forms.push(forms[forms.length - 1].slice(1))
+  for (const f of forms) for (const p of pages) if (f && p.names.some((n) => clean(n) === f)) return p
+  return null
+}
+
 /** Splits "a, b ,c" into ["a", "b", "c"] */
 export function splitList(s: string): string[] {
   return [

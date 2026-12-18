@@ -10,13 +10,13 @@ import * as project from './project'
 import { flushShared, getSettings, reloadShared, rememberBook, setComputerName, startSync, stopSync, syncStatus, updateSettings } from './settings'
 import * as fonts from './fonts'
 import * as spell from './spell'
-import { noteContextWord } from './spell'
+import { noteContextWord, setContextPages } from './spell'
 import * as exporter from './export'
 import type { PublishSettings } from '../shared/publish'
 import { promises as fsp } from 'fs'
 import type { TypographySettings } from '../shared/hebrew'
 import { allowedInTranslatePane, type ChapterSource, type SplitItem } from '../shared/translation'
-import type { GlossaryEntry, InspirationGroup, InspirationImage, Material, MaterialKind, Relation, TimelineEvent, WorldTemplate } from '../shared/background'
+import type { PageName, GlossaryEntry, InspirationGroup, InspirationImage, Material, MaterialKind, Relation, TimelineEvent, WorldTemplate } from '../shared/background'
 import { IMAGE_EXTS } from './background'
 import * as ai from './ai'
 import * as cc from './claudecode'
@@ -383,6 +383,7 @@ function registerIpc(): void {
   ipcMain.handle('words:synonyms', (_e, word: string, sentence: string) => wrap(() => wordtools.synonyms(word, sentence)))
   ipcMain.handle('words:nakdan', (_e, text: string, by: 'dicta' | 'claude') => wrap(() => wordtools.nakdan(text, by)))
   ipcMain.on('context:word', (_e, word: string) => noteContextWord(word))
+  ipcMain.on('context:pages', (_e, list: PageName[]) => setContextPages(list))
   ipcMain.handle('reviews:list', (_e, b: string) => wrap(() => workshop.readReviews(b)))
   ipcMain.handle('reviews:put', (_e, b: string, rv: Review, remove?: boolean) => wrap(() => workshop.putReview(b, rv, remove)))
   ipcMain.handle('reviews:background', (_e, b: string) => wrap(() => workshop.bookBackground(b)))
