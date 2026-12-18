@@ -4,7 +4,7 @@
 
 import { tx, intlLocale, getLocale } from '@shared/i18n'
 import { useEffect, useMemo, useState } from 'react'
-import { dayKey, lastDays, parseDay, summarize, type WritingLog } from '@shared/writinglog'
+import { dayKey, keyTime, lastDays, minutesOf, parseDay, summarize, type DayRow, type WritingLog } from '@shared/writinglog'
 import { api } from '../api'
 import { Icon } from './Icons'
 
@@ -25,6 +25,48 @@ export function useWritingLog(bookPath: string | null, tick = 0): WritingLog | n
   return log
 }
 
+/**
+ * Feature 78: counts writing time in the open book. Every key that changes text in a chapter
+ * (letters, Backspace, Delete, Enter) adds the time since the key before it, unless the pause was
+ * long; the sum goes to the main process every half minute and when the book or the window closes.
+ */
+export function useWritingTime(bookPath: string | null): void {
+  useEffect(() => {
+    if (!bookPath) return
+    let last = 0
+    let ms = 0
+    const send = () => {
+      if (ms >= 1000) api.writingTime(bookPath, ms / 1000)
+      ms = 0
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.key.length !== 1 && e.key !== 'Backspace' && e.key !== 'Delete' && e.key !== 'Enter') return
+      const t = e.target as HTMLElement | null
+      if (!t?.isContentEditable || !t.closest('.ProseMirror')) return
+      const now = Date.now()
+      ms += keyTime(last, now)
+      last = now
+    }
+    window.addEventListener('keydown', key, true)
+    window.addEventListener('beforeunload', send)
+    const timer = setInterval(send, 30000)
+    return () => {
+      send()
+      clearInterval(timer)
+      window.removeEventListener('keydown', key, true)
+      window.removeEventListener('beforeunload', send)
+    }
+  }, [bookPath])
+}
+
+/** Writing time as the writer reads it: "42 דק׳" or "2:05 שעות" */
+export function timeText(secs: number | undefined): string {
+  const m = minutesOf(secs)
+  if (m < 60) return tx('{0} דק׳', m)
+  return tx('{0}:{1} שעות', Math.floor(m / 60), String(m % 60).padStart(2, '0'))
+}
+
 const fmt = (n: number) => n.toLocaleString(intlLocale())
 // the sign stays in front of the number in right-to-left text (LRI … PDI)
 const signed = (n: number) => `\u2066${n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0'}\u2069`
@@ -39,17 +81,20 @@ function dateLabel(key: string, withYear = false): string {
 export function TodayWords({ log, onOpen }: { log: WritingLog | null; onOpen: () => void }) {
   const today = log?.[dayKey()]
   return (
-    <button className="sb-btn" title={tx('ימי כתיבה: כמה נכתב בכל יום (סטטיסטיקה בלבד)')} onClick={onOpen}>
+    <button className="sb-btn" title={tx('ימי כתיבה: כמה נכתב בכל יום וכמה זמן (סטטיסטיקה בלבד)')} onClick={onOpen}>
       <Icon name="chart" size={13} />
       {tx('היום: {0} מילים', today ? signed(today.net) : '0')}
+      {minutesOf(today?.secs) > 0 && <span className="sb-time">{' · ' + timeText(today?.secs)}</span>}
     </button>
   )
 }
 
 export function WritingDaysDialog({ bookPath, bookTitle, onClose }: { bookPath: string; bookTitle: string; onClose: () => void }) {
   const log = useWritingLog(bookPath)
-  const [hover, setHover] = useState<{ day: string; net: number; added: number; x: number; y: number } | null>(null)
+  const [hover, setHover] = useState<(DayRow & { x: number; y: number }) | null>(null)
   const [table, setTable] = useState(false)
+  /** Feature 78: the month's bars show words or writing time */
+  const [barsBy, setBarsBy] = useState<'words' | 'time'>('words')
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', esc)
@@ -74,19 +119,31 @@ export function WritingDaysDialog({ bookPath, bookTitle, onClose }: { bookPath: 
           </button>
         </div>
         <p>{tx('כמה מילים נוספו לספר בכל יום. סטטיסטיקה בלבד, בלי יעדים. נספר מכל שמירה בהכריכייה (שינויים שנעשו ב-Word לא נספרים).')}</p>
+        <p className="lp-note">{tx('זמן כתיבה: הזמן שבו הקלדת בפרקים. הפסקה של יותר משתי דקות לא נספרת.')}</p>
         {!log ? (
           <p>{tx('טוען…')}</p>
         ) : (
           <>
             <div className="wd-tiles">
-              <Tile label={tx('היום')} value={t ? signed(t.net) : '0'} sub={t && t.added !== t.net ? tx('נכתבו {0}, השאר נמחק או שוכתב', fmt(t.added)) : tx('מילים')} />
-              <Tile label={tx('7 הימים האחרונים')} value={signed(week!.words)} sub={daysWord(week!.days)} />
-              <Tile label={tx('30 הימים האחרונים')} value={signed(last30!.words)} sub={daysWord(last30!.days)} />
-              <Tile label={tx('מאז שהתחילה הספירה')} value={signed(all!.words)} sub={all!.best ? tx('היום הכי פורה: {0}, {1}', dateLabel(all!.best.day, true), fmt(all!.best.net)) : tx('עדיין אין ימים')} />
+              <Tile label={tx('היום')} value={t ? signed(t.net) : '0'} sub={t && t.added !== t.net ? tx('נכתבו {0}, השאר נמחק או שוכתב', fmt(t.added)) : tx('מילים')} time={t?.secs} />
+              <Tile label={tx('7 הימים האחרונים')} value={signed(week!.words)} sub={daysWord(week!.days)} time={week!.secs} />
+              <Tile label={tx('30 הימים האחרונים')} value={signed(last30!.words)} sub={daysWord(last30!.days)} time={last30!.secs} />
+              <Tile label={tx('מאז שהתחילה הספירה')} value={signed(all!.words)} sub={all!.best ? tx('היום הכי פורה: {0}, {1}', dateLabel(all!.best.day, true), fmt(all!.best.net)) : tx('עדיין אין ימים')} time={all!.secs} />
             </div>
             <section className="wd-sec">
-              <h3>{tx('30 הימים האחרונים')}</h3>
-              <MonthBars days={month} onHover={setHover} />
+              <div className="wd-sec-head">
+                <h3>{tx('30 הימים האחרונים')}</h3>
+                <span className="grow" />
+                <div className="seg" role="tablist" aria-label={tx('מה העמודות מראות')}>
+                  <button role="tab" aria-selected={barsBy === 'words'} onClick={() => setBarsBy('words')}>
+                    {tx('מילים')}
+                  </button>
+                  <button role="tab" aria-selected={barsBy === 'time'} onClick={() => setBarsBy('time')}>
+                    {tx('זמן כתיבה')}
+                  </button>
+                </div>
+              </div>
+              <MonthBars days={month} by={barsBy} onHover={setHover} />
             </section>
             <section className="wd-sec">
               <h3>{tx('חצי שנה')}</h3>
@@ -103,6 +160,7 @@ export function WritingDaysDialog({ bookPath, bookTitle, onClose }: { bookPath: 
             <b>{dateLabel(hover.day, true)}</b>
             <span>{tx('{0} מילים', signed(hover.net))}</span>
             {hover.added !== hover.net && hover.added > 0 && <small>{tx('נכתבו {0}', fmt(hover.added))}</small>}
+            {minutesOf(hover.secs) > 0 && <small>{tx('זמן כתיבה: {0}', timeText(hover.secs))}</small>}
           </div>
         )}
       </div>
@@ -110,17 +168,20 @@ export function WritingDaysDialog({ bookPath, bookTitle, onClose }: { bookPath: 
   )
 }
 
-function Tile({ label, value, sub }: { label: string; value: string; sub: string }) {
+function Tile({ label, value, sub, time }: { label: string; value: string; sub: string; time?: number }) {
   return (
     <div className="wd-tile">
       <span className="wd-tl">{label}</span>
       <span className="wd-tv">{value}</span>
       <span className="wd-ts">{sub}</span>
+      <span className="wd-ts wd-time">
+        <Icon name="clock" size={11} /> {timeText(time)}
+      </span>
     </div>
   )
 }
 
-type Hover = (h: { day: string; net: number; added: number; x: number; y: number } | null) => void
+type Hover = (h: (DayRow & { x: number; y: number }) | null) => void
 const tipAt = (e: React.MouseEvent, host: Element | null) => {
   const r = (e.currentTarget as Element).getBoundingClientRect()
   const box = host?.getBoundingClientRect() ?? { left: 0, top: 0 }
@@ -129,30 +190,33 @@ const tipAt = (e: React.MouseEvent, host: Element | null) => {
 }
 
 /** One bar a day, oldest on the right (reading order). Days that removed words dip below the line. */
-function MonthBars({ days, onHover }: { days: { day: string; net: number; added: number }[]; onHover: Hover }) {
+function MonthBars({ days, by, onHover }: { days: DayRow[]; by: 'words' | 'time'; onHover: Hover }) {
   const W = 600
   const H = 150
-  const max = Math.max(1, ...days.map((d) => d.net))
-  const min = Math.min(0, ...days.map((d) => d.net))
+  // feature 78: by time, a bar is the day's minutes (never below the line)
+  const val = (d: DayRow) => (by === 'time' ? minutesOf(d.secs) : d.net)
+  const max = Math.max(1, ...days.map(val))
+  const min = Math.min(0, ...days.map(val))
   const span = max - min || 1
   const base = 8 + ((H - 28) * max) / span
   const slot = W / days.length
   const bw = Math.max(4, slot - 6)
   const y = (v: number) => base - ((H - 28) * v) / span
   return (
-    <svg className="wd-bars" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={tx('מילים בכל יום ב-30 הימים האחרונים')} onMouseLeave={() => onHover(null)}>
+    <svg className="wd-bars" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={by === 'time' ? tx('דקות כתיבה בכל יום ב-30 הימים האחרונים') : tx('מילים בכל יום ב-30 הימים האחרונים')} onMouseLeave={() => onHover(null)}>
       <line x1="0" x2={W} y1={base} y2={base} className="wd-base" />
       <text x={W - 2} y={14} className="wd-ax" textAnchor="end">
-        {fmt(max)}
+        {by === 'time' ? timeText(max * 60) : fmt(max)}
       </text>
       {days.map((d, i) => {
         // the oldest day is at the right, so the month reads like a Hebrew line
         const x = W - (i + 1) * slot + (slot - bw) / 2
-        const h = Math.abs(y(d.net) - base)
-        const up = d.net >= 0
+        const v = val(d)
+        const h = Math.abs(y(v) - base)
+        const up = v >= 0
         const top = up ? base - h : base
         const r = Math.min(4, bw / 2, h)
-        const path = !d.net
+        const path = !v
           ? ''
           : up
             ? `M${x},${base} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${base} Z`
@@ -162,7 +226,7 @@ function MonthBars({ days, onHover }: { days: { day: string; net: number; added:
         return (
           <g key={d.day} onMouseEnter={(e) => onHover({ ...d, ...tipAt(e, (e.currentTarget as Element).closest('.wdays')) })}>
             <rect x={W - (i + 1) * slot} y={0} width={slot} height={H} fill="transparent" />
-            {path && <path d={path} className={up ? 'wd-bar' : 'wd-bar neg'} />}
+            {path && <path d={path} className={up ? (by === 'time' ? 'wd-bar time' : 'wd-bar') : 'wd-bar neg'} />}
             {(d0.getDate() === 1 || isToday || i === 0) && (
               <text x={x + bw / 2} y={H - 4} className={`wd-ax${isToday ? ' today' : ''}`} textAnchor="middle">
                 {isToday ? tx('היום') : `${d0.getDate()}.${d0.getMonth() + 1}`}
@@ -180,11 +244,11 @@ function Calendar({ log, today, onHover }: { log: WritingLog; today: Date; onHov
   const weeks = 26
   const end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + (6 - today.getDay()))
   const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - weeks * 7 + 1)
-  const cells: { day: string; net: number; added: number; col: number; row: number; future: boolean }[] = []
+  const cells: (DayRow & { col: number; row: number; future: boolean })[] = []
   for (let i = 0; i < weeks * 7; i++) {
     const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
     const k = dayKey(d)
-    cells.push({ day: k, net: log[k]?.net ?? 0, added: log[k]?.added ?? 0, col: Math.floor(i / 7), row: d.getDay(), future: d > today })
+    cells.push({ day: k, net: log[k]?.net ?? 0, added: log[k]?.added ?? 0, secs: log[k]?.secs ?? 0, col: Math.floor(i / 7), row: d.getDay(), future: d > today })
   }
   // shades by the writer's own best day in this half year, never a fixed target
   const top = Math.max(0, ...cells.map((c) => c.net))
@@ -226,7 +290,7 @@ function Calendar({ log, today, onHover }: { log: WritingLog; today: Date; onHov
                   height={S}
                   rx={3}
                   className={`wd-c l${level(c.net)}${c.day === dayKey(today) ? ' today' : ''}`}
-                  onMouseEnter={(e) => onHover({ day: c.day, net: c.net, added: c.added, ...tipAt(e, (e.currentTarget as Element).closest('.wdays')) })}
+                  onMouseEnter={(e) => onHover({ day: c.day, net: c.net, added: c.added, secs: c.secs, ...tipAt(e, (e.currentTarget as Element).closest('.wdays')) })}
                 />
               )}
             </g>
@@ -246,7 +310,7 @@ function Calendar({ log, today, onHover }: { log: WritingLog; today: Date; onHov
 
 function DayTable({ log }: { log: WritingLog }) {
   const rows = Object.entries(log)
-    .filter(([, e]) => e.net || e.added)
+    .filter(([, e]) => e.net || e.added || minutesOf(e.secs))
     .sort((a, b) => (a[0] < b[0] ? 1 : -1))
   if (!rows.length) return <p>{tx('עדיין אין ימים רשומים.')}</p>
   return (
@@ -257,6 +321,7 @@ function DayTable({ log }: { log: WritingLog }) {
             <th>{tx('יום')}</th>
             <th>{tx('מילים (נטו)')}</th>
             <th>{tx('נכתבו')}</th>
+            <th>{tx('זמן כתיבה')}</th>
           </tr>
         </thead>
         <tbody>
@@ -265,6 +330,7 @@ function DayTable({ log }: { log: WritingLog }) {
               <td>{dateLabel(k, true)}</td>
               <td>{signed(e.net)}</td>
               <td>{fmt(e.added)}</td>
+              <td>{minutesOf(e.secs) ? timeText(e.secs) : '–'}</td>
             </tr>
           ))}
         </tbody>

@@ -4,7 +4,7 @@
 
 import { promises as fs, existsSync, readFileSync, writeFileSync, renameSync } from 'fs'
 import { join } from 'path'
-import { addToLog, dayKey, LOG_FILE, mergeLog, normalizeLog, type WritingLog } from '../shared/writinglog'
+import { addTimeToLog, addToLog, dayKey, LOG_FILE, mergeLog, normalizeLog, type WritingLog } from '../shared/writinglog'
 
 /** Changes not written yet, per book: a small log of their own */
 const pending = new Map<string, WritingLog>()
@@ -32,6 +32,15 @@ async function writeLog(bookPath: string, log: WritingLog): Promise<void> {
 export function record(bookPath: string, delta: number, day = dayKey()): void {
   if (!delta) return
   pending.set(bookPath, addToLog(pending.get(bookPath) ?? {}, day, delta))
+  timer ??= setTimeout(() => void flush(), FLUSH_MS)
+}
+
+/** Feature 78: the window spent `secs` seconds writing in the book (today) */
+export function recordTime(bookPath: string, secs: number, day = dayKey()): void {
+  // at most an hour in one report (the window reports every half minute)
+  const s = Math.min(3600, Math.round(secs))
+  if (!bookPath || !(s > 0)) return
+  pending.set(bookPath, addTimeToLog(pending.get(bookPath) ?? {}, day, s))
   timer ??= setTimeout(() => void flush(), FLUSH_MS)
 }
 

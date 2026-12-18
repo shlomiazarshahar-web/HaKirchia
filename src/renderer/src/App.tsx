@@ -59,7 +59,8 @@ import { AppearanceMap, PaceView, PayoffDialog, PlotGrid, SetupsView } from './c
 import { RelationsView } from './components/Relations'
 import { titleFromQuote, type Setup, type StoryPlace } from '@shared/overview'
 import { PlanPane, rememberPlanPaneMode } from './components/PlanPane'
-import { TodayWords, useWritingLog, WritingDaysDialog } from './components/WritingDays'
+import { PhoneCopyDialog } from './components/PhoneCopy'
+import { TodayWords, useWritingLog, useWritingTime, WritingDaysDialog } from './components/WritingDays'
 import { SoundsButton, SoundsPanel } from './components/Sounds'
 import { initSounds } from './sounds'
 import { setGlossaryTerms, setTermClick } from './background'
@@ -88,6 +89,7 @@ type Dialog =
   | { kind: 'backups' }
   | { kind: 'labels' }
   | { kind: 'writingDays' }
+  | { kind: 'phone' }
   | null
 type Menu = { chapter: Chapter; x: number; y: number } | { part: PartNode; x: number; y: number } | { material: Material; x: number; y: number } | null
 type View = 'write' | 'master' | 'board' | 'map' | 'read'
@@ -166,6 +168,8 @@ export default function App() {
   /** Feature 56: the sounds panel */
   const [soundsOpen, setSoundsOpen] = useState(false)
   const writingLog = useWritingLog(book?.path ?? null, logTick)
+  // feature 78: minutes of writing per day
+  useWritingTime(book?.path ?? null)
   useEffect(() => {
     if (saveState !== 'saved') return
     const t = setTimeout(() => setLogTick((n) => n + 1), 1500)
@@ -202,6 +206,8 @@ export default function App() {
     await refreshLibrary()
   }, [refreshLibrary])
   useEffect(() => api.onAppStateChanged(() => void reloadBookState()), [reloadBookState])
+  // feature 70: a quick note went into a book's idea pile from the small window
+  useEffect(() => api.onIdeas((p, ideas) => setBook((b) => (b && b.path === p ? { ...b, ideas } : b))), [])
 
   useEffect(() => {
     api.getSettings().then((s) => {
@@ -1475,6 +1481,10 @@ export default function App() {
                   <span>ePub</span>
                   <small>{tx('לקוראים אלקטרוניים')}</small>
                 </button>
+                <button role="menuitem" onClick={() => (setExportMenu(false), setDialog({ kind: 'phone' }))}>
+                  <span>{tx('הספר בטלפון…')}</span>
+                  <small>{book.phoneCopy.on ? tx('פועל: ePub/PDF שמתעדכן לבד בתיקייה') : tx('ePub/PDF שמתעדכן לבד בתיקייה בדרייב')}</small>
+                </button>
                 <div className="msep" />
                 <button role="menuitem" onClick={() => (setExportMenu(false), setDialog({ kind: 'manuscript' }))}>
                   <span>{tx('כתב יד להוצאה…')}</span>
@@ -2017,6 +2027,7 @@ export default function App() {
       )}
       {dialog?.kind === 'writingDays' && book && <WritingDaysDialog bookPath={book.path} bookTitle={book.title} onClose={() => (setDialog(null), setLogTick((t) => t + 1))} />}
       {dialog?.kind === 'labels' && book && <LabelsDialog book={book} onSave={saveLabels} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'phone' && book && <PhoneCopyDialog book={book} onBook={(b) => setBook((cur) => (cur && cur.path === b.path ? { ...cur, phoneCopy: b.phoneCopy } : cur))} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'manuscript' && book && <ManuscriptDialog book={book} onCancel={() => setDialog(null)} onExport={(p) => void exportManuscript(p)} />}
       {dialog?.kind === 'matter' && book && (
         <MatterDialog

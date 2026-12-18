@@ -1,3 +1,4 @@
+import type { PhoneCopy } from './phonecopy'
 import { tx } from './i18n'
 import type { AiSettings } from './review'
 // Types shared by the main process (disk, docx) and the window (UI).
@@ -83,6 +84,8 @@ export interface Book extends Background {
   setups: Setup[]
   /** Feature 79: proofreading issues the writer chose to ignore (kind + the text around it) */
   proofIgnore: string[]
+  /** Feature 77: the copy of the book for reading on the phone */
+  phoneCopy: PhoneCopy
 }
 
 /**
@@ -203,6 +206,8 @@ export interface Settings {
   /** Round 16, this computer only: its id and name in the shared file */
   pcId?: string
   pcName?: string
+  /** Feature 70, this computer only: the quick note's shortcut (an Electron accelerator; '' = off, unset = Ctrl+Alt+N) */
+  quickNoteKey?: string
 }
 
 /** Feature 56: music and background sounds while writing */

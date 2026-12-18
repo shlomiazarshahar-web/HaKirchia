@@ -43,6 +43,9 @@ import { normalizeAccent } from '../shared/accent'
 import * as writingLog from './writinglog'
 import { allowedInMusicPlayer } from '../shared/sounds'
 import { setupMusicSession } from './music'
+import { closeNote, setupQuickNote, stopQuickNote } from './quicknote'
+import * as phone from './phonecopy'
+import type { PhoneCopy } from '../shared/phonecopy'
 
 let win: BrowserWindow | null = null
 let allowClose = false
@@ -115,6 +118,8 @@ function createWindow(): void {
     void loadAppPage(win)
   })
   spell.setupSpellcheck(win)
+  // feature 70: the quick note window does not keep the app running
+  win.on('closed', closeNote)
   // round 16: opens filling the screen (maximized), not as a small window
   win.once('ready-to-show', () => {
     win?.maximize()
@@ -432,7 +437,21 @@ function registerIpc(): void {
   ipcMain.handle('workshop:showFile', (_e, id: string) => wrap(async () => shell.showItemInFolder(await workshop.exerciseFile(id))))
   ipcMain.handle('workshop:openInWord', (_e, id: string) => wrap(async () => shell.openPath(await workshop.exerciseFile(id))))
   // Reading and export (features 31, 36, 16)
-  ipcMain.handle('book:publish', (_e, b: string, p: PublishSettings) => wrap(() => project.setPublish(b, p)))
+  ipcMain.handle('book:publish', (_e, b: string, p: PublishSettings) => (phone.bookChanged(b), wrap(() => project.setPublish(b, p))))
+  // Feature 77: the book on the phone
+  ipcMain.handle('phone:set', (_e, b: string, p: PhoneCopy) =>
+    wrap(async () => {
+      const book = await project.setPhoneCopy(b, p)
+      if (book.phoneCopy.on) phone.bookChanged(b, 5000)
+      return book
+    })
+  )
+  ipcMain.handle('phone:status', (_e, b: string) => wrap(() => phone.status(b)))
+  ipcMain.handle('phone:run', (_e, b: string) => wrap(() => phone.run(b)))
+  ipcMain.handle('phone:folder', async (_e, b: string) => {
+    const res = await dialog.showOpenDialog(win!, { title: tx('לאיזו תיקייה לשמור את העותק לטלפון?'), defaultPath: b, properties: ['openDirectory', 'createDirectory'] })
+    return res.canceled || !res.filePaths[0] ? null : res.filePaths[0]
+  })
   ipcMain.handle('book:exportData', (_e, b: string) => wrap(() => project.exportData(b)))
   ipcMain.handle('export:run', (_e, b: string, title: string, format: exporter.ExportFormat) =>
     wrap(async () => {
@@ -741,11 +760,15 @@ function registerIpc(): void {
       return { ok: false, error: errText(e) }
     }
   })
-  ipcMain.handle('chapter:rename', (_e, b: string, id: string, title: string) => wrapBook(() => project.renameChapter(b, id, title)))
-  ipcMain.handle('book:outline', (_e, b: string, outline: OutlineNode[]) => wrapBook(() => project.saveOutline(b, outline)))
-  ipcMain.handle('chapter:delete', (_e, b: string, id: string) => wrapBook(() => project.deleteChapter(b, id)))
+  ipcMain.handle('chapter:rename', (_e, b: string, id: string, title: string) => (phone.bookChanged(b), wrapBook(() => project.renameChapter(b, id, title))))
+  ipcMain.handle('book:outline', (_e, b: string, outline: OutlineNode[]) => (phone.bookChanged(b), wrapBook(() => project.saveOutline(b, outline))))
+  ipcMain.handle('chapter:delete', (_e, b: string, id: string) => (phone.bookChanged(b), wrapBook(() => project.deleteChapter(b, id))))
   ipcMain.handle('chapter:meta', (_e, b: string, id: string, meta) => wrap(() => project.updateChapterMeta(b, id, meta)))
   ipcMain.handle('book:writingLog', (_e, b: string) => wrap(() => writingLog.getLog(b)))
+  // feature 78: writing time, reported by the window every half minute (send: also while it closes)
+  ipcMain.on('book:writingTime', (_e, b: string, secs: number) => {
+    if (typeof b === 'string' && typeof secs === 'number') writingLog.recordTime(b, secs)
+  })
   ipcMain.handle('book:labels', (_e, b: string, labels) => wrap(() => project.setLabels(b, labels)))
   ipcMain.handle('book:plan', (_e, b: string, patch) => wrap(() => project.setPlan(b, patch)))
   ipcMain.handle('book:applyTrial', (_e, b: string) => wrapBook(() => project.applyTrialOrder(b)))
@@ -760,7 +783,7 @@ function registerIpc(): void {
   })
   ipcMain.handle('book:wordCounts', (_e, b: string) => wrap(() => project.wordCounts(b)))
   ipcMain.handle('chapter:load', (_e, b: string, id: string) => wrap(() => project.loadChapter(b, id)))
-  ipcMain.handle('chapter:save', (_e, b: string, id: string, doc: PMNode) => wrap(() => project.saveChapter(b, id, doc)))
+  ipcMain.handle('chapter:save', (_e, b: string, id: string, doc: PMNode) => wrap(() => project.saveChapter(b, id, doc).then((r) => (phone.bookChanged(b), r))))
   ipcMain.handle('shell:showFile', (_e, path: string) => {
     if (existsSync(path)) shell.showItemInFolder(path)
     else shell.openPath(join(path, '..'))
@@ -787,6 +810,8 @@ app.whenReady().then(() => {
   registerIpc()
   exporter.registerPrintIpc()
   createWindow()
+  setupQuickNote(PRELOAD(), loadAppPage, () => win)
+  phone.setupPhoneCopy(PRELOAD(), loadAppPage)
   updater.setupUpdater(() => win)
   void desktop.refreshEntry()
   app.on('activate', () => {
@@ -796,6 +821,7 @@ app.whenReady().then(() => {
 
 // feature 47: the writing days gathered in memory are written before the app closes
 app.on('before-quit', () => writingLog.flushSync())
+app.on('will-quit', () => stopQuickNote())
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

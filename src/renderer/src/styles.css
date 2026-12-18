@@ -1398,6 +1398,11 @@ body.side-resizing .pane, body.side-resizing webview, body.side-resizing iframe 
 .wd-bars { width: 100%; height: auto; }
 .wd-base { stroke: var(--w-line); stroke-width: 1; }
 .wd-bar { fill: var(--w-accent); }
+.wd-sec-head { display: flex; align-items: center; gap: 8px; }
+.wd-sec-head .seg { margin: 0; }
+.wd-sec-head .seg button { padding: 2px 10px; font-size: 12px; }
+.wd-bar.time { fill: var(--w-thread, var(--w-accent)); }
+.wd-time { display: inline-flex; align-items: center; gap: 4px; }
 .wd-bar.neg { fill: var(--w-muted); opacity: 0.55; }
 .wd-ax { fill: var(--w-muted); font-size: 10.5px; font-family: var(--w-ui); }
 .wd-ax.today { fill: var(--w-ink); font-weight: 700; }
@@ -2020,3 +2025,38 @@ h4 .kn-mini { display: inline; margin-inline-start: 6px; }
 .kn-facts { border: 1px dashed var(--w-accent); border-radius: var(--radius); padding: 8px 12px; }
 .kn-facts h4 { display: flex; align-items: center; gap: 6px; }
 .kn-facts h4 svg { color: var(--w-accent); }
+
+/* v3.4 feature 70: the quick note window (frameless, dragged by its head) */
+.app.quicknote { height: 100%; display: flex; flex-direction: column; background: var(--w-paper); color: var(--w-ink); border: 1px solid var(--w-line); box-sizing: border-box; }
+.qn-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; background: var(--w-accent); color: var(--w-on-accent); -webkit-app-region: drag; user-select: none; }
+.qn-head b { font-size: 13.5px; }
+.qn-head button { -webkit-app-region: no-drag; color: inherit; }
+.qn-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
+.qn-book { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--w-muted); }
+.qn-title, .qn-text, .qn-book select { font: inherit; background: var(--w-panel); color: var(--w-ink); border: 1px solid var(--w-line); border-radius: var(--radius); padding: 7px 9px; }
+.qn-title { font-weight: 600; }
+.qn-book select { flex: 1; min-width: 0; padding: 4px 6px; }
+.qn-text { flex: 1; min-height: 0; resize: none; line-height: 1.55; font-size: 14px; }
+.qn-title:focus, .qn-text:focus { outline: 2px solid var(--w-accent); outline-offset: -1px; }
+.qn-foot { display: flex; align-items: center; gap: 8px; }
+.qn-err { color: var(--w-danger); font-size: 12.5px; }
+.qn-ok { color: var(--w-accent); font-size: 12.5px; font-weight: 600; }
+
+/* v3.4 feature 77: the book on the phone */
+.dialog.phone-dlg { width: min(560px, calc(100vw - 40px)); }
+.phone-dlg h2 { display: flex; align-items: center; gap: 8px; }
+.phone-opts { display: flex; flex-direction: column; gap: 8px; padding-inline-start: 24px; }
+.phone-opts.off { opacity: 0.55; }
+.phone-folder { display: flex; align-items: center; gap: 8px; }
+.phone-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; background: var(--w-panel); border: 1px solid var(--w-line); border-radius: var(--radius); padding: 5px 8px; text-align: start; }
+.phone-status { display: flex; flex-direction: column; gap: 4px; font-size: 13px; border-top: 1px solid var(--w-line); padding-top: 12px; }
+
+/* v3.4: the keyboard shortcuts page in the settings */
+.kb-group { display: flex; flex-direction: column; gap: 4px; }
+.kb-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.kb-table td { padding: 4px 6px; border-bottom: 1px solid var(--w-line); vertical-align: middle; }
+.kb-table td:first-child { width: 42%; white-space: nowrap; }
+.kb-combo { display: inline-flex; align-items: center; gap: 2px; }
+.kb-combo kbd { font-family: var(--w-ui); font-size: 11.5px; background: var(--w-panel); border: 1px solid var(--w-line); border-bottom-width: 2px; border-radius: 4px; padding: 1px 6px; color: var(--w-ink); }
+.kb-plus { color: var(--w-muted); margin: 0 2px; font-size: 11px; }
+.kb-heb { color: var(--w-muted); font-size: 11.5px; margin-inline-start: 4px; }
