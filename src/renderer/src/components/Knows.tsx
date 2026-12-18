@@ -4,10 +4,11 @@ import { intlLocale, tx } from '@shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { Book } from '@shared/types'
 import { KIND_ONE, materialIcon, type Material, type MaterialKind } from '@shared/background'
-import type { Fact, IssuePlace } from '@shared/continuity'
+import { waitingLinks, type Fact, type IssuePlace } from '@shared/continuity'
+import { relationInfo } from '@shared/relations'
 import { api } from '../api'
 import { useAiReady } from '../ai'
-import { fillFromFacts, noteBook, placeLinks, ask, cancelAsk, cancelUpdate, jumpToQuote, linkSubject, markFactField, newTalk, pendingCount, runUpdate, setIssue, useKnows } from '../knows'
+import { fillFromFacts, noteBook, pageInfos, placeLinks, ask, cancelAsk, cancelUpdate, jumpToQuote, linkSubject, markFactField, newTalk, pendingCount, runUpdate, setIssue, useKnows } from '../knows'
 import { AiSettingsDialog } from './Review'
 import { Icon } from './Icons'
 import type { JumpTarget } from '../nav'
@@ -47,9 +48,9 @@ export function KnowsPanel({ book, onBook, goTo, openPage, show, onClose }: Prop
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book.path, chapterKey, k.c, k.loaded])
 
-  const update = async () => {
+  const update = async (again = false) => {
     if (!aiReady.ready) return setAiOpen(true)
-    const err = await runUpdate(book, onBook)
+    const err = await runUpdate(book, onBook, again)
     if (err) show(err, true)
     void pendingCount(book).then(setPending)
   }
@@ -91,7 +92,7 @@ export function KnowsPanel({ book, onBook, goTo, openPage, show, onClose }: Prop
         <div className="kn-status">
           {k.run ? (
             <>
-              <span>{tx('קורא את פרק "{0}" ({1} מתוך {2})…', k.run.title, k.run.i, k.run.n)}</span>
+              <span>{k.run.pages ? tx('מכניס את העובדות לדפי הרקע ולמפת הקשרים…') : tx('קורא את פרק "{0}" ({1} מתוך {2})…', k.run.title, k.run.i, k.run.n)}</span>
               <span className="grow" />
               <button className="ib" onClick={cancelUpdate}>
                 {tx('עצירה')}
@@ -104,6 +105,11 @@ export function KnowsPanel({ book, onBook, goTo, openPage, show, onClose }: Prop
                 {pending ? ` · ${tx('{0} חדשים או שהשתנו', pending)}` : ''}
               </span>
               <span className="grow" />
+              {pending === 0 && read > 0 && (
+                <button className="ib" disabled={!k.loaded} onClick={() => void update(true)} title={tx('Claude קורא שוב את כל הפרקים: עובדות, שדות וקשרים מחדש. סתירות שסימנת "בסדר" נשארות')}>
+                  {tx('קריאה מחדש')}
+                </button>
+              )}
               <button className="btn kn-update" disabled={!k.loaded || pending === 0} onClick={() => void update()} title={tx('Claude קורא רק פרקים חדשים או כאלה שהשתנו מאז העדכון הקודם')}>
                 {pending ? tx('עדכון ({0} פרקים)', pending) : tx('עדכון')}
               </button>
@@ -184,9 +190,44 @@ function FactsTab({ book, onBook, openPage, show, goTo }: { book: Book; onBook: 
     const err = await fillFromFacts(r.value.book, r.value.value.id, onBook)
     if (err) show(err, true)
   }
-  if (!facts.length) return <div className="bempty">{tx('עוד אין עובדות. לוחצים "עדכון", ו-Claude קורא את הפרקים.')}</div>
+  // v3.5: ties Claude read whose people have no character page yet
+  const waiting = waitingLinks(k.c, pageInfos(book.materials))
+  const missing = [...new Set(waiting.flatMap((w) => w.missing))]
+  const createPerson = async (name: string) => {
+    const r = await api.createMaterial(book.path, 'character', name)
+    if (!r.ok || !r.value) return show(r.error ?? tx('לא הצלחתי ליצור את הדף'), true)
+    onBook(r.value.book)
+    await linkSubject(book, name, r.value.value.id).catch(() => undefined)
+    await placeLinks(r.value.book, onBook)
+  }
+  const waitingCard = waiting.length > 0 && (
+    <div className="kn-card">
+      <h4>{tx('קשרים שמחכים לדף דמות')}</h4>
+      <div className="kn-mini">{tx('קשר נכנס למפת הקשרים כששתי הדמויות שלו הן דפי דמות. יוצרים דף, או מוסיפים את השם כ"שם נוסף" בדף קיים.')}</div>
+      {waiting.map(({ link }) => (
+        <div key={link.id} className="kn-row">
+          <span className="grow">
+            <strong>{link.a}</strong> ↔ <strong>{link.b}</strong> · {link.label || relationInfo(link.type).name}
+          </span>
+          <button className="kn-chip" onClick={() => void jumpToQuote(book, link.chapterId, link.quote, goTo)}>
+            {tx('פרק {0}', no(link.chapterId))}
+          </button>
+        </div>
+      ))}
+      <div className="kn-row">
+        <span className="grow kn-mini">{tx('אין דף ל:')}</span>
+        {missing.map((name) => (
+          <button key={name} className="ib" onClick={() => void createPerson(name)}>
+            <Icon name="plus" /> {name}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+  if (!facts.length) return waitingCard || <div className="bempty">{tx('עוד אין עובדות. לוחצים "עדכון", ו-Claude קורא את הפרקים.')}</div>
   return (
     <>
+      {waitingCard}
       {loose.size > 0 && (
         <div className="kn-card">
           <h4>{tx('בלי דף רקע')}</h4>
@@ -319,10 +360,10 @@ function AskTab({ book, goTo, onSettings }: { book: Book; goTo: (id: string, t?:
 export function PageFacts({ book, material: m, goTo, onBook, show }: { book: Book; material: Material; goTo: (id: string, t?: JumpTarget) => void; onBook: (b: Book) => void; show: (t: string, e?: boolean) => void }) {
   const k = useKnows(book)
   noteBook(book)
-  // a character page made in the binder: ties Claude read that waited for it go on the map
+  // a character page made in the binder (or given another name): ties Claude read that waited for it go on the map
   useEffect(() => {
     if (m.kind === 'character') void placeLinks(book, onBook)
-  }, [m.id, k.c.links.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [m.id, k.c.links.length, m.name, m.aliases.join('|')]) // eslint-disable-line react-hooks/exhaustive-deps
   const ids = new Set(book.chapters.map((c) => c.id))
   const facts = k.c.facts.filter((f) => f.pageId === m.id && ids.has(f.chapterId))
   if (!facts.length) return null
