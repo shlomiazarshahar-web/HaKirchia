@@ -5,13 +5,14 @@ import { tx, intlLocale } from '@shared/i18n'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Editor } from '@tiptap/react'
 import type { PMNode } from '@shared/types'
-import { KIND_ICON, KIND_LABEL, KIND_ONE, namesOf, occurrences, splitList, type InspirationImage, type Material, type MaterialField } from '@shared/background'
+import { KIND_LABEL, KIND_ONE, materialIcon, namesOf, WORLD_TEMPLATES, worldTemplate, type WorldTemplate, occurrences, splitList, type InspirationImage, type Material, type MaterialField } from '@shared/background'
 import { snippet } from '@shared/search'
 import { api } from '../api'
 import { droppedImagePaths, jumpFor, useBookTexts, useImageUrl } from '../background'
 import { ChapterBody, type SaveState } from './ChapterEditor'
 import { useBg } from './bgctx'
 import { Icon } from './Icons'
+import { CharacterRelations } from './Relations'
 
 // ---------------------------------------------------------------------------
 // A background page
@@ -62,10 +63,19 @@ export function MaterialPane({ material: m, ...props }: PageProps) {
     <main className="desk">
       <article className="paper sheet">
         <div className="docfile">
-          <Icon name={KIND_ICON[m.kind]} />
+          <Icon name={materialIcon(m)} />
           <span className="fname">
             {tx('חומרי רקע / {0}', KIND_LABEL[m.kind])}
           </span>
+          {m.kind === 'world' && (
+            <select className="world-kind" aria-label={tx('סוג הדף')} title={tx('סוג הדף (משנה רק את הסמל והשם, לא את השדות)')} value={m.template ?? 'free'} onChange={(e) => void update({ template: e.target.value as WorldTemplate })}>
+              {WORLD_TEMPLATES.map((t) => (
+                <option key={t} value={t}>
+                  {t === 'free' ? tx('אחר') : worldTemplate(t).label}
+                </option>
+              ))}
+            </select>
+          )}
           <span className="grow" />
           <button className="ib icon" title={tx('הצגת קובץ ה-Word של הדף בתיקייה')} aria-label={tx('הצגה בתיקייה')} onClick={() => void api.showMaterialFile(book.path, m.id)}>
             <Icon name="folder" />
@@ -74,12 +84,14 @@ export function MaterialPane({ material: m, ...props }: PageProps) {
             <Icon name="trash" />
           </button>
         </div>
-        <NameInput key={m.id} value={m.name} label={tx('שם ה{0}', KIND_ONE[m.kind])} autoFocus={bg.freshMaterial === m.id} onDone={(name) => void update({ name })} />
+        <NameInput key={m.id} value={m.name} label={m.kind === 'world' ? tx('שם הדף') : tx('שם ה{0}', KIND_ONE[m.kind])} autoFocus={bg.freshMaterial === m.id} onDone={(name) => void update({ name })} />
         <ChipsEditor items={m.tags} placeholder={tx('+ תווית (למשל דמות ראשית)')} label={tx('תוויות')} onChange={(tags) => void update({ tags })} />
 
-        <ImageStrip link={{ materialId: m.id }} empty={m.kind === 'research' ? tx('תמונות, מפות ומסמכים סרוקים') : m.kind === 'place' ? tx('תמונות של המקום') : tx('איך היא נראית')} />
+        <ImageStrip link={{ materialId: m.id }} empty={m.kind === 'research' ? tx('תמונות, מפות ומסמכים סרוקים') : m.kind === 'world' ? tx('תמונות, סמלים ודגלים') : m.kind === 'place' ? tx('תמונות של המקום') : tx('איך היא נראית')} />
 
         <FieldsEditor key={`f-${m.id}`} fields={m.fields} onChange={(fields) => void update({ fields })} />
+
+        {m.kind === 'character' && <CharacterRelations id={m.id} />}
 
         {m.kind !== 'research' && (
           <div className="mnames">
@@ -129,7 +141,7 @@ export function MaterialPane({ material: m, ...props }: PageProps) {
 
         {m.kind !== 'research' && (
           <section className="msec">
-            <h4>{tx('איפה {0}', m.kind === 'character' ? tx('הדמות מופיעה') : tx('המקום מופיע'))}</h4>
+            <h4>{tx('איפה {0}', m.kind === 'character' ? tx('הדמות מופיעה') : m.kind === 'world' ? tx('זה מופיע') : tx('המקום מופיע'))}</h4>
             <OccurrenceList names={namesOf(m)} />
           </section>
         )}
@@ -528,7 +540,7 @@ export function InChapter({ chapterId }: { chapterId: string }) {
           <div className="inch">
             {here.map(({ m, n }) => (
               <button key={m.id} className="chip mat" title={tx('{0} פעמים בפרק · פתיחת הדף', n)} onClick={() => bg.openMaterial(m.id)}>
-                <Icon name={KIND_ICON[m.kind]} size={13} /> {m.name}
+                <Icon name={materialIcon(m)} size={13} /> {m.name}
               </button>
             ))}
           </div>

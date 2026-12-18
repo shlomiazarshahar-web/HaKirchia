@@ -12,18 +12,103 @@ import { tx } from './i18n'
 import { NIQQUD_CLASS } from './hebrew'
 import { findInText, type SearchOptions } from './search'
 
-export type MaterialKind = 'character' | 'place' | 'research'
-export const MATERIAL_KINDS: MaterialKind[] = ['character', 'place', 'research']
+export type MaterialKind = 'character' | 'place' | 'world' | 'research'
+export const MATERIAL_KINDS: MaterialKind[] = ['character', 'place', 'world', 'research']
 /** Group names in the binder, and folder names on disk */
-export const KIND_LABEL: Record<MaterialKind, string> = { character: tx('דמויות'), place: tx('מקומות'), research: tx('מחקר') }
-export const KIND_ONE: Record<MaterialKind, string> = { character: tx('דמות'), place: tx('מקום'), research: tx('דף מחקר') }
-export const KIND_NEW: Record<MaterialKind, string> = { character: tx('דמות חדשה'), place: tx('מקום חדש'), research: tx('דף מחקר חדש') }
-export const KIND_ICON: Record<MaterialKind, string> = { character: 'person', place: 'place', research: 'research' }
-/** Fields a new page starts with (the writer can rename, remove or add) */
+export const KIND_LABEL: Record<MaterialKind, string> = { character: tx('דמויות'), place: tx('מקומות'), world: tx('עולם'), research: tx('מחקר') }
+export const KIND_ONE: Record<MaterialKind, string> = { character: tx('דמות'), place: tx('מקום'), world: tx('דף עולם'), research: tx('דף מחקר') }
+export const KIND_NEW: Record<MaterialKind, string> = { character: tx('דמות חדשה'), place: tx('מקום חדש'), world: tx('דף עולם חדש'), research: tx('דף מחקר חדש') }
+export const KIND_ICON: Record<MaterialKind, string> = { character: 'person', place: 'place', world: 'world', research: 'research' }
+/** Folder of each kind inside "חומרי רקע" (always Hebrew, like the rest of the book folder) */
+export const KIND_DIR: Record<MaterialKind, string> = { character: 'דמויות', place: 'מקומות', world: 'עולם', research: 'מחקר' }
+/** Fields a new page starts with (the writer can rename, remove or add). Relations between characters have their own section (feature 73). */
 export const DEFAULT_FIELDS: Record<MaterialKind, string[]> = {
-  character: [tx('גיל'), tx('מראה'), tx('מה היא רוצה'), tx('קשרים')],
+  character: [tx('גיל'), tx('מראה'), tx('מה היא רוצה')],
   place: [tx('איפה'), tx('תקופה'), tx('איך זה נראה')],
+  world: [],
   research: [tx('מקור')]
+}
+
+// ---------------------------------------------------------------------------
+// World pages (feature 74): the rules of the world, each kind of page with ready fields
+// ---------------------------------------------------------------------------
+
+export type WorldTemplate = 'magic' | 'history' | 'people' | 'religion' | 'realm' | 'nature' | 'free'
+export const WORLD_TEMPLATES: WorldTemplate[] = ['magic', 'history', 'people', 'religion', 'realm', 'nature', 'free']
+
+export interface WorldTemplateInfo {
+  /** What the page is, e.g. "מערכת קסם" */
+  label: string
+  /** Name of a new page of this kind */
+  fresh: string
+  icon: string
+  /** One line in the menu */
+  hint: string
+  fields: string[]
+}
+
+export function worldTemplate(t: WorldTemplate): WorldTemplateInfo {
+  switch (t) {
+    case 'magic':
+      return {
+        label: tx('מערכת קסם'),
+        fresh: tx('מערכת קסם חדשה'),
+        icon: 'wand',
+        hint: tx('מקור הכוח, מי יכול, המחיר והגבולות'),
+        fields: [tx('מקור הכוח'), tx('מי יכול להשתמש בו'), tx('איך משתמשים בו'), tx('המחיר'), tx('מה אי אפשר לעשות'), tx('איך זה נראה ומרגיש'), tx('מה אנשים חושבים על זה')]
+      }
+    case 'history':
+      return {
+        label: tx('היסטוריה'),
+        fresh: tx('אירוע היסטורי חדש'),
+        icon: 'scroll',
+        hint: tx('מלחמה, ייסוד, אסון: מה קרה ומה נשאר ממנו'),
+        fields: [tx('מתי'), tx('מה קרה'), tx('מי היו מעורבים'), tx('למה זה קרה'), tx('מה נשאר מזה היום'), tx('מה מספרים (ומה האמת)')]
+      }
+    case 'people':
+      return {
+        label: tx('עם'),
+        fresh: tx('עם חדש'),
+        icon: 'people',
+        hint: tx('עם, שבט או גזע: איפה חיים, שפה ומנהגים'),
+        fields: [tx('איפה הם חיים'), tx('מראה'), tx('שפה ושמות'), tx('מנהגים'), tx('שלטון'), tx('אמונה'), tx('יחס לעמים אחרים')]
+      }
+    case 'religion':
+      return {
+        label: tx('דת'),
+        fresh: tx('דת חדשה'),
+        icon: 'temple',
+        hint: tx('במה מאמינים, טקסים, מקומות קדושים'),
+        fields: [tx('במה מאמינים'), tx('אלים וישויות'), tx('טקסים וחגים'), tx('מקומות קדושים'), tx('כמורה'), tx('מי מאמין'), tx('מחלוקות')]
+      }
+    case 'realm':
+      return {
+        label: tx('ממלכה או ארגון'),
+        fresh: tx('ממלכה חדשה'),
+        icon: 'crown',
+        hint: tx('מדינה, מסדר, גילדה: מי שולט ובמה'),
+        fields: [tx('מי עומד בראש'), tx('איך שולטים'), tx('גבולות ושטח'), tx('כוח וצבא'), tx('בעלי ברית'), tx('אויבים'), tx('מה הם רוצים')]
+      }
+    case 'nature':
+      return {
+        label: tx('יצורים וטבע'),
+        fresh: tx('יצור חדש'),
+        icon: 'leaf',
+        hint: tx('חיות, צמחים ויצורים של העולם'),
+        fields: [tx('איך זה נראה'), tx('איפה חי'), tx('מה אוכל'), tx('כמה מסוכן'), tx('מה אנשים עושים איתו')]
+      }
+    default:
+      return { label: tx('דף עולם'), fresh: tx('דף עולם חדש'), icon: 'world', hint: tx('דף ריק עם שדות משלכם'), fields: [] }
+  }
+}
+
+/** The icon of a page (world pages by their kind) */
+export function materialIcon(m: Pick<Material, 'kind' | 'template'>): string {
+  return m.kind === 'world' && m.template ? worldTemplate(m.template).icon : KIND_ICON[m.kind]
+}
+/** What a page is, in one or two words ("דמות", "מערכת קסם") */
+export function materialKindName(m: Pick<Material, 'kind' | 'template'>): string {
+  return m.kind === 'world' && m.template && m.template !== 'free' ? worldTemplate(m.template).label : KIND_ONE[m.kind]
 }
 
 export const MATERIALS_DIR = 'חומרי רקע'
@@ -52,6 +137,8 @@ export interface Material {
   /** Attached files (in "חומרי רקע/קבצים"), opened with their Windows program */
   attachments: string[]
   at: number
+  /** World pages (feature 74): which kind of page it is (magic, history…) */
+  template?: WorldTemplate
 }
 
 /** A glossary entry (feature 20): how a term or name is written in the book, and its original */
@@ -115,12 +202,32 @@ export interface TimelineEvent {
   materialIds: string[]
 }
 
+/**
+ * How two characters are related (feature 73). Some kinds have a direction: in "parent" a is the
+ * parent of b, in "mentor" a teaches b. Kept in the manifest; the map and the family tree are drawn from these.
+ */
+export type RelationType = 'parent' | 'spouse' | 'sibling' | 'love' | 'friend' | 'enemy' | 'mentor' | 'other'
+export const RELATION_TYPES: RelationType[] = ['parent', 'spouse', 'sibling', 'love', 'friend', 'enemy', 'mentor', 'other']
+
+export interface Relation {
+  id: string
+  a: string
+  b: string
+  type: RelationType
+  /** The writer's own words for it ("דודה", "שותפים לפשע"); shown on the line */
+  label: string
+  note: string
+}
+
 export interface Background {
   materials: Material[]
   glossary: GlossaryEntry[]
   images: InspirationImage[]
   groups: InspirationGroup[]
   timeline: TimelineEvent[]
+  relations: Relation[]
+  /** Where each character stands on the relationship map (missing = placed automatically) */
+  relPos: Record<string, { x: number; y: number }>
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
@@ -146,7 +253,8 @@ export function normalizeBackground(raw: Partial<Record<keyof Background, unknow
       ...(str(m.original).trim() ? { original: str(m.original).trim() } : {}),
       file: m.file!,
       attachments: strs(m.attachments),
-      at: typeof m.at === 'number' ? m.at : 0
+      at: typeof m.at === 'number' ? m.at : 0,
+      ...(m.kind === 'world' && WORLD_TEMPLATES.includes(m.template as WorldTemplate) ? { template: m.template } : {})
     }))
   const mats = new Set(materials.map((m) => m.id))
   const glossary: GlossaryEntry[] = (Array.isArray(raw?.glossary) ? raw!.glossary : [])
@@ -208,7 +316,15 @@ export function normalizeBackground(raw: Partial<Record<keyof Background, unknow
       chapterIds: strs(e.chapterIds).filter((id) => chapters.has(id)),
       materialIds: strs(e.materialIds).filter((id) => mats.has(id))
     }))
-  return { materials, glossary, images, groups, timeline }
+  const seenRel = new Set<string>()
+  const relations: Relation[] = (Array.isArray(raw?.relations) ? raw!.relations : [])
+    .filter((r: Partial<Relation>) => r && typeof r.id === 'string' && mats.has(r.a as string) && mats.has(r.b as string) && r.a !== r.b)
+    .map((r: Partial<Relation>) => ({ id: r.id!, a: r.a!, b: r.b!, type: RELATION_TYPES.includes(r.type as RelationType) ? r.type! : 'other', label: str(r.label), note: str(r.note) }))
+    .filter((r) => (seenRel.has(r.id) ? false : (seenRel.add(r.id), true)))
+  const relPos: Record<string, { x: number; y: number }> = {}
+  const rawPos = raw?.relPos && typeof raw.relPos === 'object' ? (raw.relPos as Record<string, { x?: unknown; y?: unknown }>) : {}
+  for (const [id, p] of Object.entries(rawPos)) if (mats.has(id) && p && num(p.x) && num(p.y)) relPos[id] = { x: p.x as number, y: p.y as number }
+  return { materials, glossary, images, groups, timeline, relations, relPos }
 }
 
 /** Background pages of one kind, by name (the binder lists them like this) */

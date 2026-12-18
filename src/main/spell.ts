@@ -100,6 +100,7 @@ export function setupSpellcheck(win: BrowserWindow): void {
           submenu: [
             { label: tx('דמות'), click: send('character') },
             { label: tx('מקום'), click: send('place') },
+            { label: tx('דף עולם'), click: send('world') },
             { label: tx('דף מחקר'), click: send('research') }
           ]
         },

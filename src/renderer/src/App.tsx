@@ -49,11 +49,12 @@ import { ManuscriptDialog } from './components/Manuscript'
 import { editorStyleCss } from '@shared/bookhtml'
 import { MatterDialog } from './components/MatterDialog'
 import { elStyle, type ElementKey, type PublishSettings } from '@shared/publish'
-import { KIND_ICON, KIND_NEW, KIND_ONE, type Material, type MaterialKind } from '@shared/background'
+import { KIND_NEW, KIND_ONE, materialIcon, type Material, type MaterialKind, type WorldTemplate } from '@shared/background'
 import { BgContext, type BgActions } from './components/bgctx'
 import { Inspiration, PlanSwitch, Timeline, type PlanMode } from './components/Plan'
 import { MapView } from './components/MapView'
 import { AppearanceMap, PaceView, PayoffDialog, PlotGrid, SetupsView } from './components/Overview'
+import { RelationsView } from './components/Relations'
 import { titleFromQuote, type Setup, type StoryPlace } from '@shared/overview'
 import { PlanPane, rememberPlanPaneMode } from './components/PlanPane'
 import { TodayWords, useWritingLog, WritingDaysDialog } from './components/WritingDays'
@@ -790,6 +791,13 @@ export default function App() {
     setPlanMode(mode)
     void switchView('board')
   }
+  /** Feature 73: the relationship map, with one character picked when coming from their page */
+  const [relFocus, setRelFocus] = useState<{ id: string; n: number } | null>(null)
+  const openRelations = async (id?: string) => {
+    setPlanMode('relations')
+    if (id) setRelFocus((f) => ({ id, n: (f?.n ?? 0) + 1 }))
+    if (view !== 'board') await switchView('board')
+  }
 
   const toggleReview = () => {
     if (!book) return
@@ -963,9 +971,9 @@ export default function App() {
     setFocusKey(l.panes[at].key)
   }
 
-  const newMaterial = async (kind: MaterialKind) => {
+  const newMaterial = async (kind: MaterialKind, template?: WorldTemplate) => {
     if (!book) return
-    const r = await api.createMaterial(book.path, kind)
+    const r = await api.createMaterial(book.path, kind, undefined, template)
     if (!r.ok || !r.value) return show(r.error ?? tx('לא הצלחתי ליצור את הדף'), true)
     setBook(r.value.book)
     setFreshMaterial(r.value.value.id)
@@ -978,7 +986,7 @@ export default function App() {
   const fromSelection = async (kind: string, text: string) => {
     if (!book) return
     if (kind === 'setup' || kind === 'payoff') return markSetup(kind, text)
-    if (kind === 'character' || kind === 'place' || kind === 'research') {
+    if (kind === 'character' || kind === 'place' || kind === 'research' || kind === 'world') {
       const r = await api.createMaterial(book.path, kind, text)
       if (!r.ok || !r.value) return show(r.error ?? tx('לא הצלחתי ליצור את הדף'), true)
       setBook(r.value.book)
@@ -1073,7 +1081,8 @@ export default function App() {
         goTo: (id, t) => void goTo(id, t),
         openMaterial: (id) => void openBeside({ kind: 'material', id }),
         openGlossary: () => void openBeside({ kind: 'glossary' }),
-        newMaterial: (k) => void newMaterial(k),
+        newMaterial: (k, t) => void newMaterial(k, t),
+        openRelations: (id) => void openRelations(id),
         deleteMaterial: (id) => {
           const m = book.materials.find((x) => x.id === id)
           if (m) setDialog({ kind: 'deleteMaterial', material: m })
@@ -1579,6 +1588,7 @@ export default function App() {
         {inBoard && planMode === 'lines' && <PlotGrid bar={<PlanSwitch mode={planMode} onMode={setPlanMode} onBeside={planBeside} />} />}
         {inBoard && planMode === 'appear' && <AppearanceMap bar={<PlanSwitch mode={planMode} onMode={setPlanMode} onBeside={planBeside} />} />}
         {inBoard && planMode === 'pace' && <PaceView bar={<PlanSwitch mode={planMode} onMode={setPlanMode} onBeside={planBeside} />} />}
+        {inBoard && planMode === 'relations' && <RelationsView bar={<PlanSwitch mode={planMode} onMode={setPlanMode} onBeside={planBeside} />} focus={relFocus} />}
         {inBoard && planMode === 'setups' && <SetupsView bar={<PlanSwitch mode={planMode} onMode={setPlanMode} onBeside={planBeside} />} />}
         {inBoard && (planMode === 'cards' || planMode === 'table') && (
           <PlanArea
@@ -1641,7 +1651,9 @@ export default function App() {
               openMaterialIds={inWrite ? split!.panes.flatMap((p) => (p.content.kind === 'material' ? [p.content.id] : [])) : []}
               glossaryOpen={inWrite && split!.panes.some((p) => p.content.kind === 'glossary')}
               onOpenMaterial={(id) => void openBeside({ kind: 'material', id })}
-              onNewMaterial={(k) => void newMaterial(k)}
+              onNewMaterial={(k, t) => void newMaterial(k, t)}
+              onOpenRelations={() => void openRelations()}
+              relationsOpen={inBoard && planMode === 'relations'}
               onOpenGlossary={() => void openBeside({ kind: 'glossary' })}
               onMaterialMenu={(material, x, y) => setMenu({ material, x, y })}
               onRenameBook={(t) => void renameBook(t)}
@@ -1772,6 +1784,8 @@ export default function App() {
                 ? tx('הופעות · נספר לבד מהטקסט. לחיצה על משבצת קופצת להופעה הראשונה בפרק')
                 : planMode === 'pace'
                 ? tx('קצב · אורך כל פרק במילים. סטטיסטיקה בלבד')
+                : planMode === 'relations'
+                ? tx('מפת קשרים · גוררים מהעיגול הקטן שליד דמות אל דמות אחרת כדי לקשר ביניהן. לחיצה כפולה פותחת את הדף')
                 : planMode === 'setups'
                 ? tx('רמזים · מסמנים מילים בפרק ולוחצים לחיצה ימנית כדי לשתול רמז או לסמן את התשלום שלו')
                 : tx('לוח השראה · אפשר לגרור לכאן תמונות מהמחשב')}
@@ -1919,7 +1933,7 @@ export default function App() {
       {menu && 'material' in menu && (
         <div className="menu" role="menu" style={{ top: Math.min(menu.y, window.innerHeight - 200), left: Math.max(8, menu.x - 200) }} onClick={(e) => e.stopPropagation()}>
           <button role="menuitem" onClick={() => (void openBeside({ kind: 'material', id: menu.material.id }), setMenu(null))}>
-            <Icon name={KIND_ICON[menu.material.kind]} />
+            <Icon name={materialIcon(menu.material)} />
             {tx('פתיחה')}
           </button>
           <button role="menuitem" onClick={() => (book && void api.showMaterialFile(book.path, menu.material.id), setMenu(null))}>

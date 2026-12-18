@@ -244,24 +244,29 @@ export function formatCost(usd: number): string {
 // ---------------------------------------------------------------------------
 
 export interface BgPage {
-  kind: 'character' | 'place' | 'research'
+  kind: 'character' | 'place' | 'world' | 'research'
+  /** World pages: what the page is ("מערכת קסם") */
+  what?: string
   name: string
   aliases: string[]
   tags: string[]
   fields: { label: string; value: string }[]
   original?: string
   notes: string
+  /** Characters: how they are related to others ("הורה של נועה") */
+  relations?: string[]
 }
 
-const BG_KIND: Record<BgPage['kind'], string> = { character: 'דמות', place: 'מקום', research: 'מחקר' }
+const BG_KIND: Record<BgPage['kind'], string> = { character: 'דמות', place: 'מקום', world: 'עולם', research: 'מחקר' }
 
 /** Background pages and glossary as one text, kept within a size so it does not crowd out the chapter */
 export function backgroundText(pages: BgPage[], glossary: { term: string; original: string; variants: string[]; note: string }[], maxChars = 60000): string {
   const out: string[] = []
   for (const p of pages) {
-    const lines = [`[${BG_KIND[p.kind]}] ${p.name}${p.aliases.length ? ` (גם: ${p.aliases.join(', ')})` : ''}${p.original ? ` · במקור: ${p.original}` : ''}`]
+    const lines = [`[${p.what ? `${BG_KIND[p.kind]}: ${p.what}` : BG_KIND[p.kind]}] ${p.name}${p.aliases.length ? ` (גם: ${p.aliases.join(', ')})` : ''}${p.original ? ` · במקור: ${p.original}` : ''}`]
     if (p.tags.length) lines.push(`תוויות: ${p.tags.join(', ')}`)
     for (const f of p.fields) if (f.value.trim()) lines.push(`${f.label}: ${f.value.trim()}`)
+    if (p.relations?.length) lines.push(`קשרים: ${p.relations.join('; ')}`)
     if (p.notes.trim()) lines.push(p.notes.trim())
     out.push(lines.join('\n'))
   }
