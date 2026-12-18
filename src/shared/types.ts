@@ -324,3 +324,12 @@ export interface CtxMenu {
   y: number
   items: CtxMenuItem[]
 }
+
+/** Round 3.3: is Claude Desktop connected to the book (read only)? */
+export interface DesktopState {
+  /** Claude Desktop seems installed (its settings folder exists) */
+  installed: boolean
+  connected: boolean
+  /** The portable exe cannot be started by Claude Desktop (it unpacks to a new folder each run) */
+  portable: boolean
+}

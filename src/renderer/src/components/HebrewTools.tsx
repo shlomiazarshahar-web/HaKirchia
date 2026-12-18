@@ -11,6 +11,7 @@ import { EDITOR_FONTS } from '../fonts'
 import { setAccent, setAskStopNote, setCustomFonts, setTypography, usePrefs } from '../prefs'
 import { ACCENTS, DEFAULT_ACCENT, accentSwatch } from '@shared/accent'
 import { AiSettingsDialog } from './Review'
+import { DesktopSection } from './ClaudeDesktop'
 import { useAi, useAiKey, useCc } from '../ai'
 import { AutoNiqqud } from './WordTools'
 
@@ -456,6 +457,7 @@ export function WritingSettings({ onClose }: { onClose: () => void }) {
           </div>
           <p className="lp-note">{tx('מנוי או מפתח, מודל, הנחיות וסוגי ביקורת. הביקורת עצמה נפתחת מהכפתור "ביקורת" בסרגל העליון כשספר פתוח, או מתוך תרגיל בסדנה.')}</p>
         </section>
+        <DesktopSection />
           </>
         )}
         {aiOpen && <AiSettingsDialog onClose={() => setAiOpen(false)} />}

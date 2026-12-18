@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import type { PaneLayout } from '../shared/panes'
 import type { WordComment } from '../shared/comments'
-import type { AltDraft, Book, CtxMenu, Bookmark, ChapterStatus, DrawerItem, PrivateNote, Version, CustomFont, FocusSettings, LoadedChapter, OpResult, OutlineNode, PMNode, RecentBook, Settings, SoundSettings, SpellStatus, Theme } from '../shared/types'
+import type { AltDraft, Book, CtxMenu, DesktopState, Bookmark, ChapterStatus, DrawerItem, PrivateNote, Version, CustomFont, FocusSettings, LoadedChapter, OpResult, OutlineNode, PMNode, RecentBook, Settings, SoundSettings, SpellStatus, Theme } from '../shared/types'
 import type { TypographySettings } from '../shared/hebrew'
 import type { StopPoint } from '../shared/stoppoint'
 import type { ChapterSource, SplitItem } from '../shared/translation'
@@ -19,6 +19,7 @@ import type { RecoveryEntry, RecoveryItem } from '../shared/recovery'
 import type { BackupChapter, BackupInfo, BackupSettings } from '../shared/backup'
 import type { MapData, MapInfo } from '../shared/maps'
 import type { MapCheckRequest } from '../shared/mapcheck'
+import type { AskRequest, Continuity, ReadRequest } from '../shared/continuity'
 import type { GlossaryEntry, InspirationGroup, InspirationImage, Material, MaterialKind, Relation, TimelineEvent, WorldTemplate } from '../shared/background'
 
 type BookAnd<T> = OpResult<{ book: Book; value: T }>
@@ -106,6 +107,14 @@ const api = {
   /** value: the model that answered */
   ccTest: (): Promise<OpResult<string>> => ipcRenderer.invoke('cc:test'),
   cancelAi: (jobId: string): Promise<void> => ipcRenderer.invoke('ai:cancel', jobId),
+  // Round 3.3: Claude knows the book (71 continuity bible, 72 questions), Claude Desktop connection
+  continuityRead: (jobId: string, req: ReadRequest, engine?: Engine): Promise<OpResult<{ json: string; usage: Usage }>> => ipcRenderer.invoke('ai:continuityRead', jobId, req, engine),
+  askBook: (jobId: string, req: AskRequest, engine?: Engine): Promise<OpResult<{ json: string; usage: Usage }>> => ipcRenderer.invoke('ai:askBook', jobId, req, engine),
+  getContinuity: (bookPath: string): Promise<OpResult<Continuity>> => ipcRenderer.invoke('continuity:get', bookPath),
+  setContinuity: (bookPath: string, c: Continuity): Promise<OpResult<Continuity>> => ipcRenderer.invoke('continuity:set', bookPath, c),
+  desktopStatus: (): Promise<OpResult<DesktopState>> => ipcRenderer.invoke('desktop:status'),
+  desktopConnect: (): Promise<OpResult<DesktopState>> => ipcRenderer.invoke('desktop:connect'),
+  desktopDisconnect: (): Promise<OpResult<DesktopState>> => ipcRenderer.invoke('desktop:disconnect'),
   // Hebrew writing tools (round 10)
   synonyms: (word: string, sentence: string): Promise<OpResult<SynonymSense[]>> => ipcRenderer.invoke('words:synonyms', word, sentence),
   nakdan: (text: string, by: 'dicta' | 'claude'): Promise<OpResult<NakdanToken[]>> => ipcRenderer.invoke('words:nakdan', text, by),

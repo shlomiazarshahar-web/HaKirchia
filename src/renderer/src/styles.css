@@ -1974,3 +1974,49 @@ g.sp-arc.paid circle { fill: var(--w-accent); }
 .menu.ctxmenu .msub > button > svg:last-child { width: 13px; height: 13px; color: var(--w-muted); }
 .menu.ctxmenu .msub > button > svg:last-child { transform: rotate(90deg); }
 .menu.ctxmenu .msub.to-right > button > svg:last-child { transform: rotate(-90deg); }
+
+/* ---------------------------------------------------------------------------
+   Round 3.3: "Claude מכיר את הספר" (continuity bible 71, questions 72)
+   --------------------------------------------------------------------------- */
+.kn-panel { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--w-panel); overflow: hidden; }
+.kn-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--w-line); }
+.kn-head > svg { color: var(--w-accent); }
+.kn-tabs { display: flex; gap: 4px; padding: 0 10px; border-bottom: 1px solid var(--w-line); }
+.kn-tabs button { all: unset; cursor: pointer; padding: 7px 10px; font-size: 13.5px; color: var(--w-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; gap: 6px; align-items: center; }
+.kn-tabs button[aria-selected='true'] { color: var(--w-accent); border-bottom-color: var(--w-accent); font-weight: 600; }
+.kn-count { background: var(--w-soft); color: var(--w-ink); border-radius: 10px; padding: 0 7px; font-size: 12px; font-weight: 600; }
+.kn-status { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 13px; color: var(--w-muted); flex-wrap: wrap; }
+.kn-note { margin: 0 12px 6px; font-size: 13px; color: var(--w-muted); }
+.kn-body { flex: 1; overflow: auto; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+.kn-card { border: 1px solid var(--w-line); background: var(--w-paper); border-radius: var(--radius); padding: 10px 12px; }
+.kn-card h4 { margin: 0 0 6px; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.kn-card p { margin: 0 0 8px; font-size: 13.5px; }
+.kn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--w-danger); flex: none; }
+.kn-vs { display: grid; gap: 6px; margin-bottom: 8px; }
+.kn-vs > div { display: flex; gap: 8px; align-items: baseline; background: var(--w-panel); border-radius: 6px; padding: 5px 8px; font-size: 13.5px; }
+.kn-vs q, .kn-src q { font-family: var(--editor-font); background: var(--w-hl); border-radius: 3px; padding: 0 3px; quotes: none; }
+.kn-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.kn-chip { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; background: var(--w-soft); border-radius: 12px; padding: 1px 9px; font-size: 12.5px; font-weight: 600; white-space: nowrap; flex: none; }
+.kn-chip svg { width: 12px; height: 12px; }
+.kn-chip:hover, .kn-chip:focus-visible { outline: 1px solid var(--w-accent); }
+.kn-chip.plain { cursor: default; outline: none; }
+.kn-row { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; border-top: 1px solid var(--w-line); font-size: 13.5px; }
+.kn-card h4 + .kn-row, .kn-page summary + .kn-row, .kn-facts h4 + .kn-row { border-top: 0; }
+.kn-mini { display: block; font-size: 12px; color: var(--w-muted); font-weight: 400; }
+h4 .kn-mini { display: inline; margin-inline-start: 6px; }
+.kn-page summary { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 4px 0; font-size: 13.5px; }
+.kn-page summary::-webkit-details-marker { display: none; }
+.kn-ask { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 8px; }
+.kn-chat { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.kn-you { background: var(--w-soft); border-radius: 10px; padding: 6px 10px; margin-inline-start: auto; width: fit-content; max-width: 88%; font-size: 13.5px; margin-bottom: 6px; white-space: pre-wrap; }
+.kn-ans { border: 1px solid var(--w-line); background: var(--w-paper); border-radius: var(--radius); padding: 8px 10px; font-size: 13.5px; }
+.kn-ans p { margin: 0 0 6px; white-space: pre-wrap; }
+.kn-src { display: flex; gap: 8px; align-items: baseline; border-top: 1px solid var(--w-line); padding: 5px 0; }
+.kn-wait { display: flex; align-items: center; gap: 10px; color: var(--w-muted); }
+.kn-input { position: sticky; bottom: -12px; background: var(--w-panel); padding: 6px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.kn-input textarea { font: inherit; font-size: 14px; resize: vertical; min-height: 44px; border: 1px solid var(--w-line); border-radius: var(--radius); padding: 6px 8px; background: var(--w-paper); color: var(--w-ink); }
+.kn-input-row { display: flex; gap: 6px; align-items: center; }
+.kn-foot { margin: 0; padding: 4px 12px 6px; font-size: 12px; color: var(--w-muted); border-top: 1px solid var(--w-line); }
+.kn-facts { border: 1px dashed var(--w-accent); border-radius: var(--radius); padding: 8px 12px; }
+.kn-facts h4 { display: flex; align-items: center; gap: 6px; }
+.kn-facts h4 svg { color: var(--w-accent); }

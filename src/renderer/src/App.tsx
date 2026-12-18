@@ -17,6 +17,7 @@ import { api, flushAll, onWordsReport, setPendingStop } from './api'
 import { SideResizer } from './components/SideResizer'
 import { IconSprite, Icon } from './components/Icons'
 import { ContextMenu } from './components/ContextMenu'
+import { KnowsPanel } from './components/Knows'
 import { Home } from './components/Home'
 import { UpdateBanner } from './components/Update'
 import { Binder } from './components/Binder'
@@ -580,7 +581,7 @@ export default function App() {
         i = i + 1
       } else {
         // full: never over the original, Google Translate or the review
-        const j = l.panes.findIndex((p, k) => k !== i && !['pdf', 'web', 'review', 'bilingual', 'proof'].includes(p.content.kind))
+        const j = l.panes.findIndex((p, k) => k !== i && !['pdf', 'web', 'review', 'bilingual', 'proof', 'knows'].includes(p.content.kind))
         i = j >= 0 ? j : l.panes.findIndex((_, k) => k !== i)
       }
     }
@@ -813,6 +814,15 @@ export default function App() {
     void openBeside({ kind: 'review' })
   }
 
+  /** Round 3.3: "Claude מכיר את הספר" (continuity bible and questions), beside the chapter */
+  const toggleKnows = () => {
+    if (!book) return
+    if (focusMode) exitFocus()
+    const at = split ? split.panes.findIndex((p) => p.content.kind === 'knows') : -1
+    if (split && at >= 0 && view === 'write') return updateSplit(closePane(split, at))
+    void openBeside({ kind: 'knows' })
+  }
+
   /** Feature 79: the proofreading pane, beside the chapter */
   const toggleProof = () => {
     if (!book) return
@@ -931,7 +941,7 @@ export default function App() {
   // ---------------------------------------------------------------------------
 
   /** Shows something next to the pane in focus (a background page, the glossary), or brings it forward when already shown */
-  const openBeside = async (content: { kind: 'material'; id: string } | { kind: 'glossary' } | { kind: 'review' } | { kind: 'plan' } | { kind: 'proof' }) => {
+  const openBeside = async (content: { kind: 'material'; id: string } | { kind: 'glossary' } | { kind: 'review' } | { kind: 'plan' } | { kind: 'proof' } | { kind: 'knows' }) => {
     if (!book || !split) return
     if (view !== 'write') {
       await flushAll()
@@ -1532,6 +1542,10 @@ export default function App() {
                 <Icon name="review" />
                 <span className="lbl">{tx('ביקורת')}</span>
               </button>
+              <button className="ib p2" title={tx('Claude מכיר את הספר: ספר המשכיות שמתריע על סתירות, ושאלות על הספר')} aria-pressed={inWrite && !!split?.panes.some((p) => p.content.kind === 'knows')} onClick={toggleKnows}>
+                <Icon name="spark" />
+                <span className="lbl">{tx('Claude מכיר')}</span>
+              </button>
               <button className="ib p3" title={tx('הגהה מכנית, בלי Claude: רווחים כפולים, פיסוק, מירכאות, מילים כפולות')} aria-pressed={inWrite && !!split?.panes.some((p) => p.content.kind === 'proof')} onClick={toggleProof}>
                 <Icon name="check" />
                 <span className="lbl">{tx('הגהה')}</span>
@@ -1706,6 +1720,7 @@ export default function App() {
                 renderPlan={() => (
                   <PlanPane activeId={activeId} onOpenChapter={openFromPlan} onOutline={saveOutline} onMeta={updateMeta} onContextMenu={(chapter, x, y) => setMenu({ chapter, x, y })} onOpenInPlan={openInPlan} />
                 )}
+                renderKnows={(onClose) => <KnowsPanel book={book} onBook={setBook} goTo={(id, t) => void goTo(id, t)} openPage={(id) => void openBeside({ kind: 'material', id })} show={show} onClose={onClose} />}
                 renderProof={(ch) => <ProofPane book={book} chapter={ch} onBook={setBook} goTo={(id, t) => void goTo(id, t)} show={show} />}
                 renderReview={(onClose) => (
                   <ReviewPanel key={book.path} target={{ mode: 'book', book, chapter: reviewChapter, editor, goTo: (id, t) => void goTo(id, t) }} onClose={onClose} show={show} />

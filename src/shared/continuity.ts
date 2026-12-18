@@ -1,0 +1,418 @@
+// Round 3.3 "Claude מכיר את הספר":
+//   feature 71, the continuity bible: Claude reads each chapter once, writes down what it says about the
+//   characters, places and world (age, looks, who knows what and from when), fills the background pages'
+//   EMPTY fields, and flags contradictions with what earlier chapters (or the pages) said.
+//   feature 72, questions about the book: Claude gets the whole book and answers with quotes that jump.
+// Pure logic: the prompts, the answer shapes, and merging a chapter's answer into what is stored.
+//
+// On disk: <book>/ספר המשכיות.json (written by the main process, read also by the Claude Desktop connection).
+
+import { getLocale } from './i18n'
+import { foldText, type ChatTurn } from './review'
+import { pageForName, type PageName, type MaterialKind } from './background'
+
+export const CONTINUITY_FILE = 'ספר המשכיות.json'
+
+export type FactKind = MaterialKind | 'other'
+
+/** One thing the book says about someone or something */
+export interface Fact {
+  id: string
+  /** Who or what it is about, as Claude named it */
+  subject: string
+  kind: FactKind
+  /** The background page it belongs to (by its names), when there is one */
+  pageId?: string
+  /** The fact, short ("עיניים ירוקות") */
+  text: string
+  chapterId: string
+  /** Exact words from the chapter, to jump to */
+  quote: string
+  /** Claude put it into this empty field of the page */
+  field?: string
+}
+
+export interface IssuePlace {
+  /** '' = the background page (what the writer wrote there) */
+  chapterId: string
+  quote: string
+}
+
+/** A contradiction Claude found */
+export interface Issue {
+  id: string
+  title: string
+  text: string
+  a: IssuePlace
+  b?: IssuePlace
+  status: 'open' | 'dismissed' | 'fixed'
+  at: number
+}
+
+export interface Continuity {
+  /** Each chapter read, with a fingerprint of its text then (changed text = read again) */
+  read: Record<string, { sig: string; at: number }>
+  facts: Fact[]
+  issues: Issue[]
+}
+
+export const emptyContinuity = (): Continuity => ({ read: {}, facts: [], issues: [] })
+
+const str = (v: unknown): string => (typeof v === 'string' ? v : '')
+const KINDS: FactKind[] = ['character', 'place', 'world', 'research', 'other']
+
+export function normalizeContinuity(raw: unknown): Continuity {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof Continuity, unknown>>
+  const read: Continuity['read'] = {}
+  if (r.read && typeof r.read === 'object')
+    for (const [id, v] of Object.entries(r.read as Record<string, { sig?: unknown; at?: unknown }>)) if (v && typeof v.sig === 'string') read[id] = { sig: v.sig, at: typeof v.at === 'number' ? v.at : 0 }
+  const facts: Fact[] = (Array.isArray(r.facts) ? r.facts : [])
+    .filter((f: Partial<Fact>) => f && typeof f.id === 'string' && typeof f.text === 'string' && typeof f.chapterId === 'string')
+    .map((f: Partial<Fact>) => ({
+      id: f.id!,
+      subject: str(f.subject),
+      kind: KINDS.includes(f.kind as FactKind) ? (f.kind as FactKind) : 'other',
+      ...(f.pageId ? { pageId: str(f.pageId) } : {}),
+      text: f.text!,
+      chapterId: f.chapterId!,
+      quote: str(f.quote),
+      ...(f.field ? { field: str(f.field) } : {})
+    }))
+  const place = (p: unknown): IssuePlace | undefined => (p && typeof p === 'object' ? { chapterId: str((p as IssuePlace).chapterId), quote: str((p as IssuePlace).quote) } : undefined)
+  const issues: Issue[] = (Array.isArray(r.issues) ? r.issues : [])
+    .filter((x: Partial<Issue>) => x && typeof x.id === 'string' && place(x.a))
+    .map((x: Partial<Issue>) => ({
+      id: x.id!,
+      title: str(x.title),
+      text: str(x.text),
+      a: place(x.a)!,
+      ...(place(x.b) ? { b: place(x.b) } : {}),
+      status: x.status === 'dismissed' || x.status === 'fixed' ? x.status : 'open',
+      at: typeof x.at === 'number' ? x.at : 0
+    }))
+  return { read, facts, issues }
+}
+
+/** A short fingerprint of a chapter's text: changed text means the chapter is read again */
+export function textSig(paras: string[]): string {
+  let h = 2166136261
+  const s = paras.join('\n')
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return `${s.length}:${(h >>> 0).toString(36)}`
+}
+
+/** Chapters to read in the next update: new ones and those whose text changed (and not empty) */
+export function chaptersToRead(c: Continuity, chapters: { id: string; paras: string[] }[]): string[] {
+  return chapters.filter((ch) => ch.paras.join('').trim() && c.read[ch.id]?.sig !== textSig(ch.paras)).map((ch) => ch.id)
+}
+
+// ---------------------------------------------------------------------------
+// Reading one chapter (feature 71)
+// ---------------------------------------------------------------------------
+
+/** A background page as Claude sees it while reading: its names and fields (empty ones may be filled) */
+export interface PageInfo {
+  id: string
+  kind: MaterialKind
+  names: string[]
+  fields: { label: string; value: string }[]
+}
+
+export interface ReadRequest {
+  bookTitle: string
+  /** All the chapters, numbered in order, for "פרק 3" in the answers */
+  chapterTitles: string[]
+  /** The chapter being read (1-based) */
+  chapterNo: number
+  paras: string[]
+  notes?: string[]
+  pages: PageInfo[]
+  /** What earlier readings found in the other chapters */
+  known: string
+  /** Contradictions the writer said are fine */
+  dismissed: string[]
+}
+
+const LANG_NOTE: Record<string, string> = {
+  en: '\nכתוב את השדות title ו-text של הסתירות באנגלית. העובדות עצמן נכתבות בשפת הספר.',
+  ru: '\nכתוב את השדות title ו-text של הסתירות ברוסית. העובדות עצמן נכתבות בשפת הספר.'
+}
+
+export function readSystem(): string {
+  return `אתה עובד בתוך "הכריכייה", מעבד תמלילים לכתיבת ספרים, ומנהל עבור הכותב "ספר המשכיות": רשימה של כל מה שהספר קובע על הדמויות, המקומות והעולם.
+בכל פעם אתה מקבל פרק אחד, את דפי הרקע שהכותב כתב, ואת מה שכבר נרשם מהפרקים האחרים.
+1. עובדות (facts): כתוב כל דבר קבוע או חשוב שהפרק קובע על דמות, מקום או חלק בעולם: גיל, מראה, משפחה, עיסוק, איפה גרים, תכונות, יכולות, חוקים של הקסם, ובמיוחד מי יודע מה ומאיזה רגע ("נועה יודעת על המכתב"). עובדה קצרה, בשפת הספר, בלי פרשנות. לא עלילה רגעית ("נועה הלכה למטבח") אלא מה שחשוב לזכור לפרקים הבאים. subject הוא השם של הדמות או המקום כמו שהוא מופיע בדפי הרקע (אם יש דף), אחרת כמו בטקסט. kind: character, place, world או other.
+2. שדות ריקים: אם לדמות או למקום יש דף רקע עם שדה ריק (value ריק) שהעובדה עונה עליו, כתוב בשדה field את שם השדה בדיוק כמו בדף, ובשדה value את מה שייכתב בו. אחרת השאר את field ואת value ריקים. לעולם אל תציע ערך לשדה שכבר כתוב בו משהו.
+3. סתירות (issues): רק סתירות ממשיות בין הפרק הזה לבין מה שנרשם מפרקים אחרים או מה שכתוב בדפי הרקע: צבע עיניים שהשתנה, גיל שלא מסתדר, דמות שיודעת משהו שעוד לא יכלה לדעת, מת שחוזר, מקום שזז. לא עניין של סגנון ולא השערות. other_chapter הוא מספר הפרק שבו נאמר הדבר הסותר, או 0 אם זה כתוב בדף הרקע. אל תעלה שוב סתירה מהרשימה שהכותב אמר שהיא בסדר.
+כל quote חייב להיות העתקה מדויקת של מילים רצופות מהטקסט (מהפרק הזה, ובסתירות other_quote מהמקום האחר כפי שנרשם), כדי שהתוכנה תמצא אותו.
+הדגשות מסומנות *כך* ו**כך**, והערות שוליים [^1]: הסימנים לא חלק מהטקסט ולא מצטטים אותם.${LANG_NOTE[getLocale()] ?? ''}`
+}
+
+const esc = (s: string) => s.replace(/"/g, '״')
+
+export function pagesText(pages: PageInfo[]): string {
+  if (!pages.length) return '(אין עדיין דפי רקע)'
+  const KIND_HE: Record<MaterialKind, string> = { character: 'דמות', place: 'מקום', world: 'עולם', research: 'מחקר' }
+  return pages
+    .map((p) => {
+      const head = `${KIND_HE[p.kind]}: ${p.names[0]}${p.names.length > 1 ? ` (נקרא גם: ${p.names.slice(1).join(', ')})` : ''}`
+      const fields = p.fields.map((f) => `  ${f.label}: ${f.value.trim() ? f.value.trim() : '(ריק)'}`)
+      return [head, ...fields].join('\n')
+    })
+    .join('\n')
+}
+
+export function readMessage(req: ReadRequest): string {
+  const list = req.chapterTitles.map((t, i) => `${i + 1}. ${t}`).join('\n')
+  const notes = req.notes?.length ? `\n<הערות_שוליים>\n${req.notes.map((t, i) => `[^${i + 1}] ${t}`).join('\n')}\n</הערות_שוליים>` : ''
+  return `הספר: "${req.bookTitle}". הפרקים:
+${list}
+
+<דפי_רקע>
+${pagesText(req.pages)}
+</דפי_רקע>
+
+<מה_שכבר_נרשם>
+${req.known.trim() || '(עוד לא נרשם כלום)'}
+</מה_שכבר_נרשם>
+${req.dismissed.length ? `\nסתירות שהכותב אמר שהן בסדר (לא להעלות שוב):\n${req.dismissed.map((d) => `- ${d}`).join('\n')}\n` : ''}
+<פרק מספר="${req.chapterNo}" כותרת="${esc(req.chapterTitles[req.chapterNo - 1] ?? '')}">
+${req.paras.join('\n')}
+</פרק>${notes}
+
+קרא את פרק ${req.chapterNo} ורשום את העובדות, השדות הריקים שאפשר למלא, והסתירות.`
+}
+
+export const READ_SCHEMA = {
+  type: 'object',
+  properties: {
+    facts: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          subject: { type: 'string' },
+          kind: { type: 'string', enum: ['character', 'place', 'world', 'other'] },
+          text: { type: 'string' },
+          quote: { type: 'string' },
+          field: { type: 'string' },
+          value: { type: 'string' }
+        },
+        required: ['subject', 'kind', 'text', 'quote', 'field', 'value'],
+        additionalProperties: false
+      }
+    },
+    issues: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          text: { type: 'string' },
+          quote: { type: 'string' },
+          other_chapter: { type: 'integer' },
+          other_quote: { type: 'string' }
+        },
+        required: ['title', 'text', 'quote', 'other_chapter', 'other_quote'],
+        additionalProperties: false
+      }
+    }
+  },
+  required: ['facts', 'issues'],
+  additionalProperties: false
+} as const
+
+export interface ReadAnswer {
+  facts: { subject: string; kind: FactKind; text: string; quote: string; field: string; value: string }[]
+  issues: { title: string; text: string; quote: string; other_chapter: number; other_quote: string }[]
+}
+
+export function parseRead(json: string): ReadAnswer {
+  let raw: unknown
+  try {
+    raw = JSON.parse(json)
+  } catch {
+    const m = json.match(/\{[\s\S]*\}/)
+    raw = m ? JSON.parse(m[0]) : {}
+  }
+  const r = (raw ?? {}) as Partial<ReadAnswer>
+  return {
+    facts: (Array.isArray(r.facts) ? r.facts : [])
+      .filter((f) => f && typeof f.text === 'string' && f.text.trim())
+      .map((f) => ({ subject: str(f.subject).trim(), kind: KINDS.includes(f.kind) ? f.kind : 'other', text: f.text.trim(), quote: str(f.quote).trim(), field: str(f.field).trim(), value: str(f.value).trim() })),
+    issues: (Array.isArray(r.issues) ? r.issues : [])
+      .filter((x) => x && typeof x.title === 'string')
+      .map((x) => ({ title: x.title.trim(), text: str(x.text).trim(), quote: str(x.quote).trim(), other_chapter: typeof x.other_chapter === 'number' ? x.other_chapter : 0, other_quote: str(x.other_quote).trim() }))
+  }
+}
+
+/** What the other chapters said, as lines for Claude ("נועה: עיניים ירוקות (פרק 1: "עיניה הירוקות")") */
+export function knownText(c: Continuity, chapterIds: string[], skip: string): string {
+  const no = new Map(chapterIds.map((id, i) => [id, i + 1]))
+  const by = new Map<string, string[]>()
+  for (const f of c.facts) {
+    if (f.chapterId === skip || !no.has(f.chapterId)) continue
+    const k = f.subject || '?'
+    if (!by.has(k)) by.set(k, [])
+    by.get(k)!.push(`  - ${f.text} (פרק ${no.get(f.chapterId)}${f.quote ? `: "${f.quote}"` : ''})`)
+  }
+  return [...by.entries()].map(([k, lines]) => `${k}:\n${lines.join('\n')}`).join('\n')
+}
+
+/** A contradiction as one line, for "the writer said this is fine" */
+export const issueLine = (x: Pick<Issue, 'title' | 'text'>): string => `${x.title}${x.text ? `: ${x.text}` : ''}`
+
+/** A field to fill on a page: the page, the field's label, and what to write */
+export interface FieldFill {
+  pageId: string
+  label: string
+  value: string
+}
+
+let n = 0
+const newId = (): string => `${Date.now().toString(36)}${(n++).toString(36)}${Math.random().toString(36).slice(2, 6)}`
+
+/**
+ * Puts one chapter's reading into the stored continuity: its old facts and its open contradictions are
+ * replaced; fields to fill are returned (only fields that are empty on the page now, each once).
+ */
+export function mergeRead(c: Continuity, chapterId: string, sig: string, ans: ReadAnswer, pages: PageInfo[], chapterIds: string[], at = Date.now()): { next: Continuity; fills: FieldFill[] } {
+  const names: PageName[] = pages.map((p) => ({ id: p.id, kind: p.kind, names: p.names }))
+  const facts: Fact[] = c.facts.filter((f) => f.chapterId !== chapterId)
+  const fills: FieldFill[] = []
+  const filled = new Set<string>()
+  for (const f of ans.facts) {
+    const page = f.subject ? pageForName(names, f.subject) : null
+    const info = page ? pages.find((p) => p.id === page.id) : undefined
+    let field: string | undefined
+    if (info && f.field && f.value) {
+      const target = info.fields.find((x) => x.label.trim() === f.field.trim())
+      const key = `${info.id}|${target?.label}`
+      if (target && !target.value.trim() && !filled.has(key)) {
+        filled.add(key)
+        fills.push({ pageId: info.id, label: target.label, value: f.value })
+        field = target.label
+      }
+    }
+    facts.push({ id: newId(), subject: page ? (info?.names[0] ?? f.subject) : f.subject, kind: page ? page.kind : f.kind, ...(page ? { pageId: page.id } : {}), text: f.text, chapterId, quote: f.quote, ...(field ? { field } : {}) })
+  }
+  // contradictions that involve this chapter are found again (or not) by this reading
+  const keep = c.issues.filter((x) => x.status === 'dismissed' || (x.a.chapterId !== chapterId && x.b?.chapterId !== chapterId))
+  const seen = new Set(keep.map((x) => foldText(issueLine(x)).text))
+  const issues: Issue[] = [...keep]
+  for (const x of ans.issues) {
+    const key = foldText(issueLine(x)).text
+    if (seen.has(key)) continue
+    seen.add(key)
+    const other = x.other_chapter >= 1 && x.other_chapter <= chapterIds.length ? chapterIds[x.other_chapter - 1] : ''
+    issues.push({ id: newId(), title: x.title, text: x.text, a: { chapterId, quote: x.quote }, ...(x.other_quote || other ? { b: { chapterId: other, quote: x.other_quote } } : {}), status: 'open', at })
+  }
+  return { next: { read: { ...c.read, [chapterId]: { sig, at } }, facts, issues }, fills }
+}
+
+/** Facts of chapters that are no longer in the book are dropped */
+export function pruneContinuity(c: Continuity, chapterIds: string[]): Continuity {
+  const ids = new Set(chapterIds)
+  return {
+    read: Object.fromEntries(Object.entries(c.read).filter(([id]) => ids.has(id))),
+    facts: c.facts.filter((f) => ids.has(f.chapterId)),
+    issues: c.issues.filter((x) => ids.has(x.a.chapterId))
+  }
+}
+
+/** The book's facts as text, for the review's background and for Claude Desktop */
+export function factsText(c: Continuity, chapterIds: string[], chapterTitle: (id: string) => string = () => ''): string {
+  const no = new Map(chapterIds.map((id, i) => [id, i + 1]))
+  const by = new Map<string, string[]>()
+  for (const f of [...c.facts].sort((a, b) => (no.get(a.chapterId) ?? 0) - (no.get(b.chapterId) ?? 0))) {
+    if (!no.has(f.chapterId)) continue
+    const k = f.subject || '?'
+    if (!by.has(k)) by.set(k, [])
+    const t = chapterTitle(f.chapterId)
+    by.get(k)!.push(`- ${f.text} (פרק ${no.get(f.chapterId)}${t ? ` "${t}"` : ''})`)
+  }
+  return [...by.entries()].map(([k, lines]) => `${k}:\n${lines.join('\n')}`).join('\n\n')
+}
+
+// ---------------------------------------------------------------------------
+// Questions about the book (feature 72)
+// ---------------------------------------------------------------------------
+
+export interface AskRequest {
+  bookTitle: string
+  chapters: { title: string; paras: string[]; notes?: string[] }[]
+  /** Background pages and glossary as text (may be empty) */
+  background: string
+  /** The continuity facts as text (may be empty) */
+  facts: string
+  /** The talk so far (question / answer as text) */
+  chat: ChatTurn[]
+  question: string
+}
+
+const ASK_LANG: Record<string, string> = { en: '\nענה באנגלית.', ru: '\nענה ברוסית.' }
+
+export function askSystem(): string {
+  return `אתה עובד בתוך "הכריכייה", מעבד תמלילים לכתיבת ספרים. הכותב שואל שאלות על הספר שלו, ואתה עונה לפי הטקסט של הספר (ולפי חומרי הרקע כשהם עוזרים).
+ענה בקצרה ולעניין, בשדה answer, בטקסט רגיל. אם התשובה לא מופיעה בספר, אמור זאת בפשטות ואל תמציא.
+בשדה sources שים את המקומות בספר שעליהם התשובה נשענת (עד 6): chapter הוא מספר הפרק, ו-quote הוא העתקה מדויקת של מילים רצופות מהפרק (משפט או חלק ממשפט), כדי שהתוכנה תקפוץ אליו. בלי סימני הדגשה (*) ובלי סימני הערות שוליים.${ASK_LANG[getLocale()] ?? ''}`
+}
+
+/** The book, sent first in every question (the same each time, so Claude's cache can keep it) */
+export function askBookText(req: Omit<AskRequest, 'chat' | 'question'>): string {
+  const ch = req.chapters
+    .map((c, i) => {
+      const notes = c.notes?.length ? `\n<הערות_שוליים>\n${c.notes.map((t, j) => `[^${j + 1}] ${t}`).join('\n')}\n</הערות_שוליים>` : ''
+      return `<פרק מספר="${i + 1}" כותרת="${esc(c.title)}">\n${c.paras.join('\n')}\n</פרק>${notes}`
+    })
+    .join('\n\n')
+  const bg = req.background.trim() ? `\n\n<חומרי_רקע>\n${req.background.trim()}\n</חומרי_רקע>` : ''
+  const facts = req.facts.trim() ? `\n\n<ספר_המשכיות>\n${req.facts.trim()}\n</ספר_המשכיות>` : ''
+  return `הספר: "${req.bookTitle}"\n\n${ch}${bg}${facts}`
+}
+
+export const ASK_SCHEMA = {
+  type: 'object',
+  properties: {
+    answer: { type: 'string' },
+    sources: {
+      type: 'array',
+      items: { type: 'object', properties: { chapter: { type: 'integer' }, quote: { type: 'string' } }, required: ['chapter', 'quote'], additionalProperties: false }
+    }
+  },
+  required: ['answer', 'sources'],
+  additionalProperties: false
+} as const
+
+export interface AskAnswer {
+  answer: string
+  sources: { chapter: number; quote: string }[]
+}
+
+export function parseAsk(json: string): AskAnswer {
+  let raw: unknown
+  try {
+    raw = JSON.parse(json)
+  } catch {
+    const m = json.match(/\{[\s\S]*\}/)
+    try {
+      raw = m ? JSON.parse(m[0]) : { answer: json }
+    } catch {
+      raw = { answer: json }
+    }
+  }
+  const r = (raw ?? {}) as Partial<AskAnswer>
+  return {
+    answer: str(r.answer).trim(),
+    sources: (Array.isArray(r.sources) ? r.sources : []).filter((s) => s && typeof s.chapter === 'number').map((s) => ({ chapter: s.chapter, quote: str(s.quote).trim() }))
+  }
+}
+
+/** An earlier answer as text, for the talk sent with the next question */
+export function answerAsText(a: AskAnswer): string {
+  const src = a.sources.map((s) => `(פרק ${s.chapter}: "${s.quote}")`).join(' ')
+  return src ? `${a.answer}\n${src}` : a.answer
+}

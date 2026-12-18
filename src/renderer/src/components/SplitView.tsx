@@ -59,6 +59,8 @@ interface Props {
   renderPlan: () => ReactNode
   /** Mechanical proofreading of the chapter in focus (feature 79) */
   renderProof: (chapter: Chapter | null) => ReactNode
+  /** Round 3.3: Claude knows the book (continuity bible, questions) */
+  renderKnows: (onClose: () => void) => ReactNode
 }
 
 export function SplitView(props: Props) {
@@ -122,7 +124,7 @@ export function SplitView(props: Props) {
             }}
             head={
               <>
-                <Icon name={c.kind === 'master' ? 'master' : c.kind === 'alt' ? 'alt' : c.kind === 'pdf' ? 'pdf' : c.kind === 'web' ? 'globe' : c.kind === 'glossary' ? 'glossary' : c.kind === 'review' ? 'review' : c.kind === 'plan' ? 'grid' : c.kind === 'bilingual' ? 'table' : c.kind === 'proof' ? 'check' : mat ? KIND_ICON[mat.kind] : 'file'} />
+                <Icon name={c.kind === 'master' ? 'master' : c.kind === 'alt' ? 'alt' : c.kind === 'pdf' ? 'pdf' : c.kind === 'web' ? 'globe' : c.kind === 'glossary' ? 'glossary' : c.kind === 'review' ? 'review' : c.kind === 'plan' ? 'grid' : c.kind === 'bilingual' ? 'table' : c.kind === 'proof' ? 'check' : c.kind === 'knows' ? 'spark' : mat ? KIND_ICON[mat.kind] : 'file'} />
                 <ContentPicker book={book} value={c} label={tx('מה מוצג בחלון {0}', i + 1)} onChange={(v) => onLayout(setPaneContent(layout, i, v))} />
                 {c.kind === 'pdf' && pdfChapter && <small className="pstat">{tx('של {0}', pdfChapter.title)}</small>}
                 {shown[pane.key] !== undefined && (c.kind === 'chapter' || c.kind === 'master' || c.kind === 'alt') && (
@@ -184,6 +186,8 @@ export function SplitView(props: Props) {
               <BilingualPane book={book} chapter={tableChapter} shown={!!tableChapter && shownChapters.includes(tableChapter.id)} onBook={props.onBook} onError={props.onError} onNotice={props.onNotice} onPdf={() => onLayout(setPaneContent(layout, i, { kind: 'pdf' }))} />
             ) : c.kind === 'proof' ? (
               props.renderProof(pdfChapter)
+            ) : c.kind === 'knows' ? (
+              <div className="pane-review">{props.renderKnows(() => onLayout(closePane(layout, i)))}</div>
             ) : c.kind === 'web' ? (
               <WebPane />
             ) : c.kind === 'glossary' ? (
@@ -275,7 +279,7 @@ function ContentPicker({ book, value, label, onChange }: { book: Book; value: Pa
       aria-label={label}
       title={tx('בחירת מה להציג בחלון הזה')}
       value={
-        value.kind === 'master' || value.kind === 'pdf' || value.kind === 'web' || value.kind === 'glossary' || value.kind === 'review' || value.kind === 'plan' || value.kind === 'bilingual' || value.kind === 'proof'
+        value.kind === 'master' || value.kind === 'pdf' || value.kind === 'web' || value.kind === 'glossary' || value.kind === 'review' || value.kind === 'plan' || value.kind === 'bilingual' || value.kind === 'proof' || value.kind === 'knows'
           ? value.kind
           : value.kind === 'alt'
             ? `a:${value.id}`
@@ -286,7 +290,7 @@ function ContentPicker({ book, value, label, onChange }: { book: Book; value: Pa
       onChange={(e) => {
         const v = e.target.value
         onChange(
-          v === 'master' || v === 'pdf' || v === 'web' || v === 'glossary' || v === 'review' || v === 'plan' || v === 'bilingual' || v === 'proof'
+          v === 'master' || v === 'pdf' || v === 'web' || v === 'glossary' || v === 'review' || v === 'plan' || v === 'bilingual' || v === 'proof' || v === 'knows'
             ? { kind: v }
             : v.startsWith('a:')
               ? { kind: 'alt', id: v.slice(2) }
@@ -300,6 +304,7 @@ function ContentPicker({ book, value, label, onChange }: { book: Book; value: Pa
       <option value="plan">{tx('תכנון: כרטיסים או ציר זמן')}</option>
       <option value="review">{tx('ביקורת כתיבה (Claude)')}</option>
       <option value="proof">{tx('הגהה: רווחים, פיסוק, מילים כפולות')}</option>
+      <option value="knows">{tx('Claude מכיר את הספר: סתירות ושאלות')}</option>
       <optgroup label={tx('תרגום')}>
         <option value="pdf">{tx('המקור (PDF) של הפרק')}</option>
         <option value="web">{tx('גוגל תרגום')}</option>
