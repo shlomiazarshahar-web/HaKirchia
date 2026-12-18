@@ -1,6 +1,7 @@
 // Writing review with Claude (feature 19): the side panel (new review, findings, follow-up questions,
 // earlier reviews) and the review settings (API key, model, instructions, review kinds).
-import { tx, txData, intlLocale } from '@shared/i18n'
+import { tx, txData, intlLocale, uiDir } from '@shared/i18n'
+import { mainDir } from '@shared/docx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import type { Book, Chapter } from '@shared/types'
@@ -499,7 +500,7 @@ function NewReview({
       )}
       <label className="field">
         {tx('שאלה או בקשה (לא חובה)')}
-        <textarea dir="auto" rows={3} value={question} placeholder={tx('למשל: האם הסוף של הפרק מרגיש מוקדם מדי?')} onChange={(e) => setQuestion(e.target.value)} />
+        <textarea dir={uiDir()} rows={3} value={question} placeholder={tx('למשל: האם הסוף של הפרק מרגיש מוקדם מדי?')} onChange={(e) => setQuestion(e.target.value)} />
       </label>
       <div className="rv-row rv-pick">
         <span className="rv-lbl">{tx('מודל ועומק')}</span>
@@ -739,7 +740,7 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
           </small>
         </div>
         {rv.summary && (
-          <div className="rv-summary" dir="auto">
+          <div className="rv-summary" dir={mainDir(rv.summary, uiDir())}>
             {rv.summary}
           </div>
         )}
@@ -795,30 +796,30 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
                 {rv.scope === 'book' && chapterTitle(f.chapterId) && <small>{chapterTitle(f.chapterId)}</small>}
               </div>
               {f.quote && (
-                <button className={`rv-quote${missing.has(f.id) ? ' missing' : ''}`} dir="auto" title={missing.has(f.id) ? tx('לא נמצא בטקסט') : tx('קפיצה למקום בטקסט')} onClick={() => void jump(f)}>
+                <button className={`rv-quote${missing.has(f.id) ? ' missing' : ''}`} dir={mainDir(f.quote, uiDir())} title={missing.has(f.id) ? tx('לא נמצא בטקסט') : tx('קפיצה למקום בטקסט')} onClick={() => void jump(f)}>
                   “{f.quote}”
                 </button>
               )}
               {f.quote && !!f.more?.length && (
-                <div className="rv-more" dir="auto">
+                <div className="rv-more" dir={uiDir()}>
                   <small>{tx('ועוד {0}:', f.more.length === 1 ? tx('מקום אחד') : tx('{0} מקומות', f.more.length))}</small>
                   {f.more.map((m, i) => (
-                    <button key={i} className={`rv-quote small${missing.has(`${f.id}:${m.quote}`) ? ' missing' : ''}`} dir="auto" title={`${m.quote}${rv.scope === 'book' && chapterTitle(m.chapterId) ? ` · ${chapterTitle(m.chapterId)}` : ''}`} onClick={() => void jump(f, m)}>
+                    <button key={i} className={`rv-quote small${missing.has(`${f.id}:${m.quote}`) ? ' missing' : ''}`} dir={mainDir(m.quote, uiDir())} title={`${m.quote}${rv.scope === 'book' && chapterTitle(m.chapterId) ? ` · ${chapterTitle(m.chapterId)}` : ''}`} onClick={() => void jump(f, m)}>
                       “{m.quote}”
                     </button>
                   ))}
                 </div>
               )}
-              <div className="rv-comment" dir="auto">
+              <div className="rv-comment" dir={mainDir(f.comment, uiDir())}>
                 {f.comment}
               </div>
               {f.suggestion && (
-                <div className="rv-suggest" dir="auto">
+                <div className="rv-suggest" dir={mainDir(f.suggestion, uiDir())}>
                   ← {f.suggestion}
                 </div>
               )}
               {f.decision && !openThreads.has(f.id) && (
-                <div className="rv-decision" dir="auto">
+                <div className="rv-decision" dir={mainDir(f.decision, uiDir())}>
                   <b>{tx('הוחלט:')}</b> {f.decision}
                 </div>
               )}
@@ -858,25 +859,25 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
         {rv.lessons && (
           <div className="rv-section">
             <b>{tx('מה זה מלמד על הכתיבה שלך')}</b>
-            <div dir="auto">{rv.lessons}</div>
+            <div dir={mainDir(rv.lessons, uiDir())}>{rv.lessons}</div>
           </div>
         )}
         {rv.next && (
           <div className="rv-section">
             <b>{tx('מה הייתי עושה עכשיו')}</b>
-            <div dir="auto">{rv.next}</div>
+            <div dir={mainDir(rv.next, uiDir())}>{rv.next}</div>
           </div>
         )}
         {(rv.chat.length > 0 || job.jobId) && (
           <div className="rv-chat">
             {rv.chat.map((t, i) => (
-              <div key={i} className={`rv-msg ${t.role}`} dir="auto">
+              <div key={i} className={`rv-msg ${t.role}`} dir={mainDir(t.text, uiDir())}>
                 {t.text}
                 <MsgCost t={t} />
               </div>
             ))}
             {job.jobId && !replyFor && (
-              <div className="rv-msg assistant pending" dir="auto">
+              <div className="rv-msg assistant pending" dir={uiDir()}>
                 {partialReply(job.partial) || tx('Claude חושב…')}
               </div>
             )}
@@ -886,7 +887,7 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
       </div>
       <div className="rv-ask">
         <textarea
-          dir="auto"
+          dir={uiDir()}
           rows={2}
           value={q}
           disabled={!!job.jobId}
@@ -959,20 +960,20 @@ function FindingThread({
   return (
     <div className="rv-thread">
       {thread.map((t, i) => (
-        <div key={i} className={`rv-msg ${t.role}`} dir="auto">
+        <div key={i} className={`rv-msg ${t.role}`} dir={mainDir(t.text, uiDir())}>
           {t.text}
           <MsgCost t={t} />
         </div>
       ))}
       {busy && (
-        <div className="rv-msg assistant pending" dir="auto">
+        <div className="rv-msg assistant pending" dir={uiDir()}>
           {partial || tx('Claude חושב…')}
         </div>
       )}
       <div className="rv-ask">
         <textarea
           ref={box}
-          dir="auto"
+          dir={uiDir()}
           rows={2}
           value={draft}
           disabled={locked}
@@ -998,7 +999,7 @@ function FindingThread({
       <label className="rv-decision-edit">
         <span>{tx('מה הוחלט')}</span>
         <input
-          dir="auto"
+          dir={uiDir()}
           value={decision}
           placeholder={tx('Claude ימלא אחרי השיחה, ואפשר לכתוב בעצמך')}
           title={tx('ביקורות הבאות יתחשבו בהחלטה הזו')}
@@ -1127,7 +1128,7 @@ export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
         <section>
           <h3>{tx('הנחיות כלליות')}</h3>
           <p className="lp-note">{tx('כמו ההנחיות של פרויקט ב־claude.ai: אפשר להדביק כאן את ההנחיות מהפרויקט "ביקורת כתיבה". הן נשלחות עם כל ביקורת.')}</p>
-          <textarea className="ai-instr" dir="auto" rows={9} value={instr} onChange={(e) => setInstr(e.target.value)} onBlur={commit} />
+          <textarea className="ai-instr" dir={uiDir()} rows={9} value={instr} onChange={(e) => setInstr(e.target.value)} onBlur={commit} />
           <div>
             <button className="ib" onClick={() => setInstr(DEFAULT_INSTRUCTIONS)}>
               {tx('החזרה להנחיות ברירת המחדל')}
@@ -1147,7 +1148,7 @@ export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
                   <Icon name="trash" />
                 </button>
               </div>
-              <textarea dir="auto" rows={2} value={k.prompt} placeholder={tx('על מה להסתכל')} onChange={(e) => setKind(k.id, { prompt: e.target.value })} onBlur={commit} />
+              <textarea dir={uiDir()} rows={2} value={k.prompt} placeholder={tx('על מה להסתכל')} onChange={(e) => setKind(k.id, { prompt: e.target.value })} onBlur={commit} />
             </div>
           ))}
           <div className="set-row">
