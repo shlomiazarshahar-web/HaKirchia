@@ -139,6 +139,10 @@ export interface OpResult<T> {
   error?: string
   /** A non-fatal note to show the user, e.g. "file is open in Word, name kept" */
   notice?: string
+  /** Feature 80: why a Claude request failed: the subscription's limit, or Claude Code not set up */
+  code?: 'limit' | 'setup' | 'other'
+  /** Feature 80: when the subscription's limit resets (seconds since 1970), when known */
+  resetsAt?: number
 }
 
 export type Theme = 'light' | 'dark'

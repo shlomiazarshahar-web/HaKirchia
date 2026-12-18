@@ -13,6 +13,7 @@ import {
   findingsSoFar,
   findQuote,
   formatCost,
+  usageText,
   MODELS,
   newId,
   parseReview,
@@ -34,8 +35,9 @@ import {
   followUpRequest
 } from '@shared/review'
 import { api } from '../api'
-import { saveKey, setAi, useAi, useAiJob, useAiKey } from '../ai'
+import { answerApiOnce, callClaude, refreshCc, saveKey, setAi, setCc, useAi, useAiJob, useAiKey, useAiReady, useApiOnceQuestion, useCc } from '../ai'
 import { bookTexts } from '../background'
+import { isSubscription } from '@shared/claudecode'
 import { applyJump, editorChapter, reviewParas, textBlocks, type JumpTarget } from '../nav'
 import { fixedParagraphs, pdfStyledTexts } from '../translate'
 import { chapterRange } from '@shared/translation'
@@ -75,7 +77,7 @@ function selectionOf(editor: Editor | null): { text: string; notes: string[]; ch
 
 export function ReviewPanel({ target, onClose, show }: { target: ReviewTarget; onClose: () => void; show: (t: string, e?: boolean) => void }) {
   const ai = useAi()
-  const key = useAiKey()
+  const ready = useAiReady()
   const job = useAiJob()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [list, setList] = useState<Review[]>(target.mode === 'exercise' ? (target.exercise.reviews ?? []) : [])
@@ -164,11 +166,17 @@ export function ReviewPanel({ target, onClose, show }: { target: ReviewTarget; o
           <Icon name="close" />
         </button>
       </div>
-      {!key.has ? (
+      {!ready.ready ? (
         <div className="rv-nokey">
-          <p>{tx('כדי לקבל ביקורת מ־Claude צריך מפתח API אישי של Anthropic. מגדירים אותו פעם אחת.')}</p>
+          <p>
+            {ready.why === 'key'
+              ? tx('כדי לקבל ביקורת מ־Claude עם מפתח API צריך להגדיר את המפתח פעם אחת.')
+              : ready.why === 'install'
+                ? tx('הביקורת רצה על המנוי שלך ל־Claude, דרך Claude Code. צריך להתקין אותו ולהתחבר פעם אחת במחשב הזה.')
+                : tx('Claude Code מותקן, אבל עוד לא מחובר למנוי שלך. מתחברים פעם אחת במחשב הזה.')}
+          </p>
           <button className="btn" onClick={() => setSettingsOpen(true)}>
-            {tx('הגדרת מפתח')}
+            {ready.why === 'key' ? tx('הגדרת מפתח') : ready.why === 'install' ? tx('התקנה והתחברות') : tx('התחברות')}
           </button>
         </div>
       ) : open ? (
@@ -193,7 +201,7 @@ export function ReviewPanel({ target, onClose, show }: { target: ReviewTarget; o
               onCancel={job.cancel}
               onRun={async (req, meta) => {
                 const id = job.start()
-                const r = await api.review(id, req)
+                const r = await callClaude((engine) => api.review(id, req, engine))
                 job.done()
                 if (!r.ok || !r.value) return show(r.error ?? tx('הביקורת נכשלה'), true)
                 const parsed = parseReview(r.value.json, req.texts)
@@ -514,14 +522,21 @@ function NewReview({
       <button className="btn" onClick={() => void run()}>
         <Icon name="spark" /> {tx('הרצת ביקורת')}
       </button>
-      {target.mode === 'book' && scope === 'book' && (
+      {target.mode === 'book' && scope === 'book' && ai.engine === 'api' && (
         <button className="btn ghost" title={tx('Anthropic כותבת את הביקורת כשיש לה זמן פנוי, וגובה חצי מחיר על הכול')} onClick={() => void run(true)}>
           {tx('ביקורת בחצי מחיר (מוכנה בדרך כלל תוך חצי שעה)')}
         </button>
       )}
-      <div className="lp-note">
-        {tx('{0}הטקסט נשלח ל־Anthropic לצורך הביקורת בלבד.', sentChars > 0 ? tx('הערכה: בערך {0} לביקורת. תגובות ושאלות אחריה: כמה סנטים כל אחת. ', formatCost(estimateReview(pickModel, pickEffort, sentChars))) : '')}
-      </div>
+      {ai.engine === 'sub' ? (
+        <div className="lp-note">
+          {tx('על חשבון המנוי: בלי תשלום נוסף, מתוך המכסה של המנוי (אותה מכסה של claude.ai).')}
+          {scope === 'book' && target.mode === 'book' ? ` ${tx('ביקורת על כל הספר ארוכה, ועלולה לגמור את מכסת חמש השעות, בעיקר במנוי Pro.')}` : ''} {tx('הטקסט נשלח ל־Anthropic לצורך הביקורת בלבד.')}
+        </div>
+      ) : (
+        <div className="lp-note">
+          {tx('{0}הטקסט נשלח ל־Anthropic לצורך הביקורת בלבד.', sentChars > 0 ? tx('הערכה: בערך {0} לביקורת. תגובות ושאלות אחריה: כמה סנטים כל אחת. ', formatCost(estimateReview(pickModel, pickEffort, sentChars))) : '')}
+        </div>
+      )}
     </div>
   )
 }
@@ -604,7 +619,7 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
     setRv(asked)
     setReplyFor(f.id)
     const id = job.start()
-    const r = await api.findingReply(id, req, rv, f, message)
+    const r = await callClaude((engine) => api.findingReply(id, req, rv, f, message, engine))
     job.done()
     setReplyFor(null)
     if (!r.ok || !r.value) {
@@ -612,7 +627,7 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
       show(r.error ?? tx('התגובה לא נשלחה'), true)
       return false
     }
-    const thread = [...(f.thread ?? []), { role: 'user' as const, text: message }, { role: 'assistant' as const, text: r.value.reply, cost: r.value.usage.cost }]
+    const thread = [...(f.thread ?? []), { role: 'user' as const, text: message }, { role: 'assistant' as const, text: r.value.reply, ...(r.value.usage.sub ? {} : { cost: r.value.usage.cost }) }]
     update({ ...patchFinding(rv, f.id, { thread, ...(r.value.decision ? { decision: r.value.decision } : {}) }), usage: addUsage(rv.usage, r.value.usage) })
     return true
   }
@@ -659,14 +674,14 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
     setRv(asked)
     requestAnimationFrame(() => chatEnd.current?.scrollIntoView({ block: 'end' }))
     const id = job.start()
-    const r = await api.followUp(id, req, rv, rv.chat, question)
+    const r = await callClaude((engine) => api.followUp(id, req, rv, rv.chat, question, engine))
     job.done()
     if (!r.ok || !r.value) {
       setRv(rv)
       setQ(question)
       return show(r.error ?? tx('השאלה לא נשלחה'), true)
     }
-    const next: Review = { ...asked, chat: [...asked.chat, { role: 'assistant', text: r.value.text, cost: r.value.usage.cost }], usage: addUsage(rv.usage, r.value.usage) }
+    const next: Review = { ...asked, chat: [...asked.chat, { role: 'assistant', text: r.value.text, ...(r.value.usage.sub ? {} : { cost: r.value.usage.cost }) }], usage: addUsage(rv.usage, r.value.usage) }
     update(next)
     requestAnimationFrame(() => chatEnd.current?.scrollIntoView({ block: 'end' }))
   }
@@ -895,7 +910,7 @@ function ReviewView({ review, list, target, onBack, onSave, show }: { review: Re
         )}
       </div>
       <div className="lp-note rv-foot">
-        {tx('{0}{1} · עלות עד עכשיו, כולל תגובות ושאלות: {2}', MODELS.find((m) => m.id === rv.model)?.label ?? rv.model, rv.effort ? ` · ${EFFORTS.find((x) => x.id === rv.effort)?.label ?? ''}` : '', formatCost(rv.usage.cost))}
+        {tx('{0}{1} · עלות עד עכשיו, כולל תגובות ושאלות: {2}', MODELS.find((m) => m.id === rv.model)?.label ?? rv.model, rv.effort ? ` · ${EFFORTS.find((x) => x.id === rv.effort)?.label ?? ''}` : '', usageText(rv.usage))}
       </div>
     </div>
   )
@@ -1039,8 +1054,11 @@ export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
       <div className="dialog settings ai-settings" role="dialog" aria-label={tx('הגדרות ביקורת')} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), close())}>
         <h2>{tx('הגדרות ביקורת עם Claude')}</h2>
 
+        <EngineSection />
+
         <section>
-          <h3>{tx('מפתח API')}</h3>
+          <h3>{ai.engine === 'sub' ? tx('מפתח API (גיבוי)') : tx('מפתח API')}</h3>
+          {ai.engine === 'sub' && <p className="lp-note">{tx('לא חובה. כשמכסת המנוי נגמרת, הכריכייה שואלת אם להריץ את הבקשה הזאת עם המפתח, בתשלום. היא אף פעם לא עוברת אליו לבד.')}</p>}
           {key.has ? (
             <div className="set-row">
               <span>
@@ -1097,9 +1115,13 @@ export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
             </select>
             <span className="set-ex">{tx('יותר יסודי = לוקח יותר זמן ועולה קצת יותר')}</span>
           </label>
+          {ai.engine === 'sub' ? (
+            <p className="lp-note">{tx('במנוי אין תשלום לכל ביקורת: היא נספרת מהמכסה של המנוי. Opus ועומק "יסודי" צורכים יותר מהמכסה. המחירים כאן הם רק למפתח API. אפשר לבחור מודל ועומק גם לכל ביקורת בנפרד, בחלון הביקורת.')}</p>
+          ) : (
           <p className="lp-note">
             {tx('רוב המחיר והזמן של ביקורת הם מה ש־Claude כותב: החשיבה השקטה וההערות. ביקורת על פרק ב־Opus 5.5 עולה בערך 60 סנט ב"יסודי" ובערך 35 ב"רגיל", ו־Sonnet בחצי מזה. תגובות ושאלות אחרי הביקורת עולות כמה סנטים, כי הפרק נשמר אצל Claude לשעה. אפשר לבחור מודל ועומק גם לכל ביקורת בנפרד, בחלון הביקורת.')}
           </p>
+          )}
         </section>
 
         <section>
@@ -1141,6 +1163,140 @@ export function AiSettingsDialog({ onClose }: { onClose: () => void }) {
         <div className="actions">
           <button className="btn" onClick={close}>
             {tx('סגירה')}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Feature 80: how Claude is reached (the subscription through Claude Code, or the API key)
+// ---------------------------------------------------------------------------
+
+function EngineSection() {
+  const ai = useAi()
+  const cc = useCc()
+  const [busy, setBusy] = useState<'install' | 'login' | 'test' | null>(null)
+  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null)
+  const poll = useRef<ReturnType<typeof setInterval> | null>(null)
+  useEffect(() => () => void (poll.current && clearInterval(poll.current)), [])
+
+  const install = async () => {
+    setBusy('install')
+    setMsg(null)
+    const r = await api.ccInstall()
+    setBusy(null)
+    if (!r.ok || !r.value) return setMsg({ text: r.error ?? tx('ההתקנה לא הצליחה'), error: true })
+    setCc(r.value)
+    setMsg({ text: tx('Claude Code הותקן. עכשיו מתחברים.') })
+  }
+  const login = async () => {
+    setMsg(null)
+    const r = await api.ccLogin()
+    if (!r.ok) return setMsg({ text: r.error ?? tx('ההתחברות לא נפתחה'), error: true })
+    setBusy('login')
+    setMsg({ text: tx('נפתח חלון של Claude Code, והדפדפן נפתח בדף ההתחברות של Claude. מתחברים עם החשבון של claude.ai, ואז חוזרים לכאן.') })
+    const until = Date.now() + 5 * 60_000
+    if (poll.current) clearInterval(poll.current)
+    poll.current = setInterval(async () => {
+      const s = await api.ccStatus()
+      if (s.ok && s.value?.loggedIn) {
+        setCc(s.value)
+        clearInterval(poll.current!)
+        poll.current = null
+        setBusy(null)
+        setMsg({ text: tx('מחובר. אפשר ללחוץ "בדיקה" כדי לוודא שהכול עובד.') })
+      } else if (Date.now() > until) {
+        clearInterval(poll.current!)
+        poll.current = null
+        setBusy(null)
+        setMsg({ text: tx('עוד לא מחובר. אפשר לנסות שוב.'), error: true })
+      }
+    }, 3000)
+  }
+  const test = async () => {
+    setBusy('test')
+    setMsg(null)
+    const r = await api.ccTest()
+    setBusy(null)
+    if (r.code === 'setup') void refreshCc()
+    setMsg(r.ok ? { text: tx('עובד: Claude ענה דרך המנוי ({0}).', MODELS.find((m) => m.id === r.value)?.label ?? r.value ?? '') } : { text: r.error ?? tx('לא עובד'), error: true })
+  }
+
+  const onConsole = !!cc?.loggedIn && !isSubscription(cc.method)
+  return (
+    <section>
+      <h3>{tx('איך להפעיל את Claude')}</h3>
+      <label className="set-row">
+        <input type="radio" name="ai-engine" checked={ai.engine === 'sub'} onChange={() => setAi({ engine: 'sub' })} />
+        <span>{tx('המנוי שלי ל־Claude (דרך Claude Code)')}</span>
+        <span className="set-ex">{tx('בלי תשלום נוסף, מתוך המכסה של המנוי')}</span>
+      </label>
+      <label className="set-row">
+        <input type="radio" name="ai-engine" checked={ai.engine === 'api'} onChange={() => setAi({ engine: 'api' })} />
+        <span>{tx('מפתח API')}</span>
+        <span className="set-ex">{tx('תשלום לפי שימוש, מחשבון ה־API')}</span>
+      </label>
+      {ai.engine === 'sub' && (
+        <>
+          <div className="set-row cc-state">
+            <span className={cc?.installed && cc.loggedIn && !onConsole ? 'cc-ok' : 'cc-warn'}>
+              {!cc
+                ? tx('בודק את Claude Code…')
+                : !cc.installed
+                  ? tx('Claude Code לא מותקן במחשב הזה')
+                  : !cc.loggedIn
+                    ? tx('Claude Code {0} מותקן, אבל לא מחובר', cc.version ?? '')
+                    : tx('Claude Code {0} מותקן ומחובר{1}', cc.version ?? '', cc.email ? ` (${cc.email}${cc.plan ? ` · ${cc.plan}` : ''})` : cc.plan ? ` (${cc.plan})` : '')}
+            </span>
+            <span className="grow" />
+            {cc && !cc.installed && (
+              <button className="btn" disabled={!!busy} onClick={() => void install()}>
+                {busy === 'install' ? tx('מתקין… (דקה או שתיים)') : tx('התקנת Claude Code')}
+              </button>
+            )}
+            {cc?.installed && (!cc.loggedIn || onConsole) && (
+              <button className="btn" disabled={!!busy} onClick={() => void login()}>
+                {busy === 'login' ? tx('מחכה להתחברות…') : tx('התחברות')}
+              </button>
+            )}
+            {cc?.installed && cc.loggedIn && (
+              <button className="ib" disabled={!!busy} onClick={() => void test()}>
+                {busy === 'test' ? tx('בודק…') : tx('בדיקה')}
+              </button>
+            )}
+            <button className="ib icon" title={tx('לבדוק שוב')} aria-label={tx('לבדוק שוב')} disabled={!!busy} onClick={() => void refreshCc()}>
+              <Icon name="reload" />
+            </button>
+          </div>
+          {onConsole && <p className="err">{tx('Claude Code מחובר עם חשבון Console, שמחויב לפי שימוש ולא מהמנוי. כדי להשתמש במנוי, לוחצים "התחברות" ומתחברים עם החשבון של claude.ai.')}</p>}
+          {msg && <p className={msg.error ? 'err' : 'lp-note'}>{msg.text}</p>}
+          <p className="lp-note">{tx('Claude Code הוא הכלי הרשמי של Anthropic. הכריכייה מפעילה אותו ברקע לכל בקשה, בלי כלים ובלי גישה לקבצים, ולא רואה את פרטי ההתחברות שלך. מתקינים ומתחברים פעם אחת בכל מחשב.')}</p>
+        </>
+      )}
+    </section>
+  )
+}
+
+/** Feature 80: the subscription's limit is reached. Send this one request with the API key? (asked each time) */
+export function ApiOnceDialog() {
+  const q = useApiOnceQuestion()
+  const ref = useRef<HTMLButtonElement>(null)
+  useEffect(() => ref.current?.focus(), [q])
+  if (!q) return null
+  return (
+    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && answerApiOnce(false)}>
+      <div className="dialog" role="alertdialog" aria-label={tx('הגעת למכסת המנוי')} onKeyDown={(e) => e.key === 'Escape' && answerApiOnce(false)}>
+        <h2>{tx('הגעת למכסת המנוי')}</h2>
+        <p>{q.message}</p>
+        <p>{tx('אפשר להריץ את הבקשה הזאת פעם אחת עם מפתח ה־API, בתשלום לפי שימוש. הבקשות הבאות יחזרו למנוי.')}</p>
+        <div className="actions">
+          <button className="btn" onClick={() => answerApiOnce(true)}>
+            {tx('להריץ הפעם עם מפתח API')}
+          </button>
+          <button ref={ref} className="btn ghost" onClick={() => answerApiOnce(false)}>
+            {tx('לא עכשיו')}
           </button>
         </div>
       </div>

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import { niqqudChanges, type SynonymSense } from '@shared/wordtools'
 import { api } from '../api'
-import { useAiKey } from '../ai'
+import { useAiReady } from '../ai'
 import { AiSettingsDialog } from './Review'
 import { Popover } from './HebrewTools'
 import { applyNiqqud, closeSynonyms, textForNiqqud, useSynonymTarget, type PlacedWord, type SynonymTarget } from '../wordtools'
@@ -21,7 +21,7 @@ export function SynonymsHost() {
 }
 
 function SynonymsPanel({ target }: { target: SynonymTarget }) {
-  const key = useAiKey()
+  const key = { has: useAiReady().ready }
   const [senses, setSenses] = useState<SynonymSense[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
@@ -68,9 +68,9 @@ function SynonymsPanel({ target }: { target: SynonymTarget }) {
         </div>
         {!key.has && (
           <>
-            <p className="lp-note">{tx('המילים הנרדפות מגיעות מ־Claude, עם מפתח ה־API של ביקורת הכתיבה. עדיין לא הוגדר מפתח.')}</p>
+            <p className="lp-note">{tx('המילים הנרדפות מגיעות מ־Claude, כמו ביקורת הכתיבה. עדיין לא הוגדר החיבור ל־Claude (מנוי או מפתח).')}</p>
             <button className="btn ghost" onClick={() => setAiOpen(true)}>
-              {tx('הגדרת מפתח…')}
+              {tx('הגדרות Claude…')}
             </button>
           </>
         )}
@@ -110,7 +110,7 @@ function SynonymsPanel({ target }: { target: SynonymTarget }) {
 
 /** "נקד אוטומטית" in the niqqud panel: the selection (or the paragraph) gets niqqud from Dicta */
 export function AutoNiqqud({ editor }: { editor: Editor }) {
-  const key = useAiKey()
+  const key = { has: useAiReady().ready }
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)

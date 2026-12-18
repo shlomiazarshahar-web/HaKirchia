@@ -165,6 +165,8 @@ export interface MapCheckResult {
   findings: MapFinding[]
   /** Dollars */
   cost: number
+  /** Feature 80: ran on the writer's subscription */
+  sub?: boolean
 }
 
 /** A map as listed (the files are read whole only when opened) */
@@ -886,6 +888,7 @@ export function normalizeMapData(raw: Record<string, unknown>, fallbackName: str
           at: num(ck.at, 0),
           summary: str(ck.summary) ?? '',
           cost: num(ck.cost, 0),
+          ...(ck.sub === true ? { sub: true } : {}),
           findings: arr(ck.findings).flatMap((f: Record<string, unknown>) =>
             f && typeof f.problem === 'string'
               ? [{ place: str(f.place) ?? '', chapterId: str(f.chapterId), quote: str(f.quote) ?? '', problem: f.problem, suggestion: str(f.suggestion) ?? '', fix: f.fix === 'map' || f.fix === 'text' ? f.fix : 'either' }]

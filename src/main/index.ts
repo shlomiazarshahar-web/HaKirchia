@@ -19,6 +19,8 @@ import { allowedInTranslatePane, type ChapterSource, type SplitItem } from '../s
 import type { GlossaryEntry, InspirationGroup, InspirationImage, Material, MaterialKind, Relation, TimelineEvent, WorldTemplate } from '../shared/background'
 import { IMAGE_EXTS } from './background'
 import * as ai from './ai'
+import * as cc from './claudecode'
+import { CcError } from './claudecode'
 import * as wordtools from './wordtools'
 import * as workshop from './workshop'
 import * as updater from './updater'
@@ -33,7 +35,7 @@ import { sourceKind } from '../shared/sourcefile'
 import { sourceToPdf } from './sourcefile'
 import { normalizeBackup, type BackupSettings } from '../shared/backup'
 import type { RecoveryEntry } from '../shared/recovery'
-import type { AiSettings, ExercisePrompt, Review, ReviewRequest, ChatTurn, Finding } from '../shared/review'
+import type { AiSettings, Engine, ExercisePrompt, Review, ReviewRequest, ChatTurn, Finding } from '../shared/review'
 import { normalizeAccent } from '../shared/accent'
 import * as writingLog from './writinglog'
 import { allowedInMusicPlayer } from '../shared/sounds'
@@ -156,6 +158,8 @@ async function wrap<T>(fn: () => Promise<T> | T): Promise<OpResult<T>> {
   try {
     return { ok: true, value: await fn() }
   } catch (e) {
+    // feature 80: the subscription's limit, or Claude Code not set up, so the window can offer the next step
+    if (e instanceof CcError) return { ok: false, error: e.message, code: e.code, ...(e.resetsAt ? { resetsAt: e.resetsAt } : {}) }
     return { ok: false, error: errText(e) }
   }
 }
@@ -361,14 +365,19 @@ function registerIpc(): void {
   ipcMain.handle('ai:keyState', () => ai.keyState())
   ipcMain.handle('ai:setKey', (_e, key: string) => wrap(() => ai.setKey(key)))
   ipcMain.handle('ai:testKey', () => wrap(() => ai.testKey()))
-  ipcMain.handle('ai:review', (e, jobId: string, req: ReviewRequest) => wrap(() => ai.review(e.sender, jobId, req)))
+  ipcMain.handle('ai:review', (e, jobId: string, req: ReviewRequest, engine?: Engine) => wrap(() => ai.review(e.sender, jobId, req, engine)))
   ipcMain.handle('ai:startBatch', (_e, req: ReviewRequest) => wrap(() => ai.startBatchReview(req)))
   ipcMain.handle('ai:checkBatch', (_e, id: string) => wrap(() => ai.checkBatchReview(id)))
   ipcMain.handle('ai:cancelBatch', (_e, id: string) => wrap(() => ai.cancelBatchReview(id)))
-  ipcMain.handle('ai:followUp', (e, jobId: string, req: ReviewRequest, rv: Review, chat: ChatTurn[], q: string) => wrap(() => ai.followUp(e.sender, jobId, req, rv, chat, q)))
-  ipcMain.handle('ai:findingReply', (e, jobId: string, req: ReviewRequest, rv: Review, f: Finding, msg: string) => wrap(() => ai.findingReply(e.sender, jobId, req, rv, f, msg)))
-  ipcMain.handle('ai:mapCheck', (_e, jobId: string, req: MapCheckRequest) => wrap(() => ai.mapCheck(jobId, req)))
-  ipcMain.handle('ai:promptIdeas', (_e, jobId: string, theme: string, count: number, avoid: string[]) => wrap(() => ai.promptIdeas(jobId, theme, count, avoid)))
+  ipcMain.handle('ai:followUp', (e, jobId: string, req: ReviewRequest, rv: Review, chat: ChatTurn[], q: string, engine?: Engine) => wrap(() => ai.followUp(e.sender, jobId, req, rv, chat, q, engine)))
+  ipcMain.handle('ai:findingReply', (e, jobId: string, req: ReviewRequest, rv: Review, f: Finding, msg: string, engine?: Engine) => wrap(() => ai.findingReply(e.sender, jobId, req, rv, f, msg, engine)))
+  ipcMain.handle('ai:mapCheck', (_e, jobId: string, req: MapCheckRequest, engine?: Engine) => wrap(() => ai.mapCheck(jobId, req, engine)))
+  ipcMain.handle('ai:promptIdeas', (_e, jobId: string, theme: string, count: number, avoid: string[], engine?: Engine) => wrap(() => ai.promptIdeas(jobId, theme, count, avoid, engine)))
+  // feature 80: Claude Code on this computer (the subscription)
+  ipcMain.handle('cc:status', () => wrap(() => cc.status()))
+  ipcMain.handle('cc:install', () => wrap(() => cc.install()))
+  ipcMain.handle('cc:login', () => wrap(() => cc.login()))
+  ipcMain.handle('cc:test', () => wrap(() => cc.test(ai.aiSettings().model)))
   ipcMain.handle('ai:cancel', (_e, jobId: string) => ai.cancel(jobId))
   // Hebrew writing tools (round 10): synonyms from Claude, automatic niqqud from Dicta (or Claude)
   ipcMain.handle('words:synonyms', (_e, word: string, sentence: string) => wrap(() => wordtools.synonyms(word, sentence)))

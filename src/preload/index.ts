@@ -7,7 +7,7 @@ import type { StopPoint } from '../shared/stoppoint'
 import type { ChapterSource, SplitItem } from '../shared/translation'
 import type { PublishSettings } from '../shared/publish'
 import type { NakdanToken, SynonymSense } from '../shared/wordtools'
-import type { AiSettings, ChatTurn, Exercise, ExercisePrompt, Finding, Review, ReviewRequest, Usage, Workshop } from '../shared/review'
+import type { AiSettings, ChatTurn, ClaudeCodeState, Engine, Exercise, ExercisePrompt, Finding, Review, ReviewRequest, Usage, Workshop } from '../shared/review'
 import type { UpdateState } from '../shared/update'
 import type { SyncStatus } from '../shared/appstate'
 import type { ChapterLabel } from '../shared/labels'
@@ -90,15 +90,21 @@ const api = {
   setAiKey: (key: string): Promise<OpResult<{ has: boolean; hint: string }>> => ipcRenderer.invoke('ai:setKey', key),
   /** value: the model's name, when the key works */
   testAiKey: (): Promise<OpResult<string>> => ipcRenderer.invoke('ai:testKey'),
-  review: (jobId: string, req: ReviewRequest): Promise<OpResult<{ json: string; usage: Usage; model: string }>> => ipcRenderer.invoke('ai:review', jobId, req),
+  review: (jobId: string, req: ReviewRequest, engine?: Engine): Promise<OpResult<{ json: string; usage: Usage; model: string }>> => ipcRenderer.invoke('ai:review', jobId, req, engine),
   startBatch: (req: ReviewRequest): Promise<OpResult<string>> => ipcRenderer.invoke('ai:startBatch', req),
   checkBatch: (id: string): Promise<OpResult<{ state: 'waiting' } | { state: 'done'; json: string; usage: Usage; model: string } | { state: 'failed'; error: string }>> => ipcRenderer.invoke('ai:checkBatch', id),
   cancelBatch: (id: string): Promise<OpResult<void>> => ipcRenderer.invoke('ai:cancelBatch', id),
-  followUp: (jobId: string, req: ReviewRequest, rv: Review, chat: ChatTurn[], q: string): Promise<OpResult<{ text: string; usage: Usage }>> => ipcRenderer.invoke('ai:followUp', jobId, req, rv, chat, q),
-  findingReply: (jobId: string, req: ReviewRequest, rv: Review, f: Finding, msg: string): Promise<OpResult<{ reply: string; decision: string; usage: Usage }>> => ipcRenderer.invoke('ai:findingReply', jobId, req, rv, f, msg),
+  followUp: (jobId: string, req: ReviewRequest, rv: Review, chat: ChatTurn[], q: string, engine?: Engine): Promise<OpResult<{ text: string; usage: Usage }>> => ipcRenderer.invoke('ai:followUp', jobId, req, rv, chat, q, engine),
+  findingReply: (jobId: string, req: ReviewRequest, rv: Review, f: Finding, msg: string, engine?: Engine): Promise<OpResult<{ reply: string; decision: string; usage: Usage }>> => ipcRenderer.invoke('ai:findingReply', jobId, req, rv, f, msg, engine),
   /** Round 20: Claude compares the map with the book's text */
-  mapCheck: (jobId: string, req: MapCheckRequest): Promise<OpResult<{ json: string; usage: Usage }>> => ipcRenderer.invoke('ai:mapCheck', jobId, req),
-  promptIdeas: (jobId: string, theme: string, count: number, avoid: string[]): Promise<OpResult<{ prompts: string[]; usage: Usage }>> => ipcRenderer.invoke('ai:promptIdeas', jobId, theme, count, avoid),
+  mapCheck: (jobId: string, req: MapCheckRequest, engine?: Engine): Promise<OpResult<{ json: string; usage: Usage }>> => ipcRenderer.invoke('ai:mapCheck', jobId, req, engine),
+  promptIdeas: (jobId: string, theme: string, count: number, avoid: string[], engine?: Engine): Promise<OpResult<{ prompts: string[]; usage: Usage }>> => ipcRenderer.invoke('ai:promptIdeas', jobId, theme, count, avoid, engine),
+  // Feature 80: Claude Code on this computer, for the subscription
+  ccStatus: (): Promise<OpResult<ClaudeCodeState>> => ipcRenderer.invoke('cc:status'),
+  ccInstall: (): Promise<OpResult<ClaudeCodeState>> => ipcRenderer.invoke('cc:install'),
+  ccLogin: (): Promise<OpResult<void>> => ipcRenderer.invoke('cc:login'),
+  /** value: the model that answered */
+  ccTest: (): Promise<OpResult<string>> => ipcRenderer.invoke('cc:test'),
   cancelAi: (jobId: string): Promise<void> => ipcRenderer.invoke('ai:cancel', jobId),
   // Hebrew writing tools (round 10)
   synonyms: (word: string, sentence: string): Promise<OpResult<SynonymSense[]>> => ipcRenderer.invoke('words:synonyms', word, sentence),

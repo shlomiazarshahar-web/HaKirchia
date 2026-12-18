@@ -61,7 +61,7 @@ import { TodayWords, useWritingLog, WritingDaysDialog } from './components/Writi
 import { SoundsButton, SoundsPanel } from './components/Sounds'
 import { initSounds } from './sounds'
 import { setGlossaryTerms, setTermClick } from './background'
-import { ReviewPanel } from './components/Review'
+import { ApiOnceDialog, ReviewPanel } from './components/Review'
 import { ProofPane } from './components/Proof'
 import { Workshop } from './components/Workshop'
 import { initAi } from './ai'
@@ -2056,6 +2056,7 @@ export default function App() {
         />
       )}
 
+      <ApiOnceDialog />
       <UpdateBanner />
       {toast && (
         <div className={`toast${toast.error ? ' error' : ''}`} role="status" onClick={() => setToast(null)}>
