@@ -7,8 +7,9 @@ import { join } from 'path'
 import Anthropic from '@anthropic-ai/sdk'
 import type { BetaMessage, BetaMessageParam, BetaTextBlockParam } from '@anthropic-ai/sdk/resources/beta/messages/messages'
 import { getSettings } from './settings'
+import * as cc from './claudecode'
 import { MAP_CHECK_SCHEMA, mapCheckMessage, mapCheckSystem, type MapCheckRequest } from '../shared/mapcheck'
-import { changesNote, costOf, modelOf, findingThreadMessages, normalizeAi, ANSWER_SCHEMA, parseReply, REPLY_FIELDS, promptIdeasMessage, reviewAsText, reviewMessage, systemPrompt, type AiSettings, type ChatTurn, type Finding, type Review, type ReviewRequest, type Usage } from '../shared/review'
+import { changesNote, costOf, modelOf, findingThreadMessages, normalizeAi, ANSWER_SCHEMA, parseReply, REPLY_FIELDS, promptIdeasMessage, reviewAsText, reviewMessage, systemPrompt, type AiSettings, type Engine, type ChatTurn, type Finding, type Review, type ReviewRequest, type Usage } from '../shared/review'
 
 const keyFile = () => join(app.getPath('userData'), 'claude-key.bin')
 let keyCache: string | null | undefined
@@ -87,6 +88,7 @@ export async function testKey(): Promise<string> {
 const jobs = new Map<string, AbortController>()
 
 export function cancel(jobId: string): void {
+  if (cc.cancel(jobId)) return
   jobs.get(jobId)?.abort()
 }
 
@@ -106,7 +108,9 @@ function usageOf(msg: BetaMessage, share = 1): Usage {
  * Sends one request and streams it. Refusals go to another model on the server ("fallbacks");
  * if the account or model does not accept that, the same request is sent again without it.
  */
-async function streamOnce(body: Body, jobId: string, onText: (snapshot: string) => void): Promise<{ text: string; usage: Usage; model: string }> {
+async function streamOnce(body: Body, jobId: string, onText: (snapshot: string) => void, engine?: Engine): Promise<{ text: string; usage: Usage; model: string }> {
+  // feature 80: on the subscription (the default) unless the writer chose the key, or agreed to use it this once
+  if ((engine ?? aiSettings().engine) === 'sub') return cc.ask(ccRequest(body), jobId, onText)
   const c = await client()
   const ctrl = new AbortController()
   jobs.set(jobId, ctrl)
@@ -143,6 +147,20 @@ async function streamOnce(body: Body, jobId: string, onText: (snapshot: string) 
   }
 }
 
+/** Feature 80: the same request, for Claude Code (which keeps its own cache and its own fallbacks) */
+function ccRequest(body: Body): cc.CcRequest {
+  const sys = body.system
+  const system = typeof sys === 'string' ? sys : (sys ?? []).map((b) => b.text).join('\n\n')
+  const format = body.output_config?.format as { type?: string; schema?: Record<string, unknown> } | undefined | null
+  return {
+    system,
+    messages: body.messages.map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: typeof m.content === 'string' ? m.content : (m.content ?? []).map((b) => (b.type === 'text' ? { type: 'text', text: b.text } : { type: b.type })) })),
+    model: body.model,
+    effort: body.output_config?.effort ?? undefined,
+    schema: format?.type === 'json_schema' ? format.schema : undefined
+  }
+}
+
 function reviewBody(req: ReviewRequest): Body {
   const s = aiSettings()
   // Round 17: the review stores the text in Claude's cache for an hour (same shape as the replies after
@@ -158,9 +176,9 @@ function reviewBody(req: ReviewRequest): Body {
   return body
 }
 
-export async function review(wc: WebContents, jobId: string, req: ReviewRequest): Promise<{ json: string; usage: Usage; model: string }> {
+export async function review(wc: WebContents, jobId: string, req: ReviewRequest, engine?: Engine): Promise<{ json: string; usage: Usage; model: string }> {
   const body = reviewBody(req)
-  const r = await streamOnce(body, jobId, (snap) => !wc.isDestroyed() && wc.send('ai:progress', jobId, snap))
+  const r = await streamOnce(body, jobId, (snap) => !wc.isDestroyed() && wc.send('ai:progress', jobId, snap), engine)
   return { json: r.text, usage: r.usage, model: r.model }
 }
 
@@ -254,17 +272,17 @@ function followUpBase(req: ReviewRequest, rv: Pick<Review, 'summary' | 'findings
 }
 
 /** A follow-up question about a review: the same text (cached), the review, the talk so far, and the question */
-export async function followUp(wc: WebContents, jobId: string, req: ReviewRequest, rv: Pick<Review, 'summary' | 'findings' | 'model' | 'effort'>, chat: ChatTurn[], question: string): Promise<{ text: string; usage: Usage }> {
+export async function followUp(wc: WebContents, jobId: string, req: ReviewRequest, rv: Pick<Review, 'summary' | 'findings' | 'model' | 'effort'>, chat: ChatTurn[], question: string, engine?: Engine): Promise<{ text: string; usage: Usage }> {
   const { body, head } = followUpBase(req, rv)
   const messages: BetaMessageParam[] = [...head]
   for (const t of chat) messages.push({ role: t.role, content: t.text })
   messages.push({ role: 'user', content: `${changesNote(req)}${question}\n\n(ענה בשדה reply, בטקסט רגיל, בקצרה ולעניין. השאר את decision ריק.)\n${REPLY_FIELDS}` })
-  const r = await streamOnce({ ...body, messages } as Body, jobId, (snap) => !wc.isDestroyed() && wc.send('ai:progress', jobId, snap))
+  const r = await streamOnce({ ...body, messages } as Body, jobId, (snap) => !wc.isDestroyed() && wc.send('ai:progress', jobId, snap), engine)
   return { text: parseReply(r.text).reply, usage: r.usage }
 }
 
 /** The writer's reply on one comment: the same text (cached), the review, the talk about this comment, and the reply */
-export async function findingReply(wc: WebContents, jobId: string, req: ReviewRequest, rv: Pick<Review, 'summary' | 'findings' | 'model' | 'effort'>, finding: Finding, message: string): Promise<{ reply: string; decision: string; usage: Usage }> {
+export async function findingReply(wc: WebContents, jobId: string, req: ReviewRequest, rv: Pick<Review, 'summary' | 'findings' | 'model' | 'effort'>, finding: Finding, message: string, engine?: Engine): Promise<{ reply: string; decision: string; usage: Usage }> {
   const { body, head } = followUpBase(req, rv)
   const messages: BetaMessageParam[] = [...head]
   const turns = findingThreadMessages(finding, finding.thread ?? [], message)
@@ -273,12 +291,21 @@ export async function findingReply(wc: WebContents, jobId: string, req: ReviewRe
   const last = turns[turns.length - 1]
   turns[turns.length - 1] = { ...last, text: `${note}${last.text}\n${REPLY_FIELDS}` }
   for (const t of turns) messages.push({ role: t.role, content: t.text })
-  const r = await streamOnce({ ...body, messages } as Body, jobId, (snap) => !wc.isDestroyed() && wc.send('ai:progress', jobId, snap))
+  const r = await streamOnce({ ...body, messages } as Body, jobId, (snap) => !wc.isDestroyed() && wc.send('ai:progress', jobId, snap), engine)
   return { ...parseReply(r.text), usage: r.usage }
 }
 
+/**
+ * A short request with no progress shown (synonyms, niqqud, translation memory), on the engine the writer
+ * chose, like every other request (feature 80). Returns the answer's text.
+ */
+export async function quickAsk(body: Omit<Body, 'stream'>): Promise<string> {
+  const r = await streamOnce(body as Body, `quick-${Math.random().toString(36).slice(2)}`, () => undefined)
+  return r.text
+}
+
 /** New writing prompts for the workshop */
-export async function promptIdeas(jobId: string, theme: string, count: number, avoid: string[]): Promise<{ prompts: string[]; usage: Usage }> {
+export async function promptIdeas(jobId: string, theme: string, count: number, avoid: string[], engine?: Engine): Promise<{ prompts: string[]; usage: Usage }> {
   const s = aiSettings()
   const body: Body = {
     model: s.model,
@@ -287,7 +314,7 @@ export async function promptIdeas(jobId: string, theme: string, count: number, a
     output_config: { effort: 'low' },
     messages: [{ role: 'user', content: promptIdeasMessage(theme, count, avoid) }]
   }
-  const r = await streamOnce(body, jobId, () => undefined)
+  const r = await streamOnce(body, jobId, () => undefined, engine)
   const prompts = r.text
     .split(/\r?\n/)
     .map((l) => l.replace(/^\s*(?:\d+[.)]|[-*•])\s*/, '').trim())
@@ -296,7 +323,7 @@ export async function promptIdeas(jobId: string, theme: string, count: number, a
 }
 
 /** Round 20: Claude compares a map with the book's text (the writer's model, ordinary depth) */
-export async function mapCheck(jobId: string, req: MapCheckRequest): Promise<{ json: string; usage: Usage }> {
+export async function mapCheck(jobId: string, req: MapCheckRequest, engine?: Engine): Promise<{ json: string; usage: Usage }> {
   const s = aiSettings()
   const body: Body = {
     model: s.model,
@@ -306,6 +333,6 @@ export async function mapCheck(jobId: string, req: MapCheckRequest): Promise<{ j
     output_config: { effort: 'medium', format: { type: 'json_schema', schema: MAP_CHECK_SCHEMA as unknown as Record<string, unknown> } },
     messages: [{ role: 'user', content: mapCheckMessage(req) }]
   }
-  const r = await streamOnce(body, jobId, () => undefined)
+  const r = await streamOnce(body, jobId, () => undefined, engine)
   return { json: r.text, usage: r.usage }
 }

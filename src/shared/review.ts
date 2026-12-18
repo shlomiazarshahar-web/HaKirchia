@@ -39,6 +39,27 @@ export interface AiSettings {
   kinds: ReviewKind[]
   /** Round 17: the depth was moved once from "יסודי" to the new default "רגיל"; after that the writer's choice stands */
   r17?: boolean
+  /**
+   * Feature 80: how Claude is reached. 'sub' (default): the writer's own Claude subscription, through
+   * Claude Code installed on this computer (`claude -p`). 'api': the API key, paid per use.
+   */
+  engine: Engine
+}
+
+/** Feature 80: the subscription (through Claude Code) or the API key */
+export type Engine = 'sub' | 'api'
+
+/** Feature 80: where Claude Code stands on this computer */
+export interface ClaudeCodeState {
+  installed: boolean
+  /** Claude Code's version, when installed */
+  version?: string
+  loggedIn: boolean
+  /** How it is signed in: 'claude.ai' (a subscription) or another method, when known */
+  method?: string
+  email?: string
+  /** The plan (pro, max…), when Claude Code says */
+  plan?: string
 }
 
 const HE_INSTRUCTIONS = `אתה עורך ספרותי ותיק שקורא כתבי יד בעברית. הכותב חוזר לכתיבה כתחביב ומבקש ביקורת כנה, בונה ועניינית: לא מחמאות ריקות ולא ריכוך. אם משהו לא עובד, אמור זאת בבירור והסבר למה. אם משהו עובד, אמור גם את זה, ואמור למה הוא עובד, כדי שהכותב יידע מה לשמור.
@@ -97,7 +118,7 @@ export const DEFAULT_KINDS: ReviewKind[] = [
 ]
 
 // round 17: "רגיל" by default (שלומי's choice): much less quiet thinking, so cheaper and faster, with about the same comments
-export const DEFAULT_AI: AiSettings = { model: DEFAULT_MODEL, effort: 'medium', instructions: DEFAULT_INSTRUCTIONS, kinds: DEFAULT_KINDS, r17: true }
+export const DEFAULT_AI: AiSettings = { model: DEFAULT_MODEL, effort: 'medium', instructions: DEFAULT_INSTRUCTIONS, kinds: DEFAULT_KINDS, r17: true, engine: 'sub' }
 
 export function normalizeAi(raw: Partial<AiSettings> | undefined): AiSettings {
   const r = raw ?? {}
@@ -106,7 +127,7 @@ export function normalizeAi(raw: Partial<AiSettings> | undefined): AiSettings {
   // round 17: the old default "יסודי" becomes the new default "רגיל", once
   if (!r.r17 && effort === 'high') effort = DEFAULT_AI.effort
   const kinds = Array.isArray(r.kinds) ? r.kinds.filter((k) => k && typeof k.name === 'string' && k.name.trim()).map((k) => ({ id: String(k.id || newId()), name: k.name, prompt: String(k.prompt ?? ''), on: !!k.on })) : DEFAULT_KINDS
-  return { model, effort, instructions: typeof r.instructions === 'string' ? r.instructions : DEFAULT_INSTRUCTIONS, kinds, r17: true }
+  return { model, effort, instructions: typeof r.instructions === 'string' ? r.instructions : DEFAULT_INSTRUCTIONS, kinds, r17: true, engine: r.engine === 'api' ? 'api' : 'sub' }
 }
 
 export function newId(): string {
@@ -150,8 +171,10 @@ export interface ChatTurn {
 export interface Usage {
   input: number
   output: number
-  /** US dollars, estimated from the model's prices */
+  /** US dollars, estimated from the model's prices (paid with the API key only) */
   cost: number
+  /** Feature 80: some or all of it ran on the writer's subscription (no money, only the plan's limits) */
+  sub?: boolean
 }
 
 export interface Review {
@@ -231,7 +254,14 @@ export function estimateReview(model: string, effort: Effort, chars: number): nu
 }
 
 export function addUsage(a: Usage, b: Usage): Usage {
-  return { input: a.input + b.input, output: a.output + b.output, cost: a.cost + b.cost }
+  return { input: a.input + b.input, output: a.output + b.output, cost: a.cost + b.cost, ...(a.sub || b.sub ? { sub: true } : {}) }
+}
+
+/** Feature 80: what something cost, in words: dollars for the API key, "the subscription" for the rest */
+export function usageText(u: Pick<Usage, 'cost' | 'sub'>): string {
+  if (u.sub && u.cost < 0.005) return tx('על חשבון המנוי')
+  if (u.sub) return tx('{0} (והשאר על חשבון המנוי)', formatCost(u.cost))
+  return formatCost(u.cost)
 }
 
 export function formatCost(usd: number): string {

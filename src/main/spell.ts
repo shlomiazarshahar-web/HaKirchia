@@ -5,6 +5,7 @@ import { app, Menu, type BrowserWindow, type MenuItemConstructorOptions } from '
 import { promises as fs, readFileSync } from 'fs'
 import { join } from 'path'
 import type { SpellStatus } from '../shared/types'
+import { pageForName, type PageName } from '../shared/background'
 import { getSettings, updateSettings } from './settings'
 
 // feature 39: a Russian interface also checks Russian
@@ -16,6 +17,11 @@ let words: string[] = []
 let ctxWord = { word: '', at: 0 }
 export function noteContextWord(word: string): void {
   ctxWord = { word: word.trim(), at: Date.now() }
+}
+// The open book's background pages and their names, sent by the window (feature 81: open a page from its name)
+let pages: PageName[] = []
+export function setContextPages(list: PageName[]): void {
+  pages = Array.isArray(list) ? list : []
 }
 
 function loadWords(): string[] {
@@ -76,6 +82,19 @@ export function setupSpellcheck(win: BrowserWindow): void {
       const word = selWord && !/\s/.test(selWord) ? selWord : !selWord && Date.now() - ctxWord.at < 1500 ? ctxWord.word : ''
       if (word && word.length <= 30) {
         items.push({ label: tx('מילים נרדפות ל"{0}"…', word), accelerator: 'Shift+F7', click: () => win.webContents.send('context:synonyms') }, { type: 'separator' })
+      }
+    }
+    // Feature 81: the marked words (or the word under the mouse) are a character's name: open its page
+    {
+      const marked = p.selectionText.trim()
+      const name = marked || (Date.now() - ctxWord.at < 1500 ? ctxWord.word : '')
+      const page = name && !name.includes('\n') ? pageForName(pages, name) : null
+      if (page) {
+        const label = page.names[0]
+        items.push(
+          { label: page.kind === 'character' ? tx('פתיחת דף הדמות "{0}"', label) : page.kind === 'place' ? tx('פתיחת דף המקום "{0}"', label) : tx('פתיחת הדף "{0}"', label), click: () => win.webContents.send('context:background', `open:${page.id}`, '') },
+          { type: 'separator' }
+        )
       }
     }
     const f = p.editFlags

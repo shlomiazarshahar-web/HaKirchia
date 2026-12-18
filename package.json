@@ -1,7 +1,7 @@
 {
   "name": "hakirchia",
   "productName": "HaKirchia",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "הכריכייה: מעבד תמלילים לכתיבת ספרים",
   "main": "./out/main/index.js",
   "author": "shlomiazarshahar-web",

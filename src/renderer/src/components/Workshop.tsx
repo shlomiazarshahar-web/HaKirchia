@@ -6,7 +6,7 @@ import type { Editor } from '@tiptap/react'
 import type { LoadedChapter } from '@shared/types'
 import { splitPrompts, type Exercise, type ExercisePrompt, type Workshop as WorkshopData } from '@shared/review'
 import { api } from '../api'
-import { useAiJob, useAiKey } from '../ai'
+import { callClaude, useAiJob, useAiReady } from '../ai'
 import { Icon } from './Icons'
 import { ChapterBody, type SaveState } from './ChapterEditor'
 import { FormatBar } from './FormatBar'
@@ -65,7 +65,7 @@ function WorkshopHome({ ws, onWs, onOpen, show }: { ws: WorkshopData; onWs: (w: 
   const [theme, setTheme] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
   const [aiSettings, setAiSettings] = useState(false)
-  const key = useAiKey()
+  const ready = useAiReady()
   const job = useAiJob()
 
   const newExercise = async (prompt = '', fromPromptId?: string) => {
@@ -85,10 +85,10 @@ function WorkshopHome({ ws, onWs, onOpen, show }: { ws: WorkshopData; onWs: (w: 
     show(r.value.value === 1 ? tx('נוסף תרגיל אחד לרשימה') : tx('נוספו {0} תרגילים לרשימה', r.value.value))
   }
   const suggest = async () => {
-    if (!key.has) return setAiSettings(true)
+    if (!ready.ready) return setAiSettings(true)
     const id = job.start()
     const avoid = [...ws.prompts.map((p) => p.text), ...ws.exercises.map((e) => e.prompt).filter(Boolean)]
-    const r = await api.promptIdeas(id, theme, 5, avoid)
+    const r = await callClaude((engine) => api.promptIdeas(id, theme, 5, avoid, engine))
     job.done()
     if (!r.ok || !r.value) return show(r.error ?? tx('לא התקבלו הצעות'), true)
     const a = await api.addPrompts(r.value.prompts, 'claude')

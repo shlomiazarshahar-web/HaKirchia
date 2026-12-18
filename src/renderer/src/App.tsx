@@ -49,7 +49,7 @@ import { ManuscriptDialog } from './components/Manuscript'
 import { editorStyleCss } from '@shared/bookhtml'
 import { MatterDialog } from './components/MatterDialog'
 import { elStyle, type ElementKey, type PublishSettings } from '@shared/publish'
-import { KIND_NEW, KIND_ONE, materialIcon, type Material, type MaterialKind, type WorldTemplate } from '@shared/background'
+import { KIND_NEW, KIND_ONE, materialIcon, namesOf, type Material, type MaterialKind, type WorldTemplate } from '@shared/background'
 import { BgContext, type BgActions } from './components/bgctx'
 import { Inspiration, PlanSwitch, Timeline, type PlanMode } from './components/Plan'
 import { MapView } from './components/MapView'
@@ -61,7 +61,7 @@ import { TodayWords, useWritingLog, WritingDaysDialog } from './components/Writi
 import { SoundsButton, SoundsPanel } from './components/Sounds'
 import { initSounds } from './sounds'
 import { setGlossaryTerms, setTermClick } from './background'
-import { ReviewPanel } from './components/Review'
+import { ApiOnceDialog, ReviewPanel } from './components/Review'
 import { ProofPane } from './components/Proof'
 import { Workshop } from './components/Workshop'
 import { initAi } from './ai'
@@ -985,6 +985,8 @@ export default function App() {
   const [freshTerm, setFreshTerm] = useState<string | null>(null)
   const fromSelection = async (kind: string, text: string) => {
     if (!book) return
+    // feature 81: "open the character's page" from the right-click menu
+    if (kind.startsWith('open:')) return void openBeside({ kind: 'material', id: kind.slice(5) })
     if (kind === 'setup' || kind === 'payoff') return markSetup(kind, text)
     if (kind === 'character' || kind === 'place' || kind === 'research' || kind === 'world') {
       const r = await api.createMaterial(book.path, kind, text)
@@ -1041,6 +1043,9 @@ export default function App() {
   const fromSelectionRef = useRef(fromSelection)
   fromSelectionRef.current = fromSelection
   useEffect(() => api.onContextBackground((k, t) => void fromSelectionRef.current(k, t)), [])
+  // feature 81: the right-click menu knows the pages' names, to offer opening a character's page
+  const pageNames = JSON.stringify((book?.materials ?? []).map((m) => ({ id: m.id, kind: m.kind, names: namesOf(m) })))
+  useEffect(() => api.contextPages(JSON.parse(pageNames)), [pageNames])
   const openBesideRef = useRef(openBeside)
   openBesideRef.current = openBeside
   useEffect(() => {
@@ -2056,6 +2061,7 @@ export default function App() {
         />
       )}
 
+      <ApiOnceDialog />
       <UpdateBanner />
       {toast && (
         <div className={`toast${toast.error ? ' error' : ''}`} role="status" onClick={() => setToast(null)}>

@@ -11,7 +11,7 @@ import { EDITOR_FONTS } from '../fonts'
 import { setAccent, setAskStopNote, setCustomFonts, setTypography, usePrefs } from '../prefs'
 import { ACCENTS, DEFAULT_ACCENT, accentSwatch } from '@shared/accent'
 import { AiSettingsDialog } from './Review'
-import { useAiKey } from '../ai'
+import { useAi, useAiKey, useCc } from '../ai'
 import { AutoNiqqud } from './WordTools'
 
 /** A small panel under a toolbar button. Closes on Escape or a click outside. */
@@ -286,6 +286,8 @@ export function WritingSettings({ onClose }: { onClose: () => void }) {
   const [word, setWord] = useState('')
   const [aiOpen, setAiOpen] = useState(false)
   const aiKey = useAiKey()
+  const aiSet = useAi()
+  const cc = useCc()
   useEffect(() => {
     api.spellStatus().then(setSpell)
   }, [])
@@ -361,7 +363,7 @@ export function WritingSettings({ onClose }: { onClose: () => void }) {
             <span className="set-ex">{tx('נוע ← נועה (Tab)')}</span>
           </label>
           <p className="lp-note">{tx('שמות של דמויות ומקומות (כולל שמות נוספים) ומונחים ממילון המונחים. אחרי שתי אותיות ההמשך מופיע באפור; Tab משלים, ↑↓ בוחרים כשיש כמה, Esc מסתיר. גם עם אותיות שימוש: ולנו ← ולנועה.')}</p>
-          <p className="lp-note">{tx('מילים נרדפות: לחיצה ימנית על מילה ← "מילים נרדפות", או Shift+F7 כמו בוורד. מגיעות מ־Claude עם מפתח ה־API שבלשונית Claude.')}</p>
+          <p className="lp-note">{tx('מילים נרדפות: לחיצה ימנית על מילה ← "מילים נרדפות", או Shift+F7 כמו בוורד. מגיעות מ־Claude, דרך המנוי או המפתח שבחרת בלשונית Claude.')}</p>
           <p className="lp-note">{tx('ניקוד אוטומטי: בפאנל הניקוד ({0}) ← "נקד אוטומטית".', NIQQUD_SHORTCUT)}</p>
         </section>
 
@@ -436,13 +438,23 @@ export function WritingSettings({ onClose }: { onClose: () => void }) {
         <section>
           <h3>{tx('ביקורת כתיבה עם Claude')}</h3>
           <div className="set-row">
-            <span>{aiKey.has ? tx('מוגדר מפתח API ({0})', aiKey.hint) : tx('עדיין לא הוגדר מפתח API')}</span>
+            <span>
+              {aiSet.engine === 'sub'
+                ? !cc
+                  ? tx('דרך המנוי (Claude Code)')
+                  : cc.installed && cc.loggedIn
+                    ? tx('דרך המנוי: Claude Code מותקן ומחובר')
+                    : tx('דרך המנוי: צריך להתקין את Claude Code ולהתחבר')
+                : aiKey.has
+                  ? tx('מוגדר מפתח API ({0})', aiKey.hint)
+                  : tx('עדיין לא הוגדר מפתח API')}
+            </span>
             <span className="grow" />
             <button className="ib" onClick={() => setAiOpen(true)}>
               {tx('הגדרות ביקורת…')}
             </button>
           </div>
-          <p className="lp-note">{tx('מפתח, מודל, הנחיות וסוגי ביקורת. הביקורת עצמה נפתחת מהכפתור "ביקורת" בסרגל העליון כשספר פתוח, או מתוך תרגיל בסדנה.')}</p>
+          <p className="lp-note">{tx('מנוי או מפתח, מודל, הנחיות וסוגי ביקורת. הביקורת עצמה נפתחת מהכפתור "ביקורת" בסרגל העליון כשספר פתוח, או מתוך תרגיל בסדנה.')}</p>
         </section>
           </>
         )}

@@ -2,8 +2,8 @@
 // prefs), whether there is a key, and running a request while showing its progress.
 import { tx } from '@shared/i18n'
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import type { Settings } from '@shared/types'
-import { newId, normalizeAi, type AiSettings } from '@shared/review'
+import type { OpResult, Settings } from '@shared/types'
+import { newId, normalizeAi, type AiSettings, type ClaudeCodeState, type Engine } from '@shared/review'
 import { api } from './api'
 
 let ai: AiSettings = normalizeAi(undefined)
@@ -61,4 +61,84 @@ export function useAiJob(): { jobId: string | null; partial: string; start: () =
       if (jobId) void api.cancelAi(jobId)
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Feature 80: Claude on the writer's subscription, through Claude Code on this computer
+// ---------------------------------------------------------------------------
+
+let cc: ClaudeCodeState | null = null
+let ccLoading: Promise<void> | null = null
+
+/** Asks again whether Claude Code is installed and signed in */
+export function refreshCc(): Promise<void> {
+  ccLoading ??= api
+    .ccStatus()
+    .then((r) => {
+      cc = r.ok && r.value ? r.value : { installed: false, loggedIn: false }
+      emit()
+    })
+    .finally(() => (ccLoading = null))
+  return ccLoading
+}
+export function setCc(s: ClaudeCodeState): void {
+  cc = s
+  emit()
+}
+/** Claude Code's state on this computer (null until known; asks the first time) */
+export function useCc(): ClaudeCodeState | null {
+  const s = useSyncExternalStore(sub, () => cc)
+  useEffect(() => {
+    if (!cc) void refreshCc()
+  }, [])
+  return s
+}
+
+/**
+ * Can Claude be asked now? With the key: there is a key. With the subscription: Claude Code is installed
+ * and signed in (while that is still being checked, yes: a request that fails says why).
+ */
+export function useAiReady(): { ready: boolean; why: 'key' | 'install' | 'login' | null } {
+  const s = useAi()
+  const k = useAiKey()
+  const c = useSyncExternalStore(sub, () => cc)
+  useEffect(() => {
+    if (s.engine === 'sub' && !cc) void refreshCc()
+  }, [s.engine])
+  if (s.engine === 'api') return k.has ? { ready: true, why: null } : { ready: false, why: 'key' }
+  if (!c) return { ready: true, why: null }
+  if (!c.installed) return { ready: false, why: 'install' }
+  if (!c.loggedIn) return { ready: false, why: 'login' }
+  return { ready: true, why: null }
+}
+
+// "Run this once with the API key?": asked only when the subscription's limit is reached and a key is saved
+let askOnce: { message: string; resolve: (yes: boolean) => void } | null = null
+export function useApiOnceQuestion(): typeof askOnce {
+  return useSyncExternalStore(sub, () => askOnce)
+}
+export function answerApiOnce(yes: boolean): void {
+  const q = askOnce
+  askOnce = null
+  emit()
+  q?.resolve(yes)
+}
+
+/**
+ * Sends a request to Claude the way the writer chose. When the subscription's limit is reached and an API
+ * key is saved, asks (each time) whether to send this one request with the key; it never switches by itself.
+ */
+export async function callClaude<T>(fn: (engine?: Engine) => Promise<OpResult<T>>): Promise<OpResult<T>> {
+  const r = await fn()
+  if (r.ok) return r
+  if (r.code === 'setup') void refreshCc()
+  if (r.code === 'limit' && ai.engine === 'sub' && key.has) {
+    askOnce?.resolve(false)
+    const yes = await new Promise<boolean>((resolve) => {
+      askOnce = { message: r.error ?? '', resolve }
+      emit()
+    })
+    if (yes) return fn('api')
+  }
+  return r
 }

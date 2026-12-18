@@ -61,9 +61,9 @@ import { Icon } from './Icons'
 import { OccurrenceList } from './Background'
 import { LABEL_FONT, MapPainter, PALETTES, drawBiomeSymbol, drawPinSymbol, hitLabel, hitPin, journeyColor, journeyName, symbolPreview, type ChapterView, type MapSel } from '../mapdraw'
 import { useBookTexts, jumpFor } from '../background'
-import { useAi, useAiJob, useAiKey } from '../ai'
+import { callClaude, useAi, useAiJob, useAiReady } from '../ai'
 import { estimateMapCheck, mapFacts, mapPassages, parseMapCheck, type NamedPlace } from '@shared/mapcheck'
-import { findQuote, MODELS } from '@shared/review'
+import { findQuote, MODELS, usageText } from '@shared/review'
 import { newMatterPage } from '@shared/publish'
 import { AiSettingsDialog } from './Review'
 import { EDITOR_FONTS } from '../fonts'
@@ -217,7 +217,7 @@ export function MapView() {
   const [showCheck, setShowCheck] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const ai = useAi()
-  const aiKey = useAiKey()
+  const aiReady = useAiReady()
   const aiJob = useAiJob()
   const { texts } = useBookTexts(book, 10000)
   const chapterIndex = new Map(book.chapters.map((c, i) => [c.id, i]))
@@ -1081,17 +1081,17 @@ export function MapView() {
   const checkData = showCheck && d && texts ? checkInput() : null
   const runCheck = async () => {
     if (!d) return
-    if (!aiKey.has) return setAiOpen(true)
+    if (!aiReady.ready) return setAiOpen(true)
     const inp = checkInput()
     if (!inp) return bg.show(tx('קורא את הפרקים… כדאי לנסות שוב בעוד רגע'))
     if (!inp.passages.trim()) return bg.show(tx('אף מקום מהמפה לא מוזכר בטקסט. כדי לבדוק, המקומות צריכים שמות כמו בספר'), true)
     const id = aiJob.start()
-    const r = await api.mapCheck(id, { facts: inp.facts, passages: inp.passages })
+    const r = await callClaude((engine) => api.mapCheck(id, { facts: inp.facts, passages: inp.passages }, engine))
     aiJob.done()
     if (!r.ok || !r.value) return bg.show(r.error ?? tx('הבדיקה נכשלה'), true)
     const parsed = parseMapCheck(r.value.json, new Set(book.chapters.map((c) => c.id)))
     if (doc.current !== d) return
-    d.check = { at: Date.now(), summary: parsed.summary, findings: parsed.findings, cost: r.value.usage.cost }
+    d.check = { at: Date.now(), summary: parsed.summary, findings: parsed.findings, cost: r.value.usage.cost, ...(r.value.usage.sub ? { sub: true } : {}) }
     changed()
   }
   const jumpTo = (f: MapFinding) => {
@@ -1554,11 +1554,11 @@ export function MapView() {
           {showCheck && d ? (
             <section className="map-panel">
               <h3>{tx('בדיקה מול הטקסט')}</h3>
-              {!aiKey.has ? (
+              {!aiReady.ready ? (
                 <>
-                  <p className="map-note">{tx('הבדיקה נעשית עם המפתח שלך ל־Claude, כמו הביקורת.')}</p>
+                  <p className="map-note">{aiReady.why === 'key' ? tx('הבדיקה נעשית עם המפתח שלך ל־Claude, כמו הביקורת.') : tx('הבדיקה רצה על המנוי שלך ל־Claude, כמו הביקורת. צריך להתקין את Claude Code ולהתחבר פעם אחת.')}</p>
                   <button className="btn" onClick={() => setAiOpen(true)}>
-                    {tx('הגדרת מפתח…')}
+                    {aiReady.why === 'key' ? tx('הגדרת מפתח…') : tx('התקנה והתחברות…')}
                   </button>
                 </>
               ) : aiJob.jobId ? (
@@ -1589,7 +1589,7 @@ export function MapView() {
                   <p className="map-check-sum" dir="auto">
                     {d.check.summary}
                   </p>
-                  <p className="map-note">{tx('נבדק ב־{0} · עלה {1}', new Date(d.check.at).toLocaleString(), `$${d.check.cost.toFixed(2)}`)}</p>
+                  <p className="map-note">{d.check.sub ? tx('נבדק ב־{0} · {1}', new Date(d.check.at).toLocaleString(), usageText(d.check)) : tx('נבדק ב־{0} · עלה {1}', new Date(d.check.at).toLocaleString(), `$${d.check.cost.toFixed(2)}`)}</p>
                   {d.check.findings.length === 0 ? (
                     <p className="map-note">{tx('לא נמצאו סתירות בין המפה לטקסט')}</p>
                   ) : (

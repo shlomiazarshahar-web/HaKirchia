@@ -9,7 +9,7 @@ import { join } from 'path'
 const dir = mkdtempSync(join(tmpdir(), 'r17-'))
 writeFileSync(join(dir, 'claude-key.bin'), 'sk-ant-test')
 vi.mock('electron', () => ({ app: { getPath: () => dir }, safeStorage: { isEncryptionAvailable: () => false } }))
-vi.mock('../src/main/settings', () => ({ getSettings: () => ({ ai: { effort: 'medium', r17: true } }) }))
+vi.mock('../src/main/settings', () => ({ getSettings: () => ({ ai: { effort: 'medium', r17: true, engine: 'api' } }) }))
 
 const bodies: Record<string, unknown>[] = []
 let batchBody: { requests: { params: Record<string, unknown> }[] } | null = null

@@ -3,8 +3,7 @@
 // needs the internet); when Dicta cannot be reached, Claude can add the niqqud instead.
 import { tx } from '../shared/i18n'
 import { net } from 'electron'
-import Anthropic from '@anthropic-ai/sdk'
-import { aiSettings, client, errorText } from './ai'
+import { aiSettings, quickAsk } from './ai'
 import { phrasePrompt } from '../shared/trmemory'
 import { claudeNiqqudPrompt, nakdanChunks, readNakdan, readSynonyms, SYNONYM_SCHEMA, synonymPrompt, tokensFromVocalized, type NakdanToken, type SynonymSense } from '../shared/wordtools'
 
@@ -14,22 +13,16 @@ export async function synonyms(word: string, sentence: string): Promise<SynonymS
   const key = `${word}|${sentence}`
   const hit = synCache.get(key)
   if (hit) return hit
-  const c = await client()
-  try {
-    const msg = await c.messages.create({
-      model: aiSettings().model,
-      max_tokens: 4000,
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: SYNONYM_SCHEMA as unknown as Record<string, unknown> } },
-      messages: [{ role: 'user', content: synonymPrompt(word, sentence) }]
-    } as Anthropic.MessageCreateParamsNonStreaming)
-    const text = msg.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('')
-    const out = readSynonyms(text, word)
-    if (synCache.size > 500) synCache.clear()
-    synCache.set(key, out)
-    return out
-  } catch (e) {
-    throw new Error(errorText(e))
-  }
+  const text = await quickAsk({
+    model: aiSettings().model,
+    max_tokens: 4000,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: SYNONYM_SCHEMA as unknown as Record<string, unknown> } },
+    messages: [{ role: 'user', content: synonymPrompt(word, sentence) }]
+  })
+  const out = readSynonyms(text, word)
+  if (synCache.size > 500) synCache.clear()
+  synCache.set(key, out)
+  return out
 }
 
 // Dicta's addresses change from time to time; the first that answers is used from then on.
@@ -112,19 +105,13 @@ async function dicta(text: string): Promise<NakdanToken[]> {
 }
 
 async function claudeNiqqud(text: string): Promise<NakdanToken[]> {
-  const c = await client()
-  try {
-    const msg = await c.messages.create({
-      model: aiSettings().model,
-      max_tokens: Math.min(32000, 2000 + text.length * 4),
-      output_config: { effort: 'low' },
-      messages: [{ role: 'user', content: claudeNiqqudPrompt(text) }]
-    } as Anthropic.MessageCreateParamsNonStreaming)
-    const out = msg.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('').trim()
-    return tokensFromVocalized(text, out)
-  } catch (e) {
-    throw new Error(errorText(e))
-  }
+  const out = await quickAsk({
+    model: aiSettings().model,
+    max_tokens: Math.min(32000, 2000 + text.length * 4),
+    output_config: { effort: 'low' },
+    messages: [{ role: 'user', content: claudeNiqqudPrompt(text) }]
+  })
+  return tokensFromVocalized(text, out.trim())
 }
 
 export function nakdan(text: string, by: 'dicta' | 'claude'): Promise<NakdanToken[]> {
@@ -133,17 +120,13 @@ export function nakdan(text: string, by: 'dicta' | 'claude'): Promise<NakdanToke
 
 /** Which words of an earlier translation render a repeated phrase (translation memory, feature 46) */
 export async function tmPhrase(source: string, phrase: string, target: string): Promise<string> {
-  const c = await client()
-  try {
-    const msg = await c.messages.create({
-      model: aiSettings().model,
-      max_tokens: 400,
-      output_config: { effort: 'low' },
-      messages: [{ role: 'user', content: phrasePrompt(source, phrase, target) }]
-    } as Anthropic.MessageCreateParamsNonStreaming)
-    const out = msg.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('').trim().replace(/^["״“”']+|["״“”']+$/g, '')
-    return out === '-' ? '' : out
-  } catch (e) {
-    throw new Error(errorText(e))
-  }
+  const out = (await quickAsk({
+    model: aiSettings().model,
+    max_tokens: 400,
+    output_config: { effort: 'low' },
+    messages: [{ role: 'user', content: phrasePrompt(source, phrase, target) }]
+  }))
+    .trim()
+    .replace(/^["״“”']+|["״“”']+$/g, '')
+  return out === '-' ? '' : out
 }
