@@ -7,7 +7,7 @@ import { KIND_ONE, materialIcon, type Material, type MaterialKind } from '@share
 import type { Fact, IssuePlace } from '@shared/continuity'
 import { api } from '../api'
 import { useAiReady } from '../ai'
-import { ask, cancelAsk, cancelUpdate, jumpToQuote, linkSubject, markFactField, newTalk, pendingCount, runUpdate, setIssue, useKnows } from '../knows'
+import { fillFromFacts, noteBook, ask, cancelAsk, cancelUpdate, jumpToQuote, linkSubject, markFactField, newTalk, pendingCount, runUpdate, setIssue, useKnows } from '../knows'
 import { AiSettingsDialog } from './Review'
 import { Icon } from './Icons'
 import type { JumpTarget } from '../nav'
@@ -178,6 +178,9 @@ function FactsTab({ book, onBook, openPage, show, goTo }: { book: Book; onBook: 
     onBook(r.value.book)
     await linkSubject(book, subject, r.value.value.id).catch(() => undefined)
     openPage(r.value.value.id)
+    // the facts gathered before the page existed fill it (Claude names the fields)
+    const err = await fillFromFacts(r.value.book, r.value.value.id, onBook)
+    if (err) show(err, true)
   }
   if (!facts.length) return <div className="bempty">{tx('עוד אין עובדות. לוחצים "עדכון", ו-Claude קורא את הפרקים.')}</div>
   return (
@@ -313,9 +316,15 @@ function AskTab({ book, goTo, onSettings }: { book: Book; goTo: (id: string, t?:
 /** "מה הספר אומר" in a background page: the facts Claude found about it, each with its chapter */
 export function PageFacts({ book, material: m, goTo, onBook, show }: { book: Book; material: Material; goTo: (id: string, t?: JumpTarget) => void; onBook: (b: Book) => void; show: (t: string, e?: boolean) => void }) {
   const k = useKnows(book)
+  noteBook(book)
   const ids = new Set(book.chapters.map((c) => c.id))
   const facts = k.c.facts.filter((f) => f.pageId === m.id && ids.has(f.chapterId))
   if (!facts.length) return null
+  const loose = facts.some((f) => !f.field)
+  const fill = async () => {
+    const err = await fillFromFacts(book, m.id, onBook)
+    if (err) show(err, true)
+  }
   const no = (id: string) => book.chapters.findIndex((c) => c.id === id) + 1
   const sorted = [...facts].sort((a, b) => no(a.chapterId) - no(b.chapterId))
   const toField = async (f: Fact) => {
@@ -335,6 +344,12 @@ export function PageFacts({ book, material: m, goTo, onBook, show }: { book: Boo
         <Icon name="spark" />
         {tx('מה הספר אומר')}
         <span className="kn-mini">{last ? tx('Claude, עודכן {0}', new Date(last).toLocaleDateString(intlLocale())) : 'Claude'}</span>
+        <span className="grow" />
+        {loose && (
+          <button className="ib" disabled={!!k.filling} title={tx('Claude ממלא את הדף מהעובדות: שדות ריקים, ושדות חדשים שהוא בוחר. שדה שכתוב בו משהו לא משתנה.')} onClick={() => void fill()}>
+            <Icon name="spark" /> {k.filling === m.id ? tx('ממלא…') : tx('מילוי מהעובדות')}
+          </button>
+        )}
       </h4>
       {sorted.map((f) => (
         <div key={f.id} className="kn-row">

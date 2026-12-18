@@ -2484,5 +2484,9 @@
  "סתירה אחת פתוחה.": "1 open contradiction.",
  "נקרא פרק אחד.": "1 chapter read.",
  "מולא שדה אחד בדף רקע.": "1 field filled on a background page.",
- "מולאו {0} שדות בדפי הרקע.": "{0} {0|field|fields} filled on the background pages."
+ "מולאו {0} שדות בדפי הרקע.": "{0} {0|field|fields} filled on the background pages.",
+ "המילוי נכשל": "Filling failed",
+ "Claude ממלא את הדף מהעובדות: שדות ריקים, ושדות חדשים שהוא בוחר. שדה שכתוב בו משהו לא משתנה.": "Claude fills the page from the facts: empty fields, and new fields it names. A field with something in it is not changed.",
+ "ממלא…": "Filling…",
+ "מילוי מהעובדות": "Fill from facts"
 }

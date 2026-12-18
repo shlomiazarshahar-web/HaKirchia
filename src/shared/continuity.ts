@@ -425,3 +425,67 @@ export function answerAsText(a: AskAnswer): string {
   const src = a.sources.map((s) => `(פרק ${s.chapter}: "${s.quote}")`).join(' ')
   return src ? `${a.answer}\n${src}` : a.answer
 }
+
+// ---------------------------------------------------------------------------
+// Filling a page from facts gathered before it existed (round 3.3 fix, שלומי)
+// ---------------------------------------------------------------------------
+
+export interface FieldsRequest {
+  names: string[]
+  kind: MaterialKind
+  /** The page's fields now (empty ones may be filled) */
+  fields: { label: string; value: string }[]
+  facts: string[]
+}
+
+export function fieldsSystem(): string {
+  return `אתה עובד בתוך "הכריכייה", מעבד תמלילים לכתיבת ספרים. אתה ממלא דף רקע (כרטיס של דמות, מקום או חלק בעולם) לפי עובדות שנאספו מהספר.
+החזר בשדה fields רשימה של שדות: label הוא שם השדה ו-value הוא מה שייכתב בו, קצר כמו בכרטיס דמות. מלא שדות ריקים שכבר קיימים בדף (label בדיוק כמו בדף), והוסף שדות חדשים עם שמות קצרים שאתה בוחר (מילה או שתיים, למשל "משפחה", "עיסוק", "צבע עיניים") לתכונות קבועות וחשובות. העדף שדה קיים על פני שם חדש דומה. לעולם אל תחזיר שדה שכבר כתוב בו משהו. עובדות רגעיות מהעלילה לא נכנסות לשדות. כתוב בשפת הספר.`
+}
+
+export function fieldsMessage(req: FieldsRequest): string {
+  const KIND_HE: Record<MaterialKind, string> = { character: 'דמות', place: 'מקום', world: 'עולם', research: 'מחקר' }
+  const fields = req.fields.map((f) => `  ${f.label}: ${f.value.trim() || '(ריק)'}`).join('\n')
+  return `${KIND_HE[req.kind]}: ${req.names[0]}${req.names.length > 1 ? ` (נקרא גם: ${req.names.slice(1).join(', ')})` : ''}
+השדות בדף עכשיו:
+${fields || '  (אין שדות)'}
+
+העובדות מהספר:
+${req.facts.map((f) => `- ${f}`).join('\n')}`
+}
+
+export const FIELDS_SCHEMA = {
+  type: 'object',
+  properties: { fields: { type: 'array', items: { type: 'object', properties: { label: { type: 'string' }, value: { type: 'string' } }, required: ['label', 'value'], additionalProperties: false } } },
+  required: ['fields'],
+  additionalProperties: false
+} as const
+
+/** The page's fields with Claude's answer merged in: empty ones filled, new ones added, written ones kept */
+export function mergeFields(current: { label: string; value: string }[], json: string): { fields: { label: string; value: string }[]; changed: string[] } {
+  let raw: { fields?: { label?: unknown; value?: unknown }[] } = {}
+  try {
+    raw = JSON.parse(json)
+  } catch {
+    const m = json.match(/\{[\s\S]*\}/)
+    try {
+      raw = m ? JSON.parse(m[0]) : {}
+    } catch {
+      raw = {}
+    }
+  }
+  const fields = current.map((f) => ({ ...f }))
+  const changed: string[] = []
+  for (const f of Array.isArray(raw.fields) ? raw.fields : []) {
+    const label = str(f?.label).trim()
+    const value = str(f?.value).trim()
+    if (!label || !value || label.length > 40) continue
+    const have = fields.find((x) => x.label.trim() === label)
+    if (have) {
+      if (have.value.trim()) continue
+      have.value = value
+    } else fields.push({ label, value })
+    changed.push(label)
+  }
+  return { fields, changed }
+}

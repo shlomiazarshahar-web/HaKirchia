@@ -19,7 +19,7 @@ import type { RecoveryEntry, RecoveryItem } from '../shared/recovery'
 import type { BackupChapter, BackupInfo, BackupSettings } from '../shared/backup'
 import type { MapData, MapInfo } from '../shared/maps'
 import type { MapCheckRequest } from '../shared/mapcheck'
-import type { AskRequest, Continuity, ReadRequest } from '../shared/continuity'
+import type { AskRequest, Continuity, FieldsRequest, ReadRequest } from '../shared/continuity'
 import type { GlossaryEntry, InspirationGroup, InspirationImage, Material, MaterialKind, Relation, TimelineEvent, WorldTemplate } from '../shared/background'
 
 type BookAnd<T> = OpResult<{ book: Book; value: T }>
@@ -110,6 +110,7 @@ const api = {
   // Round 3.3: Claude knows the book (71 continuity bible, 72 questions), Claude Desktop connection
   continuityRead: (jobId: string, req: ReadRequest, engine?: Engine): Promise<OpResult<{ json: string; usage: Usage }>> => ipcRenderer.invoke('ai:continuityRead', jobId, req, engine),
   askBook: (jobId: string, req: AskRequest, engine?: Engine): Promise<OpResult<{ json: string; usage: Usage }>> => ipcRenderer.invoke('ai:askBook', jobId, req, engine),
+  factsToFields: (jobId: string, req: FieldsRequest, engine?: Engine): Promise<OpResult<{ json: string; usage: Usage }>> => ipcRenderer.invoke('ai:factsToFields', jobId, req, engine),
   getContinuity: (bookPath: string): Promise<OpResult<Continuity>> => ipcRenderer.invoke('continuity:get', bookPath),
   setContinuity: (bookPath: string, c: Continuity): Promise<OpResult<Continuity>> => ipcRenderer.invoke('continuity:set', bookPath, c),
   desktopStatus: (): Promise<OpResult<DesktopState>> => ipcRenderer.invoke('desktop:status'),

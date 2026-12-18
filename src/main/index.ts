@@ -22,7 +22,7 @@ import * as ai from './ai'
 import * as cc from './claudecode'
 import * as desktop from './claudedesktop'
 import { readContinuity, writeContinuity } from './continuity'
-import type { AskRequest, Continuity, ReadRequest } from '../shared/continuity'
+import type { AskRequest, Continuity, FieldsRequest, ReadRequest } from '../shared/continuity'
 import { CcError } from './claudecode'
 import * as wordtools from './wordtools'
 import * as workshop from './workshop'
@@ -379,6 +379,7 @@ function registerIpc(): void {
   // round 3.3: Claude knows the book (71 continuity bible, 72 questions) and Claude Desktop
   ipcMain.handle('ai:continuityRead', (_e, jobId: string, req: ReadRequest, engine?: Engine) => wrap(() => ai.continuityRead(jobId, req, engine)))
   ipcMain.handle('ai:askBook', (e, jobId: string, req: AskRequest, engine?: Engine) => wrap(() => ai.askBook(e.sender, jobId, req, engine)))
+  ipcMain.handle('ai:factsToFields', (_e, jobId: string, req: FieldsRequest, engine?: Engine) => wrap(() => ai.factsToFields(jobId, req, engine)))
   ipcMain.handle('continuity:get', (_e, b: string) => wrap(() => readContinuity(b)))
   ipcMain.handle('continuity:set', (_e, b: string, c: Continuity) => wrap(() => writeContinuity(b, c)))
   ipcMain.handle('desktop:status', () => wrap(() => desktop.status()))

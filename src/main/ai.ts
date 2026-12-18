@@ -8,7 +8,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import type { BetaMessage, BetaMessageParam, BetaTextBlockParam } from '@anthropic-ai/sdk/resources/beta/messages/messages'
 import { getSettings } from './settings'
 import * as cc from './claudecode'
-import { ASK_SCHEMA, askBookText, askSystem, READ_SCHEMA, readMessage, readSystem, type AskRequest, type ReadRequest } from '../shared/continuity'
+import { FIELDS_SCHEMA, fieldsMessage, fieldsSystem, type FieldsRequest, ASK_SCHEMA, askBookText, askSystem, READ_SCHEMA, readMessage, readSystem, type AskRequest, type ReadRequest } from '../shared/continuity'
 import { MAP_CHECK_SCHEMA, mapCheckMessage, mapCheckSystem, type MapCheckRequest } from '../shared/mapcheck'
 import { changesNote, costOf, modelOf, findingThreadMessages, normalizeAi, ANSWER_SCHEMA, parseReply, REPLY_FIELDS, promptIdeasMessage, reviewAsText, reviewMessage, systemPrompt, type AiSettings, type Engine, type ChatTurn, type Finding, type Review, type ReviewRequest, type Usage } from '../shared/review'
 
@@ -375,5 +375,19 @@ export async function askBook(wc: WebContents, jobId: string, req: AskRequest, e
     messages
   }
   const r = await streamOnce(body, jobId, (snap) => !wc.isDestroyed() && wc.send('ai:progress', jobId, snap), engine)
+  return { json: r.text, usage: r.usage }
+}
+
+/** Round 3.3: fills a background page from the facts gathered about it (a page made after the reading) */
+export async function factsToFields(jobId: string, req: FieldsRequest, engine?: Engine): Promise<{ json: string; usage: Usage }> {
+  const s = aiSettings()
+  const body: Body = {
+    model: s.model,
+    max_tokens: 8000,
+    system: fieldsSystem(),
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: FIELDS_SCHEMA as unknown as Record<string, unknown> } },
+    messages: [{ role: 'user', content: fieldsMessage(req) }]
+  }
+  const r = await streamOnce(body, jobId, () => undefined, engine)
   return { json: r.text, usage: r.usage }
 }

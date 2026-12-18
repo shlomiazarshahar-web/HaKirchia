@@ -12,6 +12,7 @@ import {
   emptyContinuity,
   factsText,
   issueLine,
+  mergeFields,
   knownText,
   mergeRead,
   parseAsk,
@@ -44,6 +45,8 @@ interface State {
   chat: QA[]
   asking: string | null
   usage: { sub: boolean; cost: number }
+  /** A page being filled from its facts */
+  filling?: string | null
 }
 
 let st: State = { bookPath: '', c: emptyContinuity(), loaded: false, run: null, note: null, chat: [], asking: null, usage: { sub: false, cost: 0 } }
@@ -204,6 +207,39 @@ export async function markFactField(book: Book, factId: string, label: string): 
 /** A page was created for a subject: its facts now belong to it */
 export async function linkSubject(book: Book, subject: string, pageId: string): Promise<void> {
   await save(book.path, { ...st.c, facts: st.c.facts.map((f) => (!f.pageId && f.subject === subject ? { ...f, pageId } : f)) })
+}
+
+/**
+ * Fills a page from the facts gathered about it (made after the reading, or read before fields were
+ * named): Claude names the fields; empty ones are filled, new ones added, written ones kept.
+ * Returns an error, or null.
+ */
+export async function fillFromFacts(book: Book, pageId: string, onBook: (b: Book) => void): Promise<string | null> {
+  const m = book.materials.find((x) => x.id === pageId)
+  if (!m) return null
+  const facts = st.c.facts.filter((f) => f.pageId === pageId && !f.field)
+  if (!facts.length) return null
+  set({ filling: pageId })
+  const r = await callClaude((engine) => api.factsToFields(newJob(), { names: [m.name, ...m.aliases], kind: m.kind, fields: m.fields, facts: facts.map((f) => f.text) }, engine))
+  set({ filling: null })
+  if (!r.ok || !r.value) return r.error ?? tx('המילוי נכשל')
+  addUsage(r.value.usage)
+  // the page as it is now (the writer may have typed meanwhile)
+  const now = st.bookPath === book.path ? (latestBook?.materials ?? book.materials).find((x) => x.id === pageId) ?? m : m
+  const { fields, changed } = mergeFields(now.fields, r.value.json)
+  if (changed.length) {
+    const u = await api.updateMaterial(book.path, pageId, { fields })
+    if (!u.ok || !u.value) return u.error ?? tx('השמירה נכשלה')
+    onBook(u.value.book)
+  }
+  // these facts were looked at: their "לשדה" buttons go
+  await save(book.path, { ...st.c, facts: st.c.facts.map((f) => (facts.includes(f) ? { ...f, field: f.field ?? '·' } : f)) }).catch(() => undefined)
+  return null
+}
+let latestBook: Book | null = null
+/** The panel tells the store the newest book (so a fill does not write over fields typed meanwhile) */
+export function noteBook(b: Book): void {
+  latestBook = b
 }
 
 /** Feature 72: a question about the book. The whole book goes with it (and the talk so far). */

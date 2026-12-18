@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { chaptersToRead, emptyContinuity, factsText, issueLine, knownText, mergeRead, normalizeContinuity, parseAsk, parseRead, pruneContinuity, readMessage, textSig, askBookText, type PageInfo } from '../src/shared/continuity'
+import { mergeFields, chaptersToRead, emptyContinuity, factsText, issueLine, knownText, mergeRead, normalizeContinuity, parseAsk, parseRead, pruneContinuity, readMessage, textSig, askBookText, type PageInfo } from '../src/shared/continuity'
 import { docParas, chapterPlain } from '../src/shared/booktext'
 import { createBook, addChapter, saveChapter, createMaterial } from '../src/main/project'
 import { handle } from '../src/main/mcp'
@@ -64,6 +64,14 @@ describe('continuity', () => {
       { pageId: 'p1', label: 'כישורים', value: 'נגינה; שחייה', add: true }
     ])
     expect(next.facts.map((f) => f.field)).toEqual(['צבע עיניים', 'כישורים', 'כישורים', undefined])
+  })
+
+  it('fills a page from facts: empty fields, new fields, never a written one', () => {
+    const cur = [{ label: 'גיל', value: '' }, { label: 'מראה', value: 'שיער קצר' }]
+    const { fields, changed } = mergeFields(cur, JSON.stringify({ fields: [{ label: 'גיל', value: '40' }, { label: 'מראה', value: 'x' }, { label: 'משפחה', value: 'אמא של רנגי' }, { label: '', value: 'y' }] }))
+    expect(fields).toEqual([{ label: 'גיל', value: '40' }, { label: 'מראה', value: 'שיער קצר' }, { label: 'משפחה', value: 'אמא של רנגי' }])
+    expect(changed).toEqual(['גיל', 'משפחה'])
+    expect(cur[0].value).toBe('')
   })
 
   it('keeps dismissed contradictions, does not repeat one, and drops chapters that are gone', () => {
