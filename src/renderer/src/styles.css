@@ -1957,3 +1957,20 @@ g.sp-arc.paid circle { fill: var(--w-accent); }
 .rel-list .rel-note:hover, .rel-list .rel-note:focus { border-color: var(--w-line); }
 .rel-add { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .docfile .world-kind { font: inherit; font-size: 12px; border: 1px solid var(--w-line); border-radius: 6px; background: var(--w-paper); color: var(--w-ink); padding: 1px 4px; }
+
+/* ---------------------------------------------------------------------------
+   Round 3.3: the right-click menu in the app's design
+   --------------------------------------------------------------------------- */
+.menu.ctxmenu { z-index: 1000; min-width: 230px; max-width: 360px; background: var(--w-panel); font-size: 13.5px; user-select: none; }
+.menu.ctxmenu button { padding: 5px 9px; gap: 9px; }
+.menu.ctxmenu .cicon { width: 16px; display: inline-flex; color: var(--w-muted); flex: none; }
+.menu.ctxmenu .grow { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu.ctxmenu .caccel { color: var(--w-muted); font-size: 11.5px; direction: ltr; margin-inline-start: 14px; }
+.menu.ctxmenu .cbold { font-weight: 700; }
+.menu.ctxmenu button.cact:not(:disabled) { background: var(--w-soft); }
+.menu.ctxmenu button.cact:not(:disabled) .cicon, .menu.ctxmenu button:hover:not(:disabled) .cicon { color: var(--w-accent); }
+.menu.ctxmenu .submenu { background: var(--w-panel); min-width: 150px; z-index: 1001; }
+.menu.ctxmenu .msub.open > .submenu { display: flex; }
+.menu.ctxmenu .msub > button > svg:last-child { width: 13px; height: 13px; color: var(--w-muted); }
+.menu.ctxmenu .msub > button > svg:last-child { transform: rotate(90deg); }
+.menu.ctxmenu .msub.to-right > button > svg:last-child { transform: rotate(-90deg); }

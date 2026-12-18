@@ -10,7 +10,7 @@ import * as project from './project'
 import { flushShared, getSettings, reloadShared, rememberBook, setComputerName, startSync, stopSync, syncStatus, updateSettings } from './settings'
 import * as fonts from './fonts'
 import * as spell from './spell'
-import { noteContextWord, setContextPages } from './spell'
+import { noteContextWord, pickMenu, setContextPages } from './spell'
 import * as exporter from './export'
 import type { PublishSettings } from '../shared/publish'
 import { promises as fsp } from 'fs'
@@ -384,6 +384,7 @@ function registerIpc(): void {
   ipcMain.handle('words:nakdan', (_e, text: string, by: 'dicta' | 'claude') => wrap(() => wordtools.nakdan(text, by)))
   ipcMain.on('context:word', (_e, word: string) => noteContextWord(word))
   ipcMain.on('context:pages', (_e, list: PageName[]) => setContextPages(list))
+  ipcMain.on('ctxmenu:pick', (_e, id: string) => pickMenu(String(id ?? '')))
   ipcMain.handle('reviews:list', (_e, b: string) => wrap(() => workshop.readReviews(b)))
   ipcMain.handle('reviews:put', (_e, b: string, rv: Review, remove?: boolean) => wrap(() => workshop.putReview(b, rv, remove)))
   ipcMain.handle('reviews:background', (_e, b: string) => wrap(() => workshop.bookBackground(b)))

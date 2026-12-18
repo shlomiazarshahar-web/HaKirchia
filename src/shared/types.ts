@@ -303,3 +303,24 @@ export interface AltDraft {
   /** Set when the draft is of one scene: which scene, and its first words when it was made */
   scene?: { index: number; label: string }
 }
+
+/** Round 3.3: one line of the in-app right-click menu (built in main, drawn by the window) */
+export interface CtxMenuItem {
+  sep?: boolean
+  id?: string
+  label?: string
+  /** Name of an icon in the app's icon set */
+  icon?: string
+  /** Keyboard shortcut shown at the end, e.g. "Ctrl+C" */
+  accel?: string
+  /** Spelling suggestions are bold */
+  bold?: boolean
+  disabled?: boolean
+  sub?: CtxMenuItem[]
+}
+export interface CtxMenu {
+  /** Where the mouse was, in window pixels */
+  x: number
+  y: number
+  items: CtxMenuItem[]
+}

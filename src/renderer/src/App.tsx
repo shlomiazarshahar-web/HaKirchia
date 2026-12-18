@@ -16,6 +16,7 @@ import { MASTER_LABEL } from './labels'
 import { api, flushAll, onWordsReport, setPendingStop } from './api'
 import { SideResizer } from './components/SideResizer'
 import { IconSprite, Icon } from './components/Icons'
+import { ContextMenu } from './components/ContextMenu'
 import { Home } from './components/Home'
 import { UpdateBanner } from './components/Update'
 import { Binder } from './components/Binder'
@@ -1369,6 +1370,7 @@ export default function App() {
       onClick={() => (menu && setMenu(null), exportMenu && setExportMenu(false))}
     >
       <IconSprite />
+      <ContextMenu />
       {book && <style>{editorStyleCss(book.publish.layout)}</style>}
       <div className="titlebar">
         <img className="logo" src={appIcon} alt="" />

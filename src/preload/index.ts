@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import type { PaneLayout } from '../shared/panes'
 import type { WordComment } from '../shared/comments'
-import type { AltDraft, Book, Bookmark, ChapterStatus, DrawerItem, PrivateNote, Version, CustomFont, FocusSettings, LoadedChapter, OpResult, OutlineNode, PMNode, RecentBook, Settings, SoundSettings, SpellStatus, Theme } from '../shared/types'
+import type { AltDraft, Book, CtxMenu, Bookmark, ChapterStatus, DrawerItem, PrivateNote, Version, CustomFont, FocusSettings, LoadedChapter, OpResult, OutlineNode, PMNode, RecentBook, Settings, SoundSettings, SpellStatus, Theme } from '../shared/types'
 import type { TypographySettings } from '../shared/hebrew'
 import type { StopPoint } from '../shared/stoppoint'
 import type { ChapterSource, SplitItem } from '../shared/translation'
@@ -113,6 +113,16 @@ const api = {
   contextWord: (word: string): void => ipcRenderer.send('context:word', word),
   /** Feature 81: the open book's background pages and their names, for "open the character's page" in the right-click menu */
   contextPages: (list: { id: string; kind: string; names: string[] }[]): void => ipcRenderer.send('context:pages', list),
+  /** Round 3.3: the right-click menu to draw (main builds it) */
+  onContextMenu: (fn: (menu: CtxMenu) => void) => {
+    const h = (_e: unknown, menu: CtxMenu) => fn(menu)
+    ipcRenderer.on('ctxmenu:show', h)
+    return () => {
+      ipcRenderer.removeListener('ctxmenu:show', h)
+    }
+  },
+  /** The item picked in the right-click menu ('' = closed without a pick) */
+  contextPick: (id: string): void => ipcRenderer.send('ctxmenu:pick', id),
   /** "מילים נרדפות" was picked in the right-click menu */
   onContextSynonyms: (fn: () => void) => {
     const h = () => fn()
