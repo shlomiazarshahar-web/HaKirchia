@@ -171,3 +171,32 @@ describe('ties between characters (round 3.3)', () => {
     expect(normalizeContinuity({ read: { c1: { sig: 'x', at: 1 } }, facts: [], issues: [], links: [] }).read).toHaveProperty('c1')
   })
 })
+
+describe('v3.5: ties reach the relationship map', async () => {
+  const { pageForPerson, waitingLinks } = await import('../src/shared/continuity')
+  const chars = [
+    { id: 'n', kind: 'character' as const, names: ['נועה לוי'] },
+    { id: 'd', kind: 'character' as const, names: ['דני'] },
+    { id: 'r', kind: 'character' as const, names: ['רות כהן'] },
+    { id: 'r2', kind: 'character' as const, names: ['רות שמיר'] }
+  ]
+  it('matches a short name to a full one and back, only when one page fits', () => {
+    expect(pageForPerson(chars, 'נועה')?.id).toBe('n')
+    expect(pageForPerson(chars, 'דני לוי')?.id).toBe('d')
+    expect(pageForPerson(chars, 'רות')).toBeNull()
+    expect(pageForPerson(chars, 'רות כהן')?.id).toBe('r')
+    expect(pageForPerson(chars, 'אבא')).toBeNull()
+  })
+  it('adds ties with short names, and lists the ones still waiting', () => {
+    const rel = (a: string, b: string) => JSON.stringify({ facts: [], issues: [], relations: [{ a, b, type: 'sibling', label: '', quote: 'x' }] })
+    let c = mergeRead(emptyContinuity(), 'c1', 's', parseRead(rel('נועה', 'דני')), [], ['c1']).next
+    c = mergeRead(c, 'c2', 's', parseRead(rel('נועה', 'אבא')), [], ['c1', 'c2']).next
+    const r = linksToRelations(c, chars, [])
+    expect(r.add).toMatchObject([{ a: 'n', b: 'd', type: 'sibling' }])
+    const w = waitingLinks(c, chars)
+    expect(w.map((x) => x.missing)).toEqual([['אבא']])
+  })
+  it('asks Claude for the ties in the closing line', () => {
+    expect(readMessage({ bookTitle: 'ס', chapterTitles: ['א'], chapterNo: 1, paras: ['x'], pages: [], known: '', dismissed: [] })).toContain('הקשרים בין הדמויות')
+  })
+})

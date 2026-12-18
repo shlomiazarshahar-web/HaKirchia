@@ -15,6 +15,7 @@ import {
   mergeFields,
   knownText,
   linksToRelations,
+  waitingLinks,
   mergeRead,
   parseAsk,
   parseRead,
@@ -140,12 +141,14 @@ export async function pendingCount(book: Book): Promise<number> {
  * Feature 71: reads every new or changed chapter, one call each. After each chapter the bible is saved
  * and empty fields Claude can answer are filled on the pages (never a field the writer wrote in).
  */
-export async function runUpdate(book: Book, onBook: (b: Book) => void): Promise<string | null> {
+export async function runUpdate(book: Book, onBook: (b: Book) => void, again = false): Promise<string | null> {
   if (st.run) return null
   const path = book.path
   const list = await chapterTexts(book)
   const ids = book.chapters.map((c) => c.id)
   let c = pruneContinuity(st.c, ids)
+  // v3.5: "read again" reads every chapter (facts, fields and ties found afresh; dismissed contradictions stay)
+  if (again) c = { ...c, read: {} }
   const todo = chaptersToRead(c, list)
   if (!todo.length) {
     set({ note: tx('כל הפרקים כבר נקראו. אין שינויים מאז העדכון הקודם.') })
@@ -222,9 +225,10 @@ export async function runUpdate(book: Book, onBook: (b: Book) => void): Promise<
     }
   }
   const open = c.issues.filter((x) => x.status === 'open').length
+  const waiting = waitingLinks(c, pageInfos(mats)).length
   const note = error
     ? error
-    : [todo.length === 1 ? tx('נקרא פרק אחד.') : tx('נקראו {0} פרקים.', todo.length), filled === 1 ? tx('מולא שדה אחד בדף רקע.') : filled ? tx('מולאו {0} שדות בדפי הרקע.', filled) : '', linked === 1 ? tx('נוסף קשר אחד למפת הקשרים.') : linked ? tx('נוספו {0} קשרים למפת הקשרים.', linked) : '', open === 1 ? tx('סתירה אחת פתוחה.') : open ? tx('{0} סתירות פתוחות.', open) : tx('לא נמצאו סתירות.')].filter(Boolean).join(' ')
+    : [todo.length === 1 ? tx('נקרא פרק אחד.') : tx('נקראו {0} פרקים.', todo.length), filled === 1 ? tx('מולא שדה אחד בדף רקע.') : filled ? tx('מולאו {0} שדות בדפי הרקע.', filled) : '', linked === 1 ? tx('נוסף קשר אחד למפת הקשרים.') : linked ? tx('נוספו {0} קשרים למפת הקשרים.', linked) : '', waiting === 1 ? tx('קשר אחד מחכה לדף דמות (בלשונית עובדות).') : waiting ? tx('{0} קשרים מחכים לדפי דמויות (בלשונית עובדות).', waiting) : '', open === 1 ? tx('סתירה אחת פתוחה.') : open ? tx('{0} סתירות פתוחות.', open) : tx('לא נמצאו סתירות.')].filter(Boolean).join(' ')
   set({ run: null, note })
   return error
 }

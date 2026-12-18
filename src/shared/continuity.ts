@@ -175,7 +175,7 @@ export function readSystem(): string {
 בכל פעם אתה מקבל פרק אחד, את דפי הרקע שהכותב כתב, ואת מה שכבר נרשם מהפרקים האחרים.
 1. עובדות (facts): כתוב כל דבר קבוע או חשוב שהפרק קובע על דמות, מקום או חלק בעולם: גיל, מראה, משפחה, עיסוק, איפה גרים, תכונות, יכולות, חוקים של הקסם, ובמיוחד מי יודע מה ומאיזה רגע ("נועה יודעת על המכתב"). עובדה קצרה, בשפת הספר, בלי פרשנות. לא עלילה רגעית ("נועה הלכה למטבח") אלא מה שחשוב לזכור לפרקים הבאים. subject הוא השם של הדמות או המקום כמו שהוא מופיע בדפי הרקע (אם יש דף), אחרת כמו בטקסט. kind: character, place, world או other.
 2. שדות בדף הרקע: לדמות, מקום או דף עולם שיש להם דף, מלא את הדף בעצמך. אם העובדה עונה על שדה ריק שכבר קיים בדף (value ריק), כתוב בשדה field את שם השדה בדיוק כמו בדף, ובשדה value את מה שייכתב בו. אם זו תכונה קבועה וחשובה שאין לה שדה בדף (למשל צבע עיניים, משפחה, עיסוק, יכולות, מקום מגורים), בחר בעצמך שם שדה קצר וברור (מילה או שתיים) ו-Claude יוסיף אותו לדף; העדף שם של שדה קיים על פני שם חדש דומה. value קצר, כמו שכותבים בכרטיס דמות. לעולם אל תכתוב לשדה שכבר כתוב בו משהו. עובדה רגעית, או עובדה על מי שאין לו דף, נשארת עם field ו-value ריקים.
-3. קשרים בין דמויות (relations): כל קשר קבוע שהפרק קובע בין שתי דמויות: הורה וילד (parent), בני זוג (spouse), אחים (sibling), אהבה (love), חברות (friend), איבה (enemy), מורה ותלמיד (mentor), או קשר אחר (other, למשל דודה, סבא, שותפים, בוס). a ו-b הם שמות הדמויות כמו בדפי הרקע (אם יש דף), אחרת כמו בטקסט. ב-parent ‏a הוא ההורה (גם סבא או דודה כש-label אומר את זה), ב-love ‏a הוא מי שאוהב, ב-mentor ‏a הוא המורה. label: מילה או שתיים כשהסוג לבד לא אומר את זה ("סבתא", "דוד", "שותפים"), אחרת ריק. רק קשרים שהטקסט אומר במפורש, לא השערות.
+3. קשרים בין דמויות (relations): כל קשר קבוע שהפרק קובע בין שתי דמויות: הורה וילד (parent), בני זוג (spouse), אחים (sibling), אהבה (love), חברות (friend), איבה (enemy), מורה ותלמיד (mentor), או קשר אחר (other, למשל דודה, סבא, שותפים, בוס). a ו-b הם שמות של דמויות: לדמות שיש לה דף, השם הראשי שלה בדיוק כמו בדפי הרקע; אחרת השם שבו הטקסט קורא לה (גם כינוי כמו "אבא" או "הזקן"), לא תיאור כמו "אבא של נועה". כתוב גם קשרים שכבר נרשמו בפרקים אחרים אם הפרק הזה מזכיר אותם. ב-parent ‏a הוא ההורה (גם סבא או דודה כש-label אומר את זה), ב-love ‏a הוא מי שאוהב, ב-mentor ‏a הוא המורה. label: מילה או שתיים כשהסוג לבד לא אומר את זה ("סבתא", "דוד", "שותפים"), אחרת ריק. רק קשרים שהטקסט אומר במפורש, לא השערות.
 4. סתירות (issues): רק סתירות ממשיות בין הפרק הזה לבין מה שנרשם מפרקים אחרים או מה שכתוב בדפי הרקע: צבע עיניים שהשתנה, גיל שלא מסתדר, דמות שיודעת משהו שעוד לא יכלה לדעת, מת שחוזר, מקום שזז. לא עניין של סגנון ולא השערות. other_chapter הוא מספר הפרק שבו נאמר הדבר הסותר, או 0 אם זה כתוב בדף הרקע. אל תעלה שוב סתירה מהרשימה שהכותב אמר שהיא בסדר.
 כל quote חייב להיות העתקה מדויקת של מילים רצופות מהטקסט (מהפרק הזה, ובסתירות other_quote מהמקום האחר כפי שנרשם), כדי שהתוכנה תמצא אותו.
 הדגשות מסומנות *כך* ו**כך**, והערות שוליים [^1]: הסימנים לא חלק מהטקסט ולא מצטטים אותם.${LANG_NOTE[getLocale()] ?? ''}`
@@ -213,7 +213,7 @@ ${req.dismissed.length ? `\nסתירות שהכותב אמר שהן בסדר (ל
 ${req.paras.join('\n')}
 </פרק>${notes}
 
-קרא את פרק ${req.chapterNo} ורשום את העובדות, השדות הריקים שאפשר למלא, והסתירות.`
+קרא את פרק ${req.chapterNo} ורשום את העובדות, השדות הריקים שאפשר למלא, הקשרים בין הדמויות, והסתירות.`
 }
 
 export const READ_SCHEMA = {
@@ -389,6 +389,38 @@ const linkKey = (l: Pick<Link, 'a' | 'b'>): string => pairKey(foldText(l.a).text
  * the map has nothing between them yet. Returns the new relations and the links used (marked done).
  * A tie whose pair already has a relation on the map is marked done too (the writer's own one wins).
  */
+/**
+ * v3.5 (שלומי: ties were not added): the character page a name in a tie means. First the exact match
+ * (names, other names, prefixes); then a full name against a short one ("נועה לוי" and the page
+ * "נועה", or the page "נועה לוי" and "נועה"), only when one page alone fits.
+ */
+export function pageForPerson(chars: PageName[], text: string): PageName | null {
+  const exact = pageForName(chars, text)
+  if (exact) return exact
+  const words = (s: string) => s.replace(/[\u0591-\u05C7]/g, '').replace(/[״"׳'.,:;!?()]/g, ' ').toLowerCase().split(/\s+/).filter(Boolean)
+  const t = words(text)
+  if (!t.length || t.length > 6) return null
+  const fits = chars.filter((p) =>
+    p.names.some((n) => {
+      const w = words(n)
+      if (!w.length) return false
+      const inT = w.every((x) => t.includes(x))
+      const tInW = t.every((x) => w.includes(x))
+      return inT || tInW
+    })
+  )
+  return fits.length === 1 ? fits[0] : null
+}
+
+/** v3.5: ties that wait because a person has no character page yet, with the names that are missing */
+export function waitingLinks(c: Continuity, pages: PageName[]): { link: Link; missing: string[] }[] {
+  const chars = pages.filter((p) => p.kind === 'character')
+  return c.links
+    .filter((l) => !l.done)
+    .map((link) => ({ link, missing: [link.a, link.b].filter((n) => !pageForPerson(chars, n)) }))
+    .filter((x) => x.missing.length > 0)
+}
+
 export function linksToRelations(c: Continuity, pages: PageName[], existing: Relation[]): { add: Relation[]; done: string[] } {
   const chars = pages.filter((p) => p.kind === 'character')
   const taken = new Set(existing.map((r) => pairKey(r.a, r.b)))
@@ -396,8 +428,8 @@ export function linksToRelations(c: Continuity, pages: PageName[], existing: Rel
   const done: string[] = []
   for (const l of c.links) {
     if (l.done) continue
-    const a = pageForName(chars, l.a)
-    const b = pageForName(chars, l.b)
+    const a = pageForPerson(chars, l.a)
+    const b = pageForPerson(chars, l.b)
     if (!a || !b) continue // waits until both have a page
     done.push(l.id)
     if (a.id === b.id || taken.has(pairKey(a.id, b.id))) continue

@@ -2573,5 +2573,12 @@
  "שינוי שם של פרק או סימנייה ברשימה": "Rename a chapter or bookmark in the list",
  "שליחת הטקסט המסומן לגוגל תרגום": "Send the selected text to Google Translate",
  "שמירה עכשיו (הכול נשמר גם לבד)": "Save now (everything also saves by itself)",
- "תכנון ומפות": "Planning and maps"
+ "תכנון ומפות": "Planning and maps",
+ "Claude קורא שוב את כל הפרקים: עובדות, שדות וקשרים מחדש. סתירות שסימנת \"בסדר\" נשארות": "Claude reads every chapter again: facts, fields and relationships afresh. Contradictions you marked \"fine\" stay",
+ "{0} קשרים מחכים לדפי דמויות (בלשונית עובדות).": "{0} relationships are waiting for character pages (Facts tab).",
+ "אין דף ל:": "No page for:",
+ "קריאה מחדש": "Read again",
+ "קשר אחד מחכה לדף דמות (בלשונית עובדות).": "One relationship is waiting for a character page (Facts tab).",
+ "קשר נכנס למפת הקשרים כששתי הדמויות שלו הן דפי דמות. יוצרים דף, או מוסיפים את השם כ\"שם נוסף\" בדף קיים.": "A relationship goes on the map once both its people have character pages. Create a page, or add the name as an \"other name\" on an existing page.",
+ "קשרים שמחכים לדף דמות": "Relationships waiting for a character page"
 }
