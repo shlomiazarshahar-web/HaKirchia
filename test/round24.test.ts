@@ -200,3 +200,35 @@ describe('v3.5: ties reach the relationship map', async () => {
     expect(readMessage({ bookTitle: 'ס', chapterTitles: ['א'], chapterNo: 1, paras: ['x'], pages: [], known: '', dismissed: [] })).toContain('הקשרים בין הדמויות')
   })
 })
+
+describe('v3.5: every fact goes in by itself', async () => {
+  const { pagesToCreate } = await import('../src/shared/continuity')
+  it('makes pages for subjects without a page and for people in ties, once each', () => {
+    const ans = JSON.stringify({
+      facts: [
+        { subject: 'נועה', kind: 'character', text: 'בת 12', quote: 'x', field: '', value: '' },
+        { subject: 'מגדל הצל', kind: 'place', text: 'בצפון', quote: 'x', field: '', value: '' },
+        { subject: 'מגדל הצל', kind: 'place', text: 'גבוה', quote: 'x', field: '', value: '' },
+        { subject: 'הגשם', kind: 'other', text: 'יורד', quote: 'x', field: '', value: '' }
+      ],
+      issues: [],
+      relations: [{ a: 'אבא', b: 'נועה לוי', type: 'parent', label: '', quote: 'x' }]
+    })
+    const c = mergeRead(emptyContinuity(), 'c1', 's', parseRead(ans), [], ['c1']).next
+    const pages = [{ id: 'n', kind: 'character' as const, names: ['נועה לוי'] }]
+    expect(pagesToCreate(c, pages)).toEqual([
+      { name: 'מגדל הצל', kind: 'place' },
+      { name: 'אבא', kind: 'character' }
+    ])
+  })
+})
+
+describe('v3.5: loose facts join their page', async () => {
+  const { linkLooseFacts } = await import('../src/shared/continuity')
+  it('by a short name, by kind', () => {
+    const c = { ...emptyContinuity(), facts: [{ id: 'f', subject: 'נועה', kind: 'character' as const, text: 'בת 12', chapterId: 'c1', quote: '' }] }
+    const out = linkLooseFacts(c, [{ id: 'n', kind: 'character', names: ['נועה לוי'] }])
+    expect(out.facts[0].pageId).toBe('n')
+    expect(linkLooseFacts(c, [{ id: 'p', kind: 'place', names: ['נועה'] }])).toBe(c)
+  })
+})

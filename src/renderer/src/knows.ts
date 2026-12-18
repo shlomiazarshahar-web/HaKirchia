@@ -16,6 +16,8 @@ import {
   knownText,
   linksToRelations,
   waitingLinks,
+  pagesToCreate,
+  linkLooseFacts,
   mergeRead,
   parseAsk,
   parseRead,
@@ -41,7 +43,8 @@ interface State {
   c: Continuity
   loaded: boolean
   /** An update in progress: chapter i of n */
-  run: { i: number; n: number; title: string; jobId: string } | null
+  /** pages: v3.5, after the chapters, the pages are made and filled */
+  run: { i: number; n: number; title: string; jobId: string; pages?: boolean } | null
   /** The last update's result line */
   note: string | null
   chat: QA[]
@@ -224,13 +227,70 @@ export async function runUpdate(book: Book, onBook: (b: Book) => void, again = f
       break
     }
   }
+  // v3.5 (שלומי): everything Claude found goes in by itself: pages for new characters, places and world
+  // subjects, their facts into fields, and the ties onto the map
+  let made = 0
+  if (!error && st.bookPath === path) {
+    set({ run: { i: todo.length, n: todo.length, title: '', jobId: newJob(), pages: true } })
+    const r = await applyAll(cur, onBook)
+    made = r.made
+    filled += r.filled
+    linked += r.linked
+    cur = r.book
+    mats = cur.materials
+    c = st.c
+    if (r.error) error = r.error
+  }
   const open = c.issues.filter((x) => x.status === 'open').length
   const waiting = waitingLinks(c, pageInfos(mats)).length
   const note = error
     ? error
-    : [todo.length === 1 ? tx('נקרא פרק אחד.') : tx('נקראו {0} פרקים.', todo.length), filled === 1 ? tx('מולא שדה אחד בדף רקע.') : filled ? tx('מולאו {0} שדות בדפי הרקע.', filled) : '', linked === 1 ? tx('נוסף קשר אחד למפת הקשרים.') : linked ? tx('נוספו {0} קשרים למפת הקשרים.', linked) : '', waiting === 1 ? tx('קשר אחד מחכה לדף דמות (בלשונית עובדות).') : waiting ? tx('{0} קשרים מחכים לדפי דמויות (בלשונית עובדות).', waiting) : '', open === 1 ? tx('סתירה אחת פתוחה.') : open ? tx('{0} סתירות פתוחות.', open) : tx('לא נמצאו סתירות.')].filter(Boolean).join(' ')
+    : [todo.length === 1 ? tx('נקרא פרק אחד.') : tx('נקראו {0} פרקים.', todo.length), made === 1 ? tx('נוצר דף רקע אחד.') : made ? tx('נוצרו {0} דפי רקע.', made) : '', filled === 1 ? tx('מולא שדה אחד בדף רקע.') : filled ? tx('מולאו {0} שדות בדפי הרקע.', filled) : '', linked === 1 ? tx('נוסף קשר אחד למפת הקשרים.') : linked ? tx('נוספו {0} קשרים למפת הקשרים.', linked) : '', waiting === 1 ? tx('קשר אחד מחכה לדף דמות (בלשונית עובדות).') : waiting ? tx('{0} קשרים מחכים לדפי דמויות (בלשונית עובדות).', waiting) : '', open === 1 ? tx('סתירה אחת פתוחה.') : open ? tx('{0} סתירות פתוחות.', open) : tx('לא נמצאו סתירות.')].filter(Boolean).join(' ')
   set({ run: null, note })
   return error
+}
+
+/**
+ * v3.5: makes the missing pages (with their facts linked), puts the ties on the map, and has Claude
+ * write every fact not yet in a field into the page's fields (empty ones filled, new ones added,
+ * written ones kept). One Claude call per page with such facts.
+ */
+async function applyAll(book: Book, onBook: (b: Book) => void): Promise<{ book: Book; made: number; filled: number; linked: number; error: string | null }> {
+  const path = book.path
+  let cur = book
+  let made = 0
+  let filled = 0
+  for (const p of pagesToCreate(st.c, pageInfos(cur.materials))) {
+    if (st.bookPath !== path) break
+    const r = await api.createMaterial(path, p.kind, p.name)
+    if (!r.ok || !r.value) continue
+    cur = r.value.book
+    onBook(cur)
+    made++
+  }
+  // every fact without a page joins the page that is its subject now (made just now, or already there)
+  const joined = linkLooseFacts(st.c, pageInfos(cur.materials))
+  if (joined !== st.c) await save(path, joined).catch(() => undefined)
+  const links = await applyLinks(st.c, cur, onBook)
+  cur = links.book
+  if (links.c !== st.c) await save(path, links.c).catch(() => undefined)
+  // facts not yet in a field, page by page
+  const ids = new Set(cur.materials.map((m) => m.id))
+  const todo = [...new Set(st.c.facts.filter((f) => f.pageId && ids.has(f.pageId) && !f.field).map((f) => f.pageId!))]
+  let error: string | null = null
+  for (const pageId of todo) {
+    if (st.bookPath !== path || !st.run) break
+    const r = await fillPage(cur, pageId, (b) => {
+      cur = b
+      onBook(b)
+    })
+    if (r.error) {
+      error = r.error
+      break
+    }
+    filled += r.changed
+  }
+  return { book: cur, made, filled, linked: links.added, error }
 }
 
 export function cancelUpdate(): void {
@@ -261,26 +321,31 @@ export async function linkSubject(book: Book, subject: string, pageId: string): 
  * Returns an error, or null.
  */
 export async function fillFromFacts(book: Book, pageId: string, onBook: (b: Book) => void): Promise<string | null> {
+  return (await fillPage(book, pageId, onBook)).error
+}
+
+/** The same, with how many fields changed */
+async function fillPage(book: Book, pageId: string, onBook: (b: Book) => void): Promise<{ error: string | null; changed: number }> {
   const m = book.materials.find((x) => x.id === pageId)
-  if (!m) return null
+  if (!m) return { error: null, changed: 0 }
   const facts = st.c.facts.filter((f) => f.pageId === pageId && !f.field)
-  if (!facts.length) return null
+  if (!facts.length) return { error: null, changed: 0 }
   set({ filling: pageId })
   const r = await callClaude((engine) => api.factsToFields(newJob(), { names: [m.name, ...m.aliases], kind: m.kind, fields: m.fields, facts: facts.map((f) => f.text) }, engine))
   set({ filling: null })
-  if (!r.ok || !r.value) return r.error ?? tx('המילוי נכשל')
+  if (!r.ok || !r.value) return { error: r.error ?? tx('המילוי נכשל'), changed: 0 }
   addUsage(r.value.usage)
   // the page as it is now (the writer may have typed meanwhile)
   const now = st.bookPath === book.path ? (latestBook?.materials ?? book.materials).find((x) => x.id === pageId) ?? m : m
   const { fields, changed } = mergeFields(now.fields, r.value.json)
   if (changed.length) {
     const u = await api.updateMaterial(book.path, pageId, { fields })
-    if (!u.ok || !u.value) return u.error ?? tx('השמירה נכשלה')
+    if (!u.ok || !u.value) return { error: u.error ?? tx('השמירה נכשלה'), changed: 0 }
     onBook(u.value.book)
   }
   // these facts were looked at: their "לשדה" buttons go
   await save(book.path, { ...st.c, facts: st.c.facts.map((f) => (facts.includes(f) ? { ...f, field: f.field ?? '·' } : f)) }).catch(() => undefined)
-  return null
+  return { error: null, changed: changed.length }
 }
 let latestBook: Book | null = null
 /** The panel tells the store the newest book (so a fill does not write over fields typed meanwhile) */

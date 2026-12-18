@@ -421,6 +421,46 @@ export function waitingLinks(c: Continuity, pages: PageName[]): { link: Link; mi
     .filter((x) => x.missing.length > 0)
 }
 
+/** v3.5: facts read before their page existed (or under another form of its name) join the page */
+export function linkLooseFacts(c: Continuity, pages: PageName[]): Continuity {
+  const ids = new Set(pages.map((p) => p.id))
+  let changed = false
+  const facts = c.facts.map((f) => {
+    if ((f.pageId && ids.has(f.pageId)) || !f.subject || f.kind === 'other' || f.kind === 'research') return f
+    const same = pages.filter((p) => p.kind === f.kind)
+    const page = f.kind === 'character' ? pageForPerson(same, f.subject) : pageForName(same, f.subject)
+    if (!page) return f
+    changed = true
+    return { ...f, pageId: page.id }
+  })
+  return changed ? { ...c, facts } : c
+}
+
+/**
+ * v3.5 (שלומי: "add every fact automatically"): the pages to make after a reading: every character,
+ * place or world subject with facts and no page, and every person in a tie with no character page.
+ */
+export function pagesToCreate(c: Continuity, pages: PageName[]): { name: string; kind: 'character' | 'place' | 'world' }[] {
+  const out: { name: string; kind: 'character' | 'place' | 'world' }[] = []
+  const seen = new Set<string>()
+  const add = (name: string, kind: 'character' | 'place' | 'world') => {
+    const n = name.trim()
+    const key = foldText(n).text
+    if (!n || n.length > 60 || seen.has(key)) return
+    const same = pages.filter((p) => p.kind === kind)
+    if (kind === 'character' ? pageForPerson(same, n) : pageForName(same, n)) return
+    seen.add(key)
+    out.push({ name: n, kind })
+  }
+  const ids = new Set(pages.map((p) => p.id))
+  for (const f of c.facts) {
+    if (f.pageId && ids.has(f.pageId)) continue
+    if (f.kind === 'character' || f.kind === 'place' || f.kind === 'world') add(f.subject, f.kind)
+  }
+  for (const w of waitingLinks(c, pages)) for (const n of w.missing) add(n, 'character')
+  return out
+}
+
 export function linksToRelations(c: Continuity, pages: PageName[], existing: Relation[]): { add: Relation[]; done: string[] } {
   const chars = pages.filter((p) => p.kind === 'character')
   const taken = new Set(existing.map((r) => pairKey(r.a, r.b)))

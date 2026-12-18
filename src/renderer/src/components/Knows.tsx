@@ -92,7 +92,7 @@ export function KnowsPanel({ book, onBook, goTo, openPage, show, onClose }: Prop
         <div className="kn-status">
           {k.run ? (
             <>
-              <span>{tx('קורא את פרק "{0}" ({1} מתוך {2})…', k.run.title, k.run.i, k.run.n)}</span>
+              <span>{k.run.pages ? tx('מכניס את העובדות לדפי הרקע ולמפת הקשרים…') : tx('קורא את פרק "{0}" ({1} מתוך {2})…', k.run.title, k.run.i, k.run.n)}</span>
               <span className="grow" />
               <button className="ib" onClick={cancelUpdate}>
                 {tx('עצירה')}
