@@ -19,7 +19,7 @@ import type { RecoveryEntry, RecoveryItem } from '../shared/recovery'
 import type { BackupChapter, BackupInfo, BackupSettings } from '../shared/backup'
 import type { MapData, MapInfo } from '../shared/maps'
 import type { MapCheckRequest } from '../shared/mapcheck'
-import type { GlossaryEntry, InspirationGroup, InspirationImage, Material, MaterialKind, TimelineEvent } from '../shared/background'
+import type { GlossaryEntry, InspirationGroup, InspirationImage, Material, MaterialKind, Relation, TimelineEvent, WorldTemplate } from '../shared/background'
 
 type BookAnd<T> = OpResult<{ book: Book; value: T }>
 
@@ -43,7 +43,7 @@ const api = {
   /** One chapter file per chapter of the original, each linked to its range, with its scene breaks ready */
   splitBySource: (bookPath: string, pdf: string, items: SplitItem[], reuseId?: string): Promise<OpResult<Book>> => ipcRenderer.invoke('source:split', bookPath, pdf, items, reuseId),
   // Background materials round (features 11, 20, 21, 34, 37)
-  createMaterial: (bookPath: string, kind: MaterialKind, name?: string): Promise<BookAnd<Material>> => ipcRenderer.invoke('material:create', bookPath, kind, name),
+  createMaterial: (bookPath: string, kind: MaterialKind, name?: string, template?: WorldTemplate): Promise<BookAnd<Material>> => ipcRenderer.invoke('material:create', bookPath, kind, name, template),
   /** value: a notice when the Word file could not be renamed */
   updateMaterial: (bookPath: string, id: string, patch: Partial<Material>): Promise<BookAnd<string | undefined>> => ipcRenderer.invoke('material:update', bookPath, id, patch),
   deleteMaterial: (bookPath: string, id: string): Promise<BookAnd<void>> => ipcRenderer.invoke('material:delete', bookPath, id),
@@ -56,6 +56,7 @@ const api = {
   showMaterialFile: (bookPath: string, id: string): Promise<OpResult<void>> => ipcRenderer.invoke('material:showFile', bookPath, id),
   setGlossary: (bookPath: string, list: GlossaryEntry[]): Promise<BookAnd<void>> => ipcRenderer.invoke('glossary:set', bookPath, list),
   setTimeline: (bookPath: string, list: TimelineEvent[]): Promise<BookAnd<void>> => ipcRenderer.invoke('timeline:set', bookPath, list),
+  setRelations: (bookPath: string, list?: Relation[], pos?: Record<string, { x: number; y: number }>): Promise<BookAnd<void>> => ipcRenderer.invoke('relations:set', bookPath, list, pos),
   /** Without paths, asks which images. value is null when cancelled. */
   addImages: (bookPath: string, link: { chapterId?: string; materialId?: string }, paths?: string[]): Promise<OpResult<{ book: Book; value: InspirationImage[] } | null>> =>
     ipcRenderer.invoke('images:add', bookPath, link, paths),

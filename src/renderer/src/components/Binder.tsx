@@ -5,7 +5,7 @@ import { moveNode, updatePart, type Dragged, type DropTarget } from '@shared/out
 import type { OutlineNode } from '@shared/types'
 import { Icon } from './Icons'
 import { CHAPTER_DRAG_TYPE, MATERIAL_DRAG_TYPE } from '@shared/panes'
-import { KIND_ICON, KIND_LABEL, KIND_NEW, MATERIAL_KINDS, materialsOf, type Material, type MaterialKind } from '@shared/background'
+import { KIND_ICON, KIND_LABEL, KIND_NEW, MATERIAL_KINDS, materialIcon, materialsOf, WORLD_TEMPLATES, worldTemplate, type Material, type MaterialKind, type WorldTemplate } from '@shared/background'
 import { MASTER_LABEL } from '../labels'
 import { translationProgress } from '@shared/translation'
 import { useParagraphCounts } from '../translate'
@@ -38,8 +38,11 @@ interface Props {
   openMaterialIds?: string[]
   glossaryOpen?: boolean
   onOpenMaterial?: (id: string) => void
-  onNewMaterial?: (kind: MaterialKind) => void
+  onNewMaterial?: (kind: MaterialKind, template?: WorldTemplate) => void
   onOpenGlossary?: () => void
+  /** Feature 73: the relationship map in the planning screen */
+  onOpenRelations?: () => void
+  relationsOpen?: boolean
   onMaterialMenu?: (m: Material, x: number, y: number) => void
   /** Renames the book (and its folder) */
   onRenameBook?: (title: string) => void
@@ -452,7 +455,10 @@ function MatterSection(props: Props) {
 function MaterialsSection(props: Props) {
   const { book } = props
   const [folds, toggle] = useFolds()
-  const [menu, setMenu] = useState(false)
+  /** Which "new page" menu is open: the one in the section's head, or the world folder's */
+  const [menu, setMenu] = useState<false | 'head' | 'world'>(false)
+  /** The world menu opens at its button, upward when the button is low on the screen */
+  const [worldAt, setWorldAt] = useState<{ top: number; left: number } | null>(null)
   useEffect(() => {
     if (!menu) return
     const close = () => setMenu(false)
@@ -465,18 +471,22 @@ function MaterialsSection(props: Props) {
       <div className="bhead">
         {tx('חומרי רקע')}
         <span className="bhead-btns">
-          <button className="ib" title={tx('דף רקע חדש: דמות, מקום או מחקר')} aria-haspopup="menu" aria-expanded={menu} onClick={(e) => (e.stopPropagation(), setMenu(!menu))}>
+          <button className="ib" title={tx('דף רקע חדש: דמות, מקום, עולם או מחקר')} aria-haspopup="menu" aria-expanded={menu === 'head'} onClick={(e) => (e.stopPropagation(), setMenu(menu === 'head' ? false : 'head'))}>
             <Icon name="plus" />
           </button>
         </span>
-        {menu && (
+        {menu === 'head' && (
           <div className="menu bmenu" role="menu" onClick={(e) => e.stopPropagation()}>
-            {MATERIAL_KINDS.map((k) => (
-              <button key={k} role="menuitem" onClick={() => (setMenu(false), props.onNewMaterial?.(k))}>
-                <Icon name={KIND_ICON[k]} />
-                {KIND_NEW[k]}
-              </button>
-            ))}
+            {MATERIAL_KINDS.map((k) =>
+              k === 'world' ? (
+                <WorldMenuItems key={k} onPick={(t) => (setMenu(false), props.onNewMaterial?.('world', t))} />
+              ) : (
+                <button key={k} role="menuitem" onClick={() => (setMenu(false), props.onNewMaterial?.(k))}>
+                  <Icon name={KIND_ICON[k]} />
+                  {KIND_NEW[k]}
+                </button>
+              )
+            )}
           </div>
         )}
       </div>
@@ -492,8 +502,20 @@ function MaterialsSection(props: Props) {
         <span className="name">{tx('מילון מונחים ושמות')}</span>
         {book.glossary.length > 0 && <span className="count">{book.glossary.length}</span>}
       </div>
+      <div
+        className={`bitem${props.relationsOpen ? ' active' : ''}`}
+        role="button"
+        tabIndex={0}
+        title={tx('מי קשור למי: מפת קשרים ועץ משפחה של הדמויות')}
+        onClick={() => props.onOpenRelations?.()}
+        onKeyDown={(e) => e.key === 'Enter' && props.onOpenRelations?.()}
+      >
+        <Icon name="relations" />
+        <span className="name">{tx('מפת קשרים')}</span>
+        {book.relations.length > 0 && <span className="count">{book.relations.length}</span>}
+      </div>
       {MATERIAL_KINDS.map((k) => {
-        const list = materialsOf(book.materials, k)
+        const list = k === 'world' ? worldPages(book.materials) : materialsOf(book.materials, k)
         const closed = !!folds[k]
         return (
           <div key={k} className="bgroup" role="group">
@@ -504,10 +526,28 @@ function MaterialsSection(props: Props) {
               <Icon name="folder" />
               <span className="name">{KIND_LABEL[k]}</span>
               <span className="count">{list.length}</span>
-              <button className="ib icon addin" title={KIND_NEW[k]} aria-label={KIND_NEW[k]} onClick={(e) => (e.stopPropagation(), props.onNewMaterial?.(k))}>
+              <button
+                className="ib icon addin"
+                title={KIND_NEW[k]}
+                aria-label={KIND_NEW[k]}
+                aria-haspopup={k === 'world' ? 'menu' : undefined}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (k !== 'world') return props.onNewMaterial?.(k)
+                  const r = e.currentTarget.getBoundingClientRect()
+                  const h = 300
+                  setWorldAt({ top: r.bottom + h > window.innerHeight - 8 ? Math.max(8, r.top - h) : r.bottom + 2, left: Math.max(8, r.left - 8) })
+                  setMenu(menu === 'world' ? false : 'world')
+                }}
+              >
                 <Icon name="plus" size={13} />
               </button>
             </div>
+            {k === 'world' && menu === 'world' && (
+              <div className="menu world-menu" role="menu" style={worldAt ?? undefined} onClick={(e) => e.stopPropagation()}>
+                <WorldMenuItems onPick={(t) => (setMenu(false), props.onNewMaterial?.('world', t))} />
+              </div>
+            )}
             {!closed &&
               list.map((m) => (
                 <div
@@ -529,7 +569,7 @@ function MaterialsSection(props: Props) {
                     props.onMaterialMenu?.(m, e.clientX, e.clientY)
                   }}
                 >
-                  <Icon name={KIND_ICON[k]} />
+                  <Icon name={materialIcon(m)} />
                   <span className="name" dir="auto">
                     {m.name}
                   </span>
@@ -539,6 +579,30 @@ function MaterialsSection(props: Props) {
         )
       })}
     </div>
+  )
+}
+
+/** World pages (feature 74) grouped by their kind (magic, history…), then by name */
+function worldPages(list: Material[]): Material[] {
+  const rank = (m: Material) => WORLD_TEMPLATES.indexOf(m.template ?? 'free')
+  return materialsOf(list, 'world').sort((a, b) => rank(a) - rank(b))
+}
+
+/** The kinds of world page, each with its ready fields */
+function WorldMenuItems({ onPick }: { onPick: (t: WorldTemplate) => void }) {
+  return (
+    <>
+      <div className="mlabel">{tx('דף עולם:')}</div>
+      {WORLD_TEMPLATES.map((t) => {
+        const info = worldTemplate(t)
+        return (
+          <button key={t} role="menuitem" className="menu-indent" title={info.hint} onClick={() => onPick(t)}>
+            <Icon name={info.icon} />
+            {t === 'free' ? tx('דף ריק') : info.label}
+          </button>
+        )
+      })}
+    </>
   )
 }
 

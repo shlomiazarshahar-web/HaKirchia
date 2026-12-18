@@ -36,7 +36,7 @@ import { Icon } from './Icons'
 
 const fmt = (n: number) => n.toLocaleString(intlLocale())
 
-function useStored<T extends string>(key: string, fallback: T, allowed: readonly T[]): [T, (v: T) => void] {
+export function useStored<T extends string>(key: string, fallback: T, allowed: readonly T[]): [T, (v: T) => void] {
   const [v, setV] = useState<T>(() => {
     try {
       const s = localStorage.getItem(key) as T | null
@@ -321,7 +321,7 @@ function CellEditor({ value, label, onDone, onCancel }: { value: string; label: 
 // Feature 63: appearance map
 // ---------------------------------------------------------------------------
 
-const APPEAR_KINDS = ['character', 'place'] as const
+const APPEAR_KINDS = ['character', 'place', 'world'] as const
 const APPEAR_SORTS = ['name', 'count', 'first'] as const
 
 export function AppearanceMap({ bar }: { bar: ReactNode }) {

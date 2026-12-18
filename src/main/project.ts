@@ -14,7 +14,7 @@ import type { AltDraft, Book, Bookmark, Chapter, ChapterStatus, DrawerItem, Load
 import * as drafts from './drafts'
 import * as writingLog from './writinglog'
 import * as bg from './background'
-import { normalizeBackground, type GlossaryEntry, type InspirationGroup, type InspirationImage, type Material, type MaterialKind, type TimelineEvent } from '../shared/background'
+import { normalizeBackground, type GlossaryEntry, type InspirationGroup, type InspirationImage, type Material, type MaterialKind, type Relation, type TimelineEvent, type WorldTemplate } from '../shared/background'
 import { flatten, moveNode, normalizeOutline, type DropTarget } from '../shared/outline'
 import { chapterParagraphCount, chapterParagraphTexts, SOURCES_DIR, type ChapterSource, type SplitItem } from '../shared/translation'
 import { SCENE_BREAK_TEXT } from '../shared/scenes'
@@ -965,7 +965,7 @@ function withManifest<T>(bookPath: string, fn: (m: Manifest) => Promise<T>): Pro
   })
 }
 
-export const createMaterial = (bookPath: string, kind: MaterialKind, name?: string) => withManifest(bookPath, (m) => bg.createMaterial(bookPath, m, kind, name))
+export const createMaterial = (bookPath: string, kind: MaterialKind, name?: string, template?: WorldTemplate) => withManifest(bookPath, (m) => bg.createMaterial(bookPath, m, kind, name, template))
 export const updateMaterial = (bookPath: string, id: string, patch: Partial<Material>) => withManifest(bookPath, (m) => bg.updateMaterial(bookPath, m, id, patch))
 export const deleteMaterial = (bookPath: string, id: string) => withManifest(bookPath, (m) => bg.deleteMaterial(bookPath, m, id))
 export const attachFiles = (bookPath: string, id: string, paths: string[]) => withManifest(bookPath, (m) => bg.attachFiles(bookPath, m, id, paths))
@@ -981,6 +981,12 @@ export const setGlossary = (bookPath: string, list: GlossaryEntry[]) =>
 export const setTimeline = (bookPath: string, list: TimelineEvent[]) =>
   withManifest(bookPath, async (m) => {
     m.timeline = list
+  })
+/** Feature 73: the relations between characters, and/or where they stand on the map */
+export const setRelations = (bookPath: string, list?: Relation[], pos?: Record<string, { x: number; y: number }>) =>
+  withManifest(bookPath, async (m) => {
+    if (list) m.relations = list
+    if (pos) m.relPos = pos
   })
 
 export function loadMaterial(bookPath: string, id: string): Promise<LoadedChapter> {

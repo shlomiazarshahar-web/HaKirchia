@@ -9,6 +9,8 @@ import { promises as fs, existsSync } from 'fs'
 import { join, basename, extname } from 'path'
 import type { LoadedChapter, PMNode } from '../shared/types'
 import { countWords, docText, docToDocx, docxToDoc, emptyDoc } from '../shared/docx'
+import { relationFrom, relationsOf } from '../shared/relations'
+import { worldTemplate } from '../shared/background'
 import { backgroundText, EXERCISES_DIR, newId, titleFromPrompt, WORKSHOP_FILE, type BgPage, type Exercise, type ExercisePrompt, type Review, type Workshop } from '../shared/review'
 import { getSettings, updateSettings } from './settings'
 import * as project from './project'
@@ -68,7 +70,9 @@ export async function bookBackground(bookPath: string): Promise<string> {
     } catch {
       /* a page that cannot be read is sent without its notes */
     }
-    pages.push({ kind: m.kind, name: m.name, aliases: m.aliases, tags: m.tags, fields: m.fields, original: m.original, notes })
+    const names = new Map((book.materials ?? []).map((x) => [x.id, x.name]))
+    const relations = relationsOf(book.relations ?? [], m.id).map(({ rel, other }) => `${relationFrom(rel, m.id)} ${names.get(other) ?? ''}${rel.note.trim() ? ` (${rel.note.trim()})` : ''}`)
+    pages.push({ kind: m.kind, ...(m.template && m.template !== 'free' ? { what: worldTemplate(m.template).label } : {}), name: m.name, aliases: m.aliases, tags: m.tags, fields: m.fields, original: m.original, notes, ...(relations.length ? { relations } : {}) })
   }
   return backgroundText(pages, book.glossary ?? [])
 }

@@ -2,7 +2,7 @@
 // the app, without passing it through every pane.
 import { createContext, useContext } from 'react'
 import type { Book } from '@shared/types'
-import type { MaterialKind } from '@shared/background'
+import type { MaterialKind, WorldTemplate } from '@shared/background'
 import type { JumpTarget } from '../nav'
 
 export interface BgActions {
@@ -14,7 +14,9 @@ export interface BgActions {
   goTo: (chapterId: string, target?: JumpTarget) => void
   openMaterial: (id: string) => void
   openGlossary: () => void
-  newMaterial: (kind: MaterialKind) => void
+  newMaterial: (kind: MaterialKind, template?: WorldTemplate) => void
+  /** Feature 73: the relationship map, with this character picked */
+  openRelations: (id?: string) => void
   /** Asks before deleting a page */
   deleteMaterial: (id: string) => void
   /** Opens find and replace with these words */

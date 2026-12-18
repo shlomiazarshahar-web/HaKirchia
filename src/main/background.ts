@@ -14,7 +14,7 @@ import {
   DEFAULT_FIELDS,
   freeName,
   IMAGES_DIR,
-  KIND_LABEL,
+  KIND_DIR,
   KIND_NEW,
   MATERIALS_DIR,
   type GlossaryEntry,
@@ -22,7 +22,10 @@ import {
   type InspirationImage,
   type Material,
   type MaterialKind,
-  type TimelineEvent
+  type TimelineEvent,
+  type Relation,
+  type WorldTemplate,
+  worldTemplate
 } from '../shared/background'
 import { docToDocx, docxToDoc, emptyDoc } from '../shared/docx'
 
@@ -33,6 +36,8 @@ export interface BackgroundManifest {
   images?: InspirationImage[]
   groups?: InspirationGroup[]
   timeline?: TimelineEvent[]
+  relations?: Relation[]
+  relPos?: Record<string, { x: number; y: number }>
 }
 
 const materialsDir = (bookPath: string) => join(bookPath, MATERIALS_DIR)
@@ -60,22 +65,24 @@ async function namesIn(dir: string): Promise<Set<string>> {
 
 /** A Word-file name for a page in its kind's folder, not taken by another page */
 async function fileFor(bookPath: string, m: BackgroundManifest, kind: MaterialKind, name: string, selfId?: string): Promise<string> {
-  const dir = join(materialsDir(bookPath), KIND_LABEL[kind])
+  const dir = join(materialsDir(bookPath), KIND_DIR[kind])
   const taken = await namesIn(dir)
   for (const o of m.materials ?? []) if (o.id !== selfId && o.kind === kind) taken.add(basename(o.file))
-  return `${KIND_LABEL[kind]}/${freeName(cleanName(name), '.docx', taken)}`
+  return `${KIND_DIR[kind]}/${freeName(cleanName(name), '.docx', taken)}`
 }
 
 /** A new background page, with the usual fields of its kind and an empty Word file */
-export async function createMaterial(bookPath: string, m: BackgroundManifest, kind: MaterialKind, name?: string): Promise<Material> {
-  const title = name?.trim() || KIND_NEW[kind]
+export async function createMaterial(bookPath: string, m: BackgroundManifest, kind: MaterialKind, name?: string, template?: WorldTemplate): Promise<Material> {
+  const tpl = kind === 'world' ? worldTemplate(template ?? 'free') : null
+  const title = name?.trim() || tpl?.fresh || KIND_NEW[kind]
   const mat: Material = {
     id: randomUUID(),
     kind,
     name: title,
     aliases: [],
     tags: [],
-    fields: DEFAULT_FIELDS[kind].map((label) => ({ label, value: '' })),
+    fields: (tpl?.fields ?? DEFAULT_FIELDS[kind]).map((label) => ({ label, value: '' })),
+    ...(kind === 'world' ? { template: template ?? 'free' } : {}),
     file: await fileFor(bookPath, m, kind, title),
     attachments: [],
     at: Date.now()
@@ -120,6 +127,8 @@ export async function deleteMaterial(bookPath: string, m: BackgroundManifest, id
   m.materials = (m.materials ?? []).filter((x) => x.id !== id)
   m.images = (m.images ?? []).map((im) => (im.materialId === id ? { ...im, materialId: undefined } : im))
   m.timeline = (m.timeline ?? []).map((e) => ({ ...e, materialIds: e.materialIds.filter((x) => x !== id) }))
+  m.relations = (m.relations ?? []).filter((r) => r.a !== id && r.b !== id)
+  if (m.relPos) delete m.relPos[id]
 }
 
 export async function loadMaterial(bookPath: string, m: BackgroundManifest, id: string): Promise<LoadedChapter> {

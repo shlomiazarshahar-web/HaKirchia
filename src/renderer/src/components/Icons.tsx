@@ -2,6 +2,15 @@
 export function IconSprite() {
   return (
     <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+      <symbol id="i-world" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5" /><path d="M4.2 16.5C1.8 19 2.5 20.6 6 19.8c3.3-.8 8-3.4 11.6-6.6 3.6-3.3 4.8-6 2.6-6.4-.9-.2-2.2.1-3.7.7" /></symbol>
+      <symbol id="i-wand" viewBox="0 0 24 24"><path d="M4 20L15 9M13 7l4 4M18 3v3M16.5 4.5h3M20 9v2M19 10h2M10 3v2M9 4h2" /></symbol>
+      <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M7 4h11a2 2 0 012 2v1h-4M7 4a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7M7 4a2 2 0 012 2v12a2 2 0 01-2 2M11 10h5M11 14h5" /></symbol>
+      <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2.4" /><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15 14.3c3.3-.4 6 1.8 6 5.2" /></symbol>
+      <symbol id="i-temple" viewBox="0 0 24 24"><path d="M3 9l9-5 9 5zM5 9v9M9.5 9v9M14.5 9v9M19 9v9M3 20h18" /></symbol>
+      <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 17L3 7l5 4 4-6 4 6 5-4-1 10zM4 20h16" /></symbol>
+      <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8 5-14 15-14 0 9-5 14-12 14H5zM5 19c3-4 6-7 10-9" /></symbol>
+      <symbol id="i-relations" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5" /><circle cx="18" cy="7" r="2.5" /><circle cx="12" cy="18" r="2.5" /><path d="M8.4 6.3l7.2.5M7.3 8.2l3.5 7.6M16.9 9.2l-3.6 6.8" /></symbol>
+      <symbol id="i-tree" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="4" rx="1" /><rect x="3" y="17" width="6" height="4" rx="1" /><rect x="15" y="17" width="6" height="4" rx="1" /><path d="M12 7v5M6 17v-5h12v5" /></symbol>
       <symbol id="i-lines" viewBox="0 0 24 24"><path d="M3 6h5l3 3h10M3 12h18M3 18h7l3-3h8" /></symbol>
       <symbol id="i-heat" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5" /><path d="M3 9.3h18M3 14.6h18M9 4v16M15 4v16" /><path d="M9.5 4.5h5v4.3h-5zM3.5 9.8h5v4.3h-5zM15.5 15h5v4.5h-5z" fill="currentColor" stroke="none" /></symbol>
       <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2" /></symbol>

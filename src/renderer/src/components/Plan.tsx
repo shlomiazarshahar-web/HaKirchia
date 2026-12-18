@@ -10,7 +10,7 @@ import { useBg } from './bgctx'
 import { Lightbox, TextInput } from './Background'
 import { Icon } from './Icons'
 
-export type PlanMode = 'cards' | 'table' | 'lines' | 'appear' | 'pace' | 'setups' | 'timeline' | 'inspiration'
+export type PlanMode = 'cards' | 'table' | 'lines' | 'appear' | 'pace' | 'setups' | 'timeline' | 'relations' | 'inspiration'
 
 /** Switches between the ways to look at the plan of the book */
 export function PlanSwitch({ mode, onMode, onBeside }: { mode: PlanMode; onMode: (m: PlanMode) => void; onBeside?: () => void }) {
@@ -22,6 +22,7 @@ export function PlanSwitch({ mode, onMode, onBeside }: { mode: PlanMode; onMode:
     ['pace', tx('קצב'), 'chart', tx('עמודה באורך של כל פרק, צבועה לפי סטטוס או תווית')],
     ['setups', tx('רמזים'), 'seed', tx('שתילה ותשלום: רמזים שנשתלו, איפה הם משתלמים, ואלה שעוד מחכים')],
     ['timeline', tx('ציר זמן'), 'timeline', tx('אירועי הסיפור לפי סדר הזמן, מקושרים לפרקים')],
+    ['relations', tx('קשרים'), 'relations', tx('מפת קשרים ועץ משפחה: מי קשור למי בין הדמויות')],
     ['inspiration', tx('השראה'), 'image', tx('תמונות לדמויות, למקומות ולפרקים')]
   ]
   return (
@@ -224,7 +225,7 @@ export function Timeline({ bar, onOpenChapter }: { bar: ReactNode; onOpenChapter
 // gathered in named groups; the view pans and zooms. Ctrl+I adds images, Ctrl+V pastes one.
 // ---------------------------------------------------------------------------
 
-type Filter = 'all' | 'general' | 'chapters' | 'character' | 'place' | 'research'
+type Filter = 'all' | 'general' | 'chapters' | 'character' | 'place' | 'world' | 'research'
 type View = { x: number; y: number; z: number }
 type Drag =
   | { kind: 'pan'; sx: number; sy: number; v: View }
@@ -577,6 +578,7 @@ export function Inspiration({ bar, onOpenChapter }: { bar: ReactNode; onOpenChap
     ['chapters', tx('פרקים')],
     ['character', tx('דמויות')],
     ['place', tx('מקומות')],
+    ['world', tx('עולם')],
     ['research', tx('מחקר')]
   ]
 
