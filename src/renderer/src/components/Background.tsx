@@ -13,6 +13,7 @@ import { ChapterBody, type SaveState } from './ChapterEditor'
 import { useBg } from './bgctx'
 import { Icon } from './Icons'
 import { CharacterRelations } from './Relations'
+import { PageFacts } from './Knows'
 
 // ---------------------------------------------------------------------------
 // A background page
@@ -92,6 +93,8 @@ export function MaterialPane({ material: m, ...props }: PageProps) {
         <FieldsEditor key={`f-${m.id}`} fields={m.fields} onChange={(fields) => void update({ fields })} />
 
         {m.kind === 'character' && <CharacterRelations id={m.id} />}
+
+        <PageFacts book={book} material={m} goTo={bg.goTo} onBook={bg.onBook} show={bg.show} />
 
         {m.kind !== 'research' && (
           <div className="mnames">

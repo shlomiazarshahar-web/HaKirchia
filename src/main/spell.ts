@@ -1,10 +1,10 @@
 // Spell checking (Hebrew + English, Hunspell dictionaries built into Electron) with a personal
 // dictionary for names and invented words, and the right-click menu with suggestions.
 import { getLocale, tx } from '../shared/i18n'
-import { app, Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
+import { app, type BrowserWindow } from 'electron'
 import { promises as fs, readFileSync } from 'fs'
 import { join } from 'path'
-import type { SpellStatus } from '../shared/types'
+import type { CtxMenu, CtxMenuItem, SpellStatus } from '../shared/types'
 import { pageForName, type PageName } from '../shared/background'
 import { getSettings, updateSettings } from './settings'
 
@@ -65,23 +65,24 @@ export function setupSpellcheck(win: BrowserWindow): void {
   if (Array.isArray(shared) && shared.join('\n') !== fromFile.join('\n')) saveWords()
 
   win.webContents.on('context-menu', (_e, p) => {
-    const items: MenuItemConstructorOptions[] = []
+    const items: Item[] = []
+    const sep = (): void => {
+      if (items.length && items[items.length - 1] !== 'sep') items.push('sep')
+    }
     if (p.misspelledWord) {
       const sugg = p.dictionarySuggestions.slice(0, 7)
-      if (sugg.length) for (const s of sugg) items.push({ label: s, click: () => win.webContents.replaceMisspelling(s) })
-      else items.push({ label: tx('אין הצעות'), enabled: false })
-      items.push(
-        { type: 'separator' },
-        { label: tx('הוספת "{0}" למילון האישי', p.misspelledWord), click: () => addWord(win, p.misspelledWord) },
-        { type: 'separator' }
-      )
+      if (sugg.length) for (const s of sugg) items.push({ label: s, icon: 'spell', bold: true, run: () => win.webContents.replaceMisspelling(s) })
+      else items.push({ label: tx('אין הצעות'), icon: 'spell', enabled: false })
+      items.push({ label: tx('הוספת "{0}" למילון האישי', p.misspelledWord), icon: 'dict-add', run: () => addWord(win, p.misspelledWord) })
+      sep()
     }
     // Synonyms (feature 43): for one word, selected or under the mouse
     if (p.isEditable) {
       const selWord = p.selectionText.trim()
       const word = selWord && !/\s/.test(selWord) ? selWord : !selWord && Date.now() - ctxWord.at < 1500 ? ctxWord.word : ''
       if (word && word.length <= 30) {
-        items.push({ label: tx('מילים נרדפות ל"{0}"…', word), accelerator: 'Shift+F7', click: () => win.webContents.send('context:synonyms') }, { type: 'separator' })
+        items.push({ label: tx('מילים נרדפות ל"{0}"…', word), icon: 'swap', accel: 'Shift+F7', run: () => win.webContents.send('context:synonyms') })
+        sep()
       }
     }
     // Feature 81: the marked words (or the word under the mouse) are a character's name: open its page
@@ -91,52 +92,95 @@ export function setupSpellcheck(win: BrowserWindow): void {
       const page = name && !name.includes('\n') ? pageForName(pages, name) : null
       if (page) {
         const label = page.names[0]
-        items.push(
-          { label: page.kind === 'character' ? tx('פתיחת דף הדמות "{0}"', label) : page.kind === 'place' ? tx('פתיחת דף המקום "{0}"', label) : tx('פתיחת הדף "{0}"', label), click: () => win.webContents.send('context:background', `open:${page.id}`, '') },
-          { type: 'separator' }
-        )
+        items.push({
+          label: page.kind === 'character' ? tx('פתיחת דף הדמות "{0}"', label) : page.kind === 'place' ? tx('פתיחת דף המקום "{0}"', label) : tx('פתיחת הדף "{0}"', label),
+          icon: page.kind === 'character' ? 'person' : page.kind === 'place' ? 'place' : page.kind === 'world' ? 'world' : 'research',
+          run: () => win.webContents.send('context:background', `open:${page.id}`, '')
+        })
+        sep()
       }
     }
     const f = p.editFlags
+    const wc = win.webContents
     if (p.isEditable) {
       items.push(
-        { label: tx('גזירה'), role: 'cut', enabled: f.canCut },
-        { label: tx('העתקה'), role: 'copy', enabled: f.canCopy },
-        { label: tx('הדבקה'), role: 'paste', enabled: f.canPaste },
-        { type: 'separator' },
-        { label: tx('בחירת הכול'), role: 'selectAll' }
+        { label: tx('גזירה'), icon: 'cut', accel: 'Ctrl+X', enabled: f.canCut, run: () => wc.cut() },
+        { label: tx('העתקה'), icon: 'copy', accel: 'Ctrl+C', enabled: f.canCopy, run: () => wc.copy() },
+        { label: tx('הדבקה'), icon: 'paste', accel: 'Ctrl+V', enabled: f.canPaste, run: () => wc.paste() },
+        'sep',
+        { label: tx('בחירת הכול'), icon: 'select-all', accel: 'Ctrl+A', run: () => wc.selectAll() }
       )
-    } else if (p.selectionText) items.push({ label: tx('העתקה'), role: 'copy' })
+    } else if (p.selectionText) items.push({ label: tx('העתקה'), icon: 'copy', accel: 'Ctrl+C', run: () => wc.copy() })
     // Background materials (round 7): a page or a glossary entry from the selected words
     const sel = p.selectionText.trim().replace(/\s+/g, ' ')
     if (sel && sel.length <= 80 && !p.selectionText.includes('\n')) {
       const short = sel.length > 28 ? sel.slice(0, 27) + '…' : sel
       const send = (kind: string) => () => win.webContents.send('context:background', kind, sel)
-      if (items.length) items.push({ type: 'separator' })
+      sep()
       items.push(
         {
           label: tx('דף רקע חדש: "{0}"', short),
-          submenu: [
-            { label: tx('דמות'), click: send('character') },
-            { label: tx('מקום'), click: send('place') },
-            { label: tx('דף עולם'), click: send('world') },
-            { label: tx('דף מחקר'), click: send('research') }
+          icon: 'page-add',
+          sub: [
+            { label: tx('דמות'), icon: 'person', run: send('character') },
+            { label: tx('מקום'), icon: 'place', run: send('place') },
+            { label: tx('דף עולם'), icon: 'world', run: send('world') },
+            { label: tx('דף מחקר'), icon: 'research', run: send('research') }
           ]
         },
         p.isEditable
-          ? { label: tx('הוספה למילון המונחים'), click: send('term') }
-          : { label: tx('הוספה למילון המונחים (כמונח במקור)'), click: send('original') }
+          ? { label: tx('הוספה למילון המונחים'), icon: 'glossary', run: send('term') }
+          : { label: tx('הוספה למילון המונחים (כמונח במקור)'), icon: 'glossary', run: send('original') }
       )
     }
     // Feature 65: a hint planted here, or the payoff of one (any length of marked words, in a chapter)
     if (p.isEditable && p.selectionText.trim()) {
       const quote = p.selectionText.replace(/\s+/g, ' ').trim().slice(0, 400)
       const send = (kind: string) => () => win.webContents.send('context:background', kind, quote)
-      if (items.length) items.push({ type: 'separator' })
-      items.push({ label: tx('שתילת רמז כאן'), click: send('setup') }, { label: tx('התשלום של רמז…'), click: send('payoff') })
+      sep()
+      items.push({ label: tx('שתילת רמז כאן'), icon: 'seed', run: send('setup') }, { label: tx('התשלום של רמז…'), icon: 'spark', run: send('payoff') })
     }
-    if (items.length) Menu.buildFromTemplate(items).popup({ window: win })
+    while (items[items.length - 1] === 'sep') items.pop()
+    if (items.length) showMenu(win, items, p.x, p.y)
   })
+}
+
+// ---------------------------------------------------------------------------
+// Round 3.3: the right-click menu is drawn by the window itself, in the app's design (right-aligned,
+// icons, dark mode). Main builds the items and keeps what each does; the window shows them and sends
+// back the id of the one picked.
+// ---------------------------------------------------------------------------
+
+interface Action {
+  label: string
+  icon?: string
+  accel?: string
+  bold?: boolean
+  enabled?: boolean
+  run?: () => void
+  sub?: Action[]
+}
+type Item = Action | 'sep'
+
+let actions = new Map<string, () => void>()
+function toSpec(list: Item[], prefix: string): CtxMenuItem[] {
+  return list.map((it, i) => {
+    if (it === 'sep') return { sep: true }
+    const id = `${prefix}${i}`
+    if (it.run && it.enabled !== false) actions.set(id, it.run)
+    return { id, label: it.label, icon: it.icon, accel: it.accel, bold: it.bold, disabled: it.enabled === false, sub: it.sub ? toSpec(it.sub, `${id}.`) : undefined }
+  })
+}
+function showMenu(win: BrowserWindow, items: Item[], x: number, y: number): void {
+  actions = new Map()
+  const spec: CtxMenu = { x, y, items: toSpec(items, 'm') }
+  win.webContents.send('ctxmenu:show', spec)
+}
+/** The window reports which item was picked (or '' when the menu closed) */
+export function pickMenu(id: string): void {
+  const run = actions.get(id)
+  actions = new Map()
+  run?.()
 }
 
 /** From the right-click menu: add the word, and refresh the red line under it. */

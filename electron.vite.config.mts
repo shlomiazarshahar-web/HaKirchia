@@ -17,6 +17,8 @@ const pdfjsData = () => ({
 export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin()],
+    // round 3.3: mcp.js is started by Claude Desktop on its own (the app's exe as plain Node)
+    build: { rollupOptions: { input: { index: resolve('src/main/index.ts'), mcp: resolve('src/main/mcp.ts') } } },
     resolve: { alias: { '@shared': resolve('src/shared') } }
   },
   preload: {

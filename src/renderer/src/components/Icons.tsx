@@ -94,6 +94,13 @@ export function IconSprite() {
       <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 006 21h12a1.7 1.7 0 001.5-2.5L14 9V3M7.5 15h9" /></symbol>
       <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" strokeWidth="3" /></symbol>
       <symbol id="i-cards" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="7" rx="1.5" /><rect x="4" y="13.5" width="16" height="7" rx="1.5" /></symbol>
+      <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.8" /><circle cx="18" cy="18" r="2.8" /><path d="M8 16L18 4M16 16L6 4" /></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3" /></symbol>
+      <symbol id="i-paste" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.5" rx="2" /><path d="M9 3h6v3.5H9zM9 12h6M9 16h4" /></symbol>
+      <symbol id="i-select-all" viewBox="0 0 24 24"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 9h8M8 12h8M8 15h5" /></symbol>
+      <symbol id="i-spell" viewBox="0 0 24 24"><path d="M3 17L7 6l4 11M4.4 13.5h5.2M13.5 15.5l2.5 2.5 5-6" /></symbol>
+      <symbol id="i-dict-add" viewBox="0 0 24 24"><path d="M5 4h11a2 2 0 012 2v6M5 4v14a2 2 0 002 2h7M5 4a2 2 0 00-0 0M9 8h5M9 11h3M18 15v6M15 18h6" /></symbol>
+      <symbol id="i-page-add" viewBox="0 0 24 24"><path d="M13 21H6V3h8l4 4v6M14 3v4h4M17 15v6M14 18h6" /></symbol>
     </svg>
   )
 }

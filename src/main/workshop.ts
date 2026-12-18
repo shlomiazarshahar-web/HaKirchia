@@ -3,6 +3,8 @@
 //   <workshop>/סדנה.json + <workshop>/תרגילים/<name>.docx  exercises (Word files) and writing prompts
 // The workshop folder is next to the books: Documents/הכריכייה/סדנה, unless the writer moved it.
 
+import { readContinuity } from './continuity'
+import { factsText } from '../shared/continuity'
 import { tx } from '../shared/i18n'
 import { app, shell } from 'electron'
 import { promises as fs, existsSync } from 'fs'
@@ -74,7 +76,10 @@ export async function bookBackground(bookPath: string): Promise<string> {
     const relations = relationsOf(book.relations ?? [], m.id).map(({ rel, other }) => `${relationFrom(rel, m.id)} ${names.get(other) ?? ''}${rel.note.trim() ? ` (${rel.note.trim()})` : ''}`)
     pages.push({ kind: m.kind, ...(m.template && m.template !== 'free' ? { what: worldTemplate(m.template).label } : {}), name: m.name, aliases: m.aliases, tags: m.tags, fields: m.fields, original: m.original, notes, ...(relations.length ? { relations } : {}) })
   }
-  return backgroundText(pages, book.glossary ?? [])
+  const text = backgroundText(pages, book.glossary ?? [])
+  // round 3.3: what the continuity bible found in the chapters (feature 71)
+  const facts = factsText(await readContinuity(bookPath), book.chapters.map((c) => c.id), (id) => book.chapters.find((c) => c.id === id)?.title ?? '')
+  return facts ? `${text}${text ? '\n\n' : ''}מה הספר אומר (ספר המשכיות, נאסף מהפרקים):\n${facts}` : text
 }
 
 // ---------------------------------------------------------------------------

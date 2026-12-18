@@ -29,10 +29,12 @@ export type PaneContent =
   | { kind: 'bilingual' }
   /** mechanical proofreading of the chapter in focus (feature 79) */
   | { kind: 'proof' }
+  /** round 3.3: Claude knows the book (continuity bible 71, questions 72) */
+  | { kind: 'knows' }
 
 /** Kinds that are shown at most once on the screen */
-const SINGLE = new Set(['master', 'pdf', 'web', 'glossary', 'review', 'plan', 'bilingual', 'proof'])
-const KINDS = ['chapter', 'master', 'alt', 'pdf', 'web', 'material', 'glossary', 'review', 'plan', 'bilingual', 'proof']
+const SINGLE = new Set(['master', 'pdf', 'web', 'glossary', 'review', 'plan', 'bilingual', 'proof', 'knows'])
+const KINDS = ['chapter', 'master', 'alt', 'pdf', 'web', 'material', 'glossary', 'review', 'plan', 'bilingual', 'proof', 'knows']
 
 export interface Pane {
   /** Stable id, so moving a pane does not reload its editor */

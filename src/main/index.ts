@@ -10,7 +10,7 @@ import * as project from './project'
 import { flushShared, getSettings, reloadShared, rememberBook, setComputerName, startSync, stopSync, syncStatus, updateSettings } from './settings'
 import * as fonts from './fonts'
 import * as spell from './spell'
-import { noteContextWord, setContextPages } from './spell'
+import { noteContextWord, pickMenu, setContextPages } from './spell'
 import * as exporter from './export'
 import type { PublishSettings } from '../shared/publish'
 import { promises as fsp } from 'fs'
@@ -20,6 +20,9 @@ import type { PageName, GlossaryEntry, InspirationGroup, InspirationImage, Mater
 import { IMAGE_EXTS } from './background'
 import * as ai from './ai'
 import * as cc from './claudecode'
+import * as desktop from './claudedesktop'
+import { readContinuity, writeContinuity } from './continuity'
+import type { AskRequest, Continuity, FieldsRequest, ReadRequest } from '../shared/continuity'
 import { CcError } from './claudecode'
 import * as wordtools from './wordtools'
 import * as workshop from './workshop'
@@ -373,6 +376,15 @@ function registerIpc(): void {
   ipcMain.handle('ai:findingReply', (e, jobId: string, req: ReviewRequest, rv: Review, f: Finding, msg: string, engine?: Engine) => wrap(() => ai.findingReply(e.sender, jobId, req, rv, f, msg, engine)))
   ipcMain.handle('ai:mapCheck', (_e, jobId: string, req: MapCheckRequest, engine?: Engine) => wrap(() => ai.mapCheck(jobId, req, engine)))
   ipcMain.handle('ai:promptIdeas', (_e, jobId: string, theme: string, count: number, avoid: string[], engine?: Engine) => wrap(() => ai.promptIdeas(jobId, theme, count, avoid, engine)))
+  // round 3.3: Claude knows the book (71 continuity bible, 72 questions) and Claude Desktop
+  ipcMain.handle('ai:continuityRead', (_e, jobId: string, req: ReadRequest, engine?: Engine) => wrap(() => ai.continuityRead(jobId, req, engine)))
+  ipcMain.handle('ai:askBook', (e, jobId: string, req: AskRequest, engine?: Engine) => wrap(() => ai.askBook(e.sender, jobId, req, engine)))
+  ipcMain.handle('ai:factsToFields', (_e, jobId: string, req: FieldsRequest, engine?: Engine) => wrap(() => ai.factsToFields(jobId, req, engine)))
+  ipcMain.handle('continuity:get', (_e, b: string) => wrap(() => readContinuity(b)))
+  ipcMain.handle('continuity:set', (_e, b: string, c: Continuity) => wrap(() => writeContinuity(b, c)))
+  ipcMain.handle('desktop:status', () => wrap(() => desktop.status()))
+  ipcMain.handle('desktop:connect', () => wrap(() => desktop.connect()))
+  ipcMain.handle('desktop:disconnect', () => wrap(() => desktop.disconnect()))
   // feature 80: Claude Code on this computer (the subscription)
   ipcMain.handle('cc:status', () => wrap(() => cc.status()))
   ipcMain.handle('cc:install', () => wrap(() => cc.install()))
@@ -384,6 +396,7 @@ function registerIpc(): void {
   ipcMain.handle('words:nakdan', (_e, text: string, by: 'dicta' | 'claude') => wrap(() => wordtools.nakdan(text, by)))
   ipcMain.on('context:word', (_e, word: string) => noteContextWord(word))
   ipcMain.on('context:pages', (_e, list: PageName[]) => setContextPages(list))
+  ipcMain.on('ctxmenu:pick', (_e, id: string) => pickMenu(String(id ?? '')))
   ipcMain.handle('reviews:list', (_e, b: string) => wrap(() => workshop.readReviews(b)))
   ipcMain.handle('reviews:put', (_e, b: string, rv: Review, remove?: boolean) => wrap(() => workshop.putReview(b, rv, remove)))
   ipcMain.handle('reviews:background', (_e, b: string) => wrap(() => workshop.bookBackground(b)))
@@ -775,6 +788,7 @@ app.whenReady().then(() => {
   exporter.registerPrintIpc()
   createWindow()
   updater.setupUpdater(() => win)
+  void desktop.refreshEntry()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
