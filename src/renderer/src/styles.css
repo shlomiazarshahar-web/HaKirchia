@@ -2050,3 +2050,13 @@ h4 .kn-mini { display: inline; margin-inline-start: 6px; }
 .phone-folder { display: flex; align-items: center; gap: 8px; }
 .phone-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; background: var(--w-panel); border: 1px solid var(--w-line); border-radius: var(--radius); padding: 5px 8px; text-align: start; }
 .phone-status { display: flex; flex-direction: column; gap: 4px; font-size: 13px; border-top: 1px solid var(--w-line); padding-top: 12px; }
+
+/* v3.4: the keyboard shortcuts page in the settings */
+.kb-group { display: flex; flex-direction: column; gap: 4px; }
+.kb-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.kb-table td { padding: 4px 6px; border-bottom: 1px solid var(--w-line); vertical-align: middle; }
+.kb-table td:first-child { width: 42%; white-space: nowrap; }
+.kb-combo { display: inline-flex; align-items: center; gap: 2px; }
+.kb-combo kbd { font-family: var(--w-ui); font-size: 11.5px; background: var(--w-panel); border: 1px solid var(--w-line); border-bottom-width: 2px; border-radius: 4px; padding: 1px 6px; color: var(--w-ink); }
+.kb-plus { color: var(--w-muted); margin: 0 2px; font-size: 11px; }
+.kb-heb { color: var(--w-muted); font-size: 11.5px; margin-inline-start: 4px; }

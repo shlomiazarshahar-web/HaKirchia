@@ -15,6 +15,7 @@ import { DesktopSection } from './ClaudeDesktop'
 import { useAi, useAiKey, useCc } from '../ai'
 import { AutoNiqqud } from './WordTools'
 import { QUICK_NOTE_KEYS } from '@shared/quicknote'
+import { ShortcutsSection } from './Shortcuts'
 
 /** A small panel under a toolbar button. Closes on Escape or a click outside. */
 export function Popover({
@@ -261,7 +262,8 @@ const SETTINGS_TABS = [
   { id: 'writing', label: tx('כתיבה') },
   { id: 'sync', label: tx('סנכרון') },
   { id: 'safety', label: tx('גיבוי ועדכונים') },
-  { id: 'claude', label: 'Claude' }
+  { id: 'claude', label: 'Claude' },
+  { id: 'keys', label: tx('קיצורי מקלדת') }
 ] as const
 type SettingsTab = (typeof SETTINGS_TABS)[number]['id']
 const TAB_KEY = 'hakirchia.settingsTab'
@@ -489,6 +491,7 @@ export function WritingSettings({ onClose }: { onClose: () => void }) {
         <DesktopSection />
           </>
         )}
+        {tab === 'keys' && <ShortcutsSection />}
         {aiOpen && <AiSettingsDialog onClose={() => setAiOpen(false)} />}
 
         <div className="actions">
