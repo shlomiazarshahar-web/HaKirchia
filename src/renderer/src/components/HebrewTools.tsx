@@ -14,6 +14,7 @@ import { AiSettingsDialog } from './Review'
 import { DesktopSection } from './ClaudeDesktop'
 import { useAi, useAiKey, useCc } from '../ai'
 import { AutoNiqqud } from './WordTools'
+import { QUICK_NOTE_KEYS } from '@shared/quicknote'
 
 /** A small panel under a toolbar button. Closes on Escape or a click outside. */
 export function Popover({
@@ -265,6 +266,32 @@ const SETTINGS_TABS = [
 type SettingsTab = (typeof SETTINGS_TABS)[number]['id']
 const TAB_KEY = 'hakirchia.settingsTab'
 
+/** Feature 70: the quick note's shortcut (works in every program while the app is running) */
+function QuickNoteSection() {
+  const [state, setState] = useState<{ key: string; ok: boolean } | null>(null)
+  useEffect(() => {
+    void api.quickNoteKey().then(setState)
+  }, [])
+  return (
+    <section>
+      <h3>{tx('פתק מהיר')}</h3>
+      <div className="set-row">
+        <span>{tx('קיצור מקלדת שפותח חלונית קטנה מכל תוכנה, גם כשהכריכייה ממוזערת')}</span>
+        <span className="grow" />
+        <select value={state?.key ?? ''} disabled={!state} aria-label={tx('קיצור המקלדת של הפתק המהיר')} onChange={async (e) => setState(await api.setQuickNoteKey(e.target.value))}>
+          {QUICK_NOTE_KEYS.map((k) => (
+            <option key={k.key} value={k.key}>
+              {k.key ? k.label : tx('כבוי')}
+            </option>
+          ))}
+        </select>
+      </div>
+      {state && !state.ok && <p className="lp-note warn">{tx('תוכנה אחרת כבר משתמשת בקיצור הזה. כדאי לבחור אחר.')}</p>}
+      <p className="lp-note">{tx('הפתק נכנס לערימת הרעיונות של הספר הפתוח (או של הספר האחרון שנפתח). Ctrl+Enter שומר, Esc סוגר.')}</p>
+    </section>
+  )
+}
+
 export function WritingSettings({ onClose }: { onClose: () => void }) {
   const { typography: t, customFonts, askStopNote: askStop } = usePrefs()
   const [tab, setTabState] = useState<SettingsTab>(() => {
@@ -397,6 +424,8 @@ export function WritingSettings({ onClose }: { onClose: () => void }) {
             ))}
           </div>
         </section>
+
+        <QuickNoteSection />
 
         <section>
           <h3>{tx('נקודת עצירה')}</h3>

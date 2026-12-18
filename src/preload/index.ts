@@ -12,6 +12,8 @@ import type { UpdateState } from '../shared/update'
 import type { SyncStatus } from '../shared/appstate'
 import type { ChapterLabel } from '../shared/labels'
 import type { Idea, TableColumn } from '../shared/plan'
+import type { QuickNoteBook } from '../shared/quicknote'
+import type { PhoneCopy, PhoneStatus } from '../shared/phonecopy'
 import type { PlotLine, PlotNotes, Setup } from '../shared/overview'
 import type { DropTarget } from '../shared/outline'
 import type { WritingLog } from '../shared/writinglog'
@@ -252,6 +254,25 @@ const api = {
   reloadSync: (): Promise<SyncStatus> => ipcRenderer.invoke('sync:reload'),
   setComputerName: (name: string): Promise<SyncStatus> => ipcRenderer.invoke('sync:computerName', name),
   workshopToShared: (): Promise<OpResult<Workshop>> => ipcRenderer.invoke('workshop:toShared'),
+  // Feature 77: the book on the phone
+  setPhoneCopy: (bookPath: string, p: PhoneCopy): Promise<OpResult<Book>> => ipcRenderer.invoke('phone:set', bookPath, p),
+  phoneStatus: (bookPath: string): Promise<OpResult<PhoneStatus>> => ipcRenderer.invoke('phone:status', bookPath),
+  runPhoneCopy: (bookPath: string): Promise<OpResult<void>> => ipcRenderer.invoke('phone:run', bookPath),
+  choosePhoneFolder: (bookPath: string): Promise<string | null> => ipcRenderer.invoke('phone:folder', bookPath),
+  // Feature 70: the quick note
+  quickNoteBooks: (): Promise<QuickNoteBook[]> => ipcRenderer.invoke('quicknote:books'),
+  quickNoteKey: (): Promise<{ key: string; ok: boolean }> => ipcRenderer.invoke('quicknote:key'),
+  setQuickNoteKey: (key: string): Promise<{ key: string; ok: boolean }> => ipcRenderer.invoke('quicknote:setKey', key),
+  saveQuickNote: (bookPath: string, title: string, text: string): Promise<OpResult<void>> => ipcRenderer.invoke('quicknote:save', bookPath, title, text),
+  closeQuickNote: (): void => ipcRenderer.send('quicknote:close'),
+  /** A quick note was added to a book's idea pile from outside the window */
+  onIdeas: (fn: (bookPath: string, ideas: Idea[]) => void) => {
+    const h = (_e: unknown, p: string, ideas: Idea[]) => fn(p, ideas)
+    ipcRenderer.on('book:ideas', h)
+    return () => {
+      ipcRenderer.removeListener('book:ideas', h)
+    }
+  },
   /** Another computer changed the shared app state (read again when the window came to the front) */
   onAppStateChanged: (fn: () => void) => {
     const h = () => fn()
@@ -278,6 +299,8 @@ const api = {
     ipcRenderer.invoke('chapter:meta', bookPath, id, meta),
   /** Feature 47: words written on each day */
   writingLog: (bookPath: string): Promise<OpResult<WritingLog>> => ipcRenderer.invoke('book:writingLog', bookPath),
+  /** Feature 78: seconds spent writing in the book since the last report */
+  writingTime: (bookPath: string, secs: number): void => ipcRenderer.send('book:writingTime', bookPath, secs),
   /** Feature 44: the book's color labels (a removed label leaves every chapter) */
   setLabels: (bookPath: string, labels: ChapterLabel[]): Promise<OpResult<Book>> => ipcRenderer.invoke('book:labels', bookPath, labels),
   /** Round 14: idea pile, the table's own columns, the trial order (null ends the trial). Round 15: plot lines, setups */

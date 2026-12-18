@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { Idea } from '@shared/plan'
 import { moveIdea } from '@shared/plan'
 import { Icon } from './Icons'
+import { api } from '../api'
+import { quickNoteLabel } from '@shared/quicknote'
 
 /** The drag data type of an idea card (the board and the table accept it) */
 export const IDEA_DRAG_TYPE = 'application/x-hakirchia-idea'
@@ -35,6 +37,11 @@ export function IdeasPile({ ideas, onSave, onToChapter, canPlace }: Props) {
   const [over, setOver] = useState<number | null>(null)
   const [sure, setSure] = useState<string | null>(null)
   // the field being edited (a new idea starts with its name); otherwise the card is text and can be dragged
+  // feature 70: the quick note's shortcut, mentioned in the empty pile
+  const [qnKey, setQnKey] = useState('')
+  useEffect(() => {
+    void api.quickNoteKey().then((r) => setQnKey(r.key))
+  }, [])
   const [editing, setEditing] = useState<{ id: string; field: 'title' | 'text' } | null>(null)
   useEffect(() => {
     try {
@@ -85,6 +92,7 @@ export function IdeasPile({ ideas, onSave, onToChapter, canPlace }: Props) {
           <button className="btn ghost" onClick={add}>
             <Icon name="plus" size={14} /> {tx('רעיון ראשון')}
           </button>
+          {qnKey && <p>{tx('רעיון שעולה באמצע משהו אחר: {0} פותח פתק מהיר מכל תוכנה (אפשר לשנות בהגדרות ← כתיבה).', quickNoteLabel(qnKey))}</p>}
         </div>
       ) : (
         <ul className="ideas-list">

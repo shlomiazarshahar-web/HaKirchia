@@ -67,7 +67,7 @@ describe('writing days (47)', () => {
     expect(mergeLog(log, { '2026-11-27': { net: 5, added: 5 } })['2026-11-27']).toEqual({ net: 105, added: 125 })
     const days = lastDays(log, 3, new Date(2026, 10, 27))
     expect(days.map((d) => d.net)).toEqual([50, 0, 100])
-    expect(summarize(log, '2026-11-25', '2026-11-27')).toEqual({ days: 2, words: 150, best: { day: '2026-11-27', net: 100 } })
+    expect(summarize(log, '2026-11-25', '2026-11-27')).toEqual({ days: 2, words: 150, secs: 0, best: { day: '2026-11-27', net: 100 } })
     expect(normalizeLog({ days: { bad: 1, '2026-01-01': { net: 3.4 } } })).toEqual({ '2026-01-01': { net: 3, added: 3 } })
   })
 

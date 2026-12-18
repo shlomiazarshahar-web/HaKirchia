@@ -25,6 +25,7 @@ import { cleanCustom, normalizeColumns, normalizeIdeas, normalizePlan, type Idea
 import { countWords, docText, docToDocx, docxToDoc, emptyDoc, isOurFile } from '../shared/docx'
 
 import { MANIFEST, CHAPTERS_DIR } from '../shared/constants'
+import { normalizePhoneCopy, type PhoneCopy } from '../shared/phonecopy'
 export { MANIFEST, CHAPTERS_DIR }
 const BACKUP_DIR = 'גיבוי קבצים מקוריים'
 
@@ -61,6 +62,8 @@ interface Manifest extends bg.BackgroundManifest {
   setups?: Setup[]
   /** Feature 79: proofreading issues the writer chose to ignore */
   proofIgnore?: string[]
+  /** Feature 77: the copy of the book for reading on the phone */
+  phoneCopy?: PhoneCopy
 }
 
 /** Makes the tree match the chapter list, and puts the chapters in the tree's order. */
@@ -131,6 +134,7 @@ const toBook = (bookPath: string, m: Manifest): Book => ({
   publish: normalizePublish(m.publish),
   labels: normalizeLabels(m.labels),
   proofIgnore: Array.isArray(m.proofIgnore) ? m.proofIgnore.filter((x) => typeof x === 'string') : [],
+  phoneCopy: normalizePhoneCopy(m.phoneCopy),
   ...normalizePlan(m, m.chapters),
   ...normalizeOverview(m, m.chapters.map((c) => c.id)),
   ...normalizeBackground(m, m.chapters.map((c) => c.id)),
@@ -342,6 +346,16 @@ export function updateChapterMeta(bookPath: string, id: string, meta: { status?:
   })
 }
 
+/** Feature 70: a quick note from anywhere becomes the first card of the book's idea pile */
+export function addIdea(bookPath: string, title: string, text: string): Promise<Book> {
+  return serial(bookPath, async () => {
+    const m = await readManifest(bookPath)
+    m.ideas = normalizeIdeas([{ id: randomUUID(), title: title.trim(), text: text.trim(), at: Date.now() }, ...normalizeIdeas(m.ideas)])
+    await writeManifest(bookPath, m)
+    return toBook(bookPath, m)
+  })
+}
+
 export interface PlanPatch {
   ideas?: Idea[]
   tableColumns?: TableColumn[]
@@ -503,6 +517,22 @@ export function setProofIgnore(bookPath: string, list: string[]): Promise<Book> 
     await writeManifest(bookPath, m)
     return toBook(bookPath, m)
   })
+}
+
+/** Feature 77: the phone copy's settings */
+export function setPhoneCopy(bookPath: string, p: PhoneCopy): Promise<Book> {
+  return serial(bookPath, async () => {
+    const m = await readManifest(bookPath)
+    m.phoneCopy = normalizePhoneCopy(p)
+    await writeManifest(bookPath, m)
+    return toBook(bookPath, m)
+  })
+}
+
+/** Feature 77: the phone copy's settings, read from disk (a background export does not trust the window) */
+export async function readPhoneCopy(bookPath: string): Promise<{ title: string; phone: PhoneCopy; chapterFiles: string[] }> {
+  const m = await readManifest(bookPath)
+  return { title: m.title, phone: normalizePhoneCopy(m.phoneCopy), chapterFiles: m.chapters.map((c) => join(bookPath, CHAPTERS_DIR, c.file)) }
 }
 
 /** Saves the book's private notes (the whole list). */
