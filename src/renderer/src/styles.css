@@ -59,12 +59,14 @@ body { background: #dde3e0; overflow: hidden; }
 .grow { flex: 1; }
 
 /* format bar */
-.fmt { display: flex; align-items: center; gap: 2px; padding: 4px 10px; background: var(--w-panel); border-bottom: 1px solid var(--w-line); flex: none; flex-wrap: wrap; }
+.fmt { display: flex; align-items: center; gap: 2px; padding: 4px 10px; background: var(--w-panel); border-bottom: 1px solid var(--w-line); flex: none; flex-wrap: nowrap; min-width: 0; }
+.fmt-group, .fmt-tools { display: flex; align-items: center; gap: 2px; flex: none; }
+.fmt .font-sel { width: 160px; }
 .fmt select { color: var(--w-ink); background: var(--w-paper); border: 1px solid var(--w-line); border-radius: var(--radius); padding: 3px 6px; height: 28px; }
 .fmt .b { font-weight: 700; font-family: serif; width: 16px; text-align: center; }
 .fmt .i { font-style: italic; font-family: serif; width: 16px; text-align: center; }
 .fmt .u { text-decoration: underline; font-family: serif; width: 16px; text-align: center; }
-.fmt.off { opacity: 0.5; pointer-events: none; }
+.fmt-group.off { opacity: 0.5; pointer-events: none; }
 
 /* body */
 .body { flex: 1; display: flex; min-height: 0; }
@@ -570,14 +572,26 @@ button.qstyle[aria-checked='true'] { border-color: var(--w-accent); background: 
 .prose .ProseMirror p.scene-break + p { text-indent: 0; }
 /* narrow windows: the top bar keeps only icons for the less used buttons (their names stay in the tooltips) */
 .topbar .tab { white-space: nowrap; }
-@media (max-width: 1480px) {
-  .topbar .lbl { display: none; }
-  .topbar .searchbox { min-width: 0; }
-  .topbar .searchbox kbd { display: none; }
-}
+/* Round 21: both bars stay on one line. When the buttons do not fit (narrow window, high DPI, a longer
+   language), the bar steps down a level at a time (fit.ts): names give way to icons, kept in the tooltips. */
+.topbar { min-width: 0; }
+.topbar > *:not(.grow), .tabs > * { flex-shrink: 0; }
+.topbar.fit1 .searchbox { min-width: 0; }
+.topbar.fit1 .searchbox kbd, .topbar.fit1 .searchbox .lbl { display: none; }
+.topbar.fit2 .lbl { display: none; }
+.topbar.fit3 .tab[aria-selected='false'] .tl { display: none; }
+.fmt.fit1 .fmt-group .lbl { display: none; }
+.fmt.fit2 .fmt-tools .minor .lbl { display: none; }
+.fmt.fit3 .fmt-tools .p3 .lbl { display: none; }
+.fmt.fit4 .fmt-tools .p2 .lbl { display: none; }
+.fmt.fit5 .fmt-tools .lbl { display: none; }
+.fmt.fit6 .font-sel { width: 118px; }
+.fmt.fit6 .style-sel { max-width: 110px; }
+.fmt.fit7 .sep { margin-inline: 2px; }
+/* a very narrow window: what is still left over scrolls with the wheel instead of leaving the screen */
+.fmt.fit7 { overflow-x: auto; scrollbar-width: none; }
 
 /* ---- Round 4: saving and drafts (features 14, 15, 27, 35) ---- */
-@media (max-width: 1450px) { .fmt .lbl { display: none; } }
 .linkbtn { all: unset; cursor: pointer; color: var(--w-accent); text-decoration: underline; text-underline-offset: 2px; font-size: inherit; }
 .linkbtn:focus-visible { outline: 2px solid var(--w-accent); }
 .chk { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; color: var(--w-muted); line-height: 1.45; cursor: pointer; }

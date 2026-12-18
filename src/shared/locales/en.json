@@ -1851,7 +1851,7 @@
  "תכנון": "Planning",
  "תכנון · לחיצה כפולה על כרטיס פותחת את הפרק, לחיצה על השם משנה אותו": "Planning · double-click a card to open the chapter, click the title to rename it",
  "תכנון בחלון ליד הכתיבה: הכרטיסים בטור צר או ציר הזמן, הפרק שכותבים מודגש": "Planning in a pane next to the writing: the cards in a narrow column or the timeline, with the chapter you're writing highlighted",
- "תכנון בצד": "Planning on the side",
+ "תכנון בצד": "Plan beside",
  "תכנון הספר: כרטיס לכל פרק, ציר הזמן של הסיפור ולוח השראה": "Planning the book: a card for each chapter, the story's timeline and an inspiration board",
  "תכנון: כרטיסים או ציר זמן": "Planning: cards or timeline",
  "תמונה": "Image",
@@ -2233,5 +2233,6 @@
  "לא הצלחתי לצייר את המפה": "Could not draw the map",
  "מפה": "Map",
  "מפה מלשונית המפות, על עמוד שלם": "A map from the Maps tab, on a full page",
- "המפה נכנסת כמו שהיא כאן, בלי הערות פרטיות. שכבה מוסתרת (למשל המסעות) לא נכנסת. כותרת לעמוד אפשר לתת בעמודי הפתיחה והסיום": "The map goes in as it is here, without private notes. A hidden layer (the journeys, say) stays out. You can give the page a heading in the front and back pages"
+ "המפה נכנסת כמו שהיא כאן, בלי הערות פרטיות. שכבה מוסתרת (למשל המסעות) לא נכנסת. כותרת לעמוד אפשר לתת בעמודי הפתיחה והסיום": "The map goes in as it is here, without private notes. A hidden layer (the journeys, say) stays out. You can give the page a heading in the front and back pages",
+ "כלים": "Tools"
 }
