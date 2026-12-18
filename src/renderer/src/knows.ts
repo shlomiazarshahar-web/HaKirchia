@@ -14,6 +14,7 @@ import {
   issueLine,
   mergeFields,
   knownText,
+  linksToRelations,
   mergeRead,
   parseAsk,
   parseRead,
@@ -79,6 +80,39 @@ async function save(bookPath: string, c: Continuity): Promise<void> {
   if (!r.ok) throw new Error(r.error ?? tx('השמירה נכשלה'))
 }
 
+/**
+ * Puts the ties Claude read on the relationship map, for pairs that both have a character page and no
+ * relation yet (round 3.3, שלומי). Ties whose people have no page wait until the page is made.
+ */
+async function applyLinks(c: Continuity, book: Book, onBook: (b: Book) => void): Promise<{ c: Continuity; book: Book; added: number }> {
+  const { add, done } = linksToRelations(c, pageInfos(book.materials), book.relations)
+  if (!done.length) return { c, book, added: 0 }
+  let next = book
+  if (add.length) {
+    const u = await api.setRelations(book.path, [...book.relations, ...add])
+    if (!u.ok || !u.value) return { c, book, added: 0 }
+    next = u.value.book
+    onBook(next)
+  }
+  const ids = new Set(done)
+  return { c: { ...c, links: c.links.map((l) => (ids.has(l.id) ? { ...l, done: true } : l)) }, book: next, added: add.length }
+}
+
+let placing = false
+/** Ties that waited for a page go on the map once it exists (a page made from the panel or the binder) */
+export async function placeLinks(book: Book, onBook: (b: Book) => void): Promise<void> {
+  if (placing || st.bookPath !== book.path || !st.c.links.some((l) => !l.done)) return
+  placing = true
+  try {
+    const r = await applyLinks(st.c, book, onBook)
+    if (r.c !== st.c) await save(book.path, r.c)
+  } catch {
+    // tried again next time
+  } finally {
+    placing = false
+  }
+}
+
 const newJob = () => `knows-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
 /** The pages Claude may write about (not research pages) */
@@ -118,7 +152,9 @@ export async function runUpdate(book: Book, onBook: (b: Book) => void): Promise<
     return null
   }
   let mats = book.materials
+  let cur = book
   let filled = 0
+  let linked = 0
   let error: string | null = null
   for (const [k, id] of todo.entries()) {
     if (st.bookPath !== path) return null
@@ -168,10 +204,16 @@ export async function runUpdate(book: Book, onBook: (b: Book) => void): Promise<
       const u = await api.updateMaterial(path, m.id, { fields })
       if (u.ok && u.value) {
         mats = u.value.book.materials
+        cur = u.value.book
         onBook(u.value.book)
         filled++
       }
     }
+    const linkedNow = await applyLinks(c, cur, onBook)
+    c = linkedNow.c
+    cur = linkedNow.book
+    mats = cur.materials
+    linked += linkedNow.added
     try {
       await save(path, c)
     } catch (e) {
@@ -182,7 +224,7 @@ export async function runUpdate(book: Book, onBook: (b: Book) => void): Promise<
   const open = c.issues.filter((x) => x.status === 'open').length
   const note = error
     ? error
-    : [todo.length === 1 ? tx('נקרא פרק אחד.') : tx('נקראו {0} פרקים.', todo.length), filled === 1 ? tx('מולא שדה אחד בדף רקע.') : filled ? tx('מולאו {0} שדות בדפי הרקע.', filled) : '', open === 1 ? tx('סתירה אחת פתוחה.') : open ? tx('{0} סתירות פתוחות.', open) : tx('לא נמצאו סתירות.')].filter(Boolean).join(' ')
+    : [todo.length === 1 ? tx('נקרא פרק אחד.') : tx('נקראו {0} פרקים.', todo.length), filled === 1 ? tx('מולא שדה אחד בדף רקע.') : filled ? tx('מולאו {0} שדות בדפי הרקע.', filled) : '', linked === 1 ? tx('נוסף קשר אחד למפת הקשרים.') : linked ? tx('נוספו {0} קשרים למפת הקשרים.', linked) : '', open === 1 ? tx('סתירה אחת פתוחה.') : open ? tx('{0} סתירות פתוחות.', open) : tx('לא נמצאו סתירות.')].filter(Boolean).join(' ')
   set({ run: null, note })
   return error
 }

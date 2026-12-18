@@ -7,7 +7,7 @@ import { KIND_ONE, materialIcon, type Material, type MaterialKind } from '@share
 import type { Fact, IssuePlace } from '@shared/continuity'
 import { api } from '../api'
 import { useAiReady } from '../ai'
-import { fillFromFacts, noteBook, ask, cancelAsk, cancelUpdate, jumpToQuote, linkSubject, markFactField, newTalk, pendingCount, runUpdate, setIssue, useKnows } from '../knows'
+import { fillFromFacts, noteBook, placeLinks, ask, cancelAsk, cancelUpdate, jumpToQuote, linkSubject, markFactField, newTalk, pendingCount, runUpdate, setIssue, useKnows } from '../knows'
 import { AiSettingsDialog } from './Review'
 import { Icon } from './Icons'
 import type { JumpTarget } from '../nav'
@@ -178,6 +178,8 @@ function FactsTab({ book, onBook, openPage, show, goTo }: { book: Book; onBook: 
     onBook(r.value.book)
     await linkSubject(book, subject, r.value.value.id).catch(() => undefined)
     openPage(r.value.value.id)
+    // ties to the new character that waited for its page go on the relationship map
+    await placeLinks(r.value.book, onBook)
     // the facts gathered before the page existed fill it (Claude names the fields)
     const err = await fillFromFacts(r.value.book, r.value.value.id, onBook)
     if (err) show(err, true)
@@ -317,6 +319,10 @@ function AskTab({ book, goTo, onSettings }: { book: Book; goTo: (id: string, t?:
 export function PageFacts({ book, material: m, goTo, onBook, show }: { book: Book; material: Material; goTo: (id: string, t?: JumpTarget) => void; onBook: (b: Book) => void; show: (t: string, e?: boolean) => void }) {
   const k = useKnows(book)
   noteBook(book)
+  // a character page made in the binder: ties Claude read that waited for it go on the map
+  useEffect(() => {
+    if (m.kind === 'character') void placeLinks(book, onBook)
+  }, [m.id, k.c.links.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const ids = new Set(book.chapters.map((c) => c.id))
   const facts = k.c.facts.filter((f) => f.pageId === m.id && ids.has(f.chapterId))
   if (!facts.length) return null

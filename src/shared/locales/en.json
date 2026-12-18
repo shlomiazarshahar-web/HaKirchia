@@ -2488,5 +2488,7 @@
  "המילוי נכשל": "Filling failed",
  "Claude ממלא את הדף מהעובדות: שדות ריקים, ושדות חדשים שהוא בוחר. שדה שכתוב בו משהו לא משתנה.": "Claude fills the page from the facts: empty fields, and new fields it names. A field with something in it is not changed.",
  "ממלא…": "Filling…",
- "מילוי מהעובדות": "Fill from facts"
+ "מילוי מהעובדות": "Fill from facts",
+ "נוסף קשר אחד למפת הקשרים.": "Added one relationship to the relationship map.",
+ "נוספו {0} קשרים למפת הקשרים.": "Added {0} relationships to the relationship map."
 }

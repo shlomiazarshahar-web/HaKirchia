@@ -9,7 +9,7 @@
 
 import { getLocale } from './i18n'
 import { foldText, type ChatTurn } from './review'
-import { pageForName, type PageName, type MaterialKind } from './background'
+import { pageForName, RELATION_TYPES, type PageName, type MaterialKind, type Relation, type RelationType } from './background'
 
 export const CONTINUITY_FILE = 'ספר המשכיות.json'
 
@@ -49,14 +49,30 @@ export interface Issue {
   at: number
 }
 
+/** A tie between two characters that Claude read in a chapter (round 3.3, שלומי): it goes to the relationship map */
+export interface Link {
+  id: string
+  /** The two characters by name, as Claude wrote them; for parent/love/mentor a is the parent, the one who loves, the teacher */
+  a: string
+  b: string
+  type: RelationType
+  /** Short words for it when the kind alone does not say it ("דודה") */
+  label: string
+  chapterId: string
+  quote: string
+  /** Already on the map (or was, and the writer may have deleted it): never added again */
+  done?: boolean
+}
+
 export interface Continuity {
   /** Each chapter read, with a fingerprint of its text then (changed text = read again) */
   read: Record<string, { sig: string; at: number }>
   facts: Fact[]
   issues: Issue[]
+  links: Link[]
 }
 
-export const emptyContinuity = (): Continuity => ({ read: {}, facts: [], issues: [] })
+export const emptyContinuity = (): Continuity => ({ read: {}, facts: [], issues: [], links: [] })
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 const KINDS: FactKind[] = ['character', 'place', 'world', 'research', 'other']
@@ -90,7 +106,20 @@ export function normalizeContinuity(raw: unknown): Continuity {
       status: x.status === 'dismissed' || x.status === 'fixed' ? x.status : 'open',
       at: typeof x.at === 'number' ? x.at : 0
     }))
-  return { read, facts, issues }
+  const links: Link[] = (Array.isArray(r.links) ? r.links : [])
+    .filter((x: Partial<Link>) => x && typeof x.id === 'string' && typeof x.a === 'string' && typeof x.b === 'string')
+    .map((x: Partial<Link>) => ({
+      id: x.id!,
+      a: x.a!,
+      b: x.b!,
+      type: RELATION_TYPES.includes(x.type as RelationType) ? (x.type as RelationType) : 'other',
+      label: str(x.label),
+      chapterId: str(x.chapterId),
+      quote: str(x.quote),
+      ...(x.done ? { done: true } : {})
+    }))
+  // a bible from before ties were read (early 3.3 test builds) has every chapter read again once, for the ties
+  return { read: Array.isArray(r.links) ? read : {}, facts, issues, links }
 }
 
 /** A short fingerprint of a chapter's text: changed text means the chapter is read again */
@@ -146,7 +175,8 @@ export function readSystem(): string {
 בכל פעם אתה מקבל פרק אחד, את דפי הרקע שהכותב כתב, ואת מה שכבר נרשם מהפרקים האחרים.
 1. עובדות (facts): כתוב כל דבר קבוע או חשוב שהפרק קובע על דמות, מקום או חלק בעולם: גיל, מראה, משפחה, עיסוק, איפה גרים, תכונות, יכולות, חוקים של הקסם, ובמיוחד מי יודע מה ומאיזה רגע ("נועה יודעת על המכתב"). עובדה קצרה, בשפת הספר, בלי פרשנות. לא עלילה רגעית ("נועה הלכה למטבח") אלא מה שחשוב לזכור לפרקים הבאים. subject הוא השם של הדמות או המקום כמו שהוא מופיע בדפי הרקע (אם יש דף), אחרת כמו בטקסט. kind: character, place, world או other.
 2. שדות בדף הרקע: לדמות, מקום או דף עולם שיש להם דף, מלא את הדף בעצמך. אם העובדה עונה על שדה ריק שכבר קיים בדף (value ריק), כתוב בשדה field את שם השדה בדיוק כמו בדף, ובשדה value את מה שייכתב בו. אם זו תכונה קבועה וחשובה שאין לה שדה בדף (למשל צבע עיניים, משפחה, עיסוק, יכולות, מקום מגורים), בחר בעצמך שם שדה קצר וברור (מילה או שתיים) ו-Claude יוסיף אותו לדף; העדף שם של שדה קיים על פני שם חדש דומה. value קצר, כמו שכותבים בכרטיס דמות. לעולם אל תכתוב לשדה שכבר כתוב בו משהו. עובדה רגעית, או עובדה על מי שאין לו דף, נשארת עם field ו-value ריקים.
-3. סתירות (issues): רק סתירות ממשיות בין הפרק הזה לבין מה שנרשם מפרקים אחרים או מה שכתוב בדפי הרקע: צבע עיניים שהשתנה, גיל שלא מסתדר, דמות שיודעת משהו שעוד לא יכלה לדעת, מת שחוזר, מקום שזז. לא עניין של סגנון ולא השערות. other_chapter הוא מספר הפרק שבו נאמר הדבר הסותר, או 0 אם זה כתוב בדף הרקע. אל תעלה שוב סתירה מהרשימה שהכותב אמר שהיא בסדר.
+3. קשרים בין דמויות (relations): כל קשר קבוע שהפרק קובע בין שתי דמויות: הורה וילד (parent), בני זוג (spouse), אחים (sibling), אהבה (love), חברות (friend), איבה (enemy), מורה ותלמיד (mentor), או קשר אחר (other, למשל דודה, סבא, שותפים, בוס). a ו-b הם שמות הדמויות כמו בדפי הרקע (אם יש דף), אחרת כמו בטקסט. ב-parent ‏a הוא ההורה (גם סבא או דודה כש-label אומר את זה), ב-love ‏a הוא מי שאוהב, ב-mentor ‏a הוא המורה. label: מילה או שתיים כשהסוג לבד לא אומר את זה ("סבתא", "דוד", "שותפים"), אחרת ריק. רק קשרים שהטקסט אומר במפורש, לא השערות.
+4. סתירות (issues): רק סתירות ממשיות בין הפרק הזה לבין מה שנרשם מפרקים אחרים או מה שכתוב בדפי הרקע: צבע עיניים שהשתנה, גיל שלא מסתדר, דמות שיודעת משהו שעוד לא יכלה לדעת, מת שחוזר, מקום שזז. לא עניין של סגנון ולא השערות. other_chapter הוא מספר הפרק שבו נאמר הדבר הסותר, או 0 אם זה כתוב בדף הרקע. אל תעלה שוב סתירה מהרשימה שהכותב אמר שהיא בסדר.
 כל quote חייב להיות העתקה מדויקת של מילים רצופות מהטקסט (מהפרק הזה, ובסתירות other_quote מהמקום האחר כפי שנרשם), כדי שהתוכנה תמצא אותו.
 הדגשות מסומנות *כך* ו**כך**, והערות שוליים [^1]: הסימנים לא חלק מהטקסט ולא מצטטים אותם.${LANG_NOTE[getLocale()] ?? ''}`
 }
@@ -219,15 +249,31 @@ export const READ_SCHEMA = {
         required: ['title', 'text', 'quote', 'other_chapter', 'other_quote'],
         additionalProperties: false
       }
+    },
+    relations: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          a: { type: 'string' },
+          b: { type: 'string' },
+          type: { type: 'string', enum: [...RELATION_TYPES] },
+          label: { type: 'string' },
+          quote: { type: 'string' }
+        },
+        required: ['a', 'b', 'type', 'label', 'quote'],
+        additionalProperties: false
+      }
     }
   },
-  required: ['facts', 'issues'],
+  required: ['facts', 'issues', 'relations'],
   additionalProperties: false
 } as const
 
 export interface ReadAnswer {
   facts: { subject: string; kind: FactKind; text: string; quote: string; field: string; value: string }[]
   issues: { title: string; text: string; quote: string; other_chapter: number; other_quote: string }[]
+  relations: { a: string; b: string; type: RelationType; label: string; quote: string }[]
 }
 
 export function parseRead(json: string): ReadAnswer {
@@ -245,7 +291,10 @@ export function parseRead(json: string): ReadAnswer {
       .map((f) => ({ subject: str(f.subject).trim(), kind: KINDS.includes(f.kind) ? f.kind : 'other', text: f.text.trim(), quote: str(f.quote).trim(), field: str(f.field).trim(), value: str(f.value).trim() })),
     issues: (Array.isArray(r.issues) ? r.issues : [])
       .filter((x) => x && typeof x.title === 'string')
-      .map((x) => ({ title: x.title.trim(), text: str(x.text).trim(), quote: str(x.quote).trim(), other_chapter: typeof x.other_chapter === 'number' ? x.other_chapter : 0, other_quote: str(x.other_quote).trim() }))
+      .map((x) => ({ title: x.title.trim(), text: str(x.text).trim(), quote: str(x.quote).trim(), other_chapter: typeof x.other_chapter === 'number' ? x.other_chapter : 0, other_quote: str(x.other_quote).trim() })),
+    relations: (Array.isArray(r.relations) ? r.relations : [])
+      .filter((x) => x && str(x.a).trim() && str(x.b).trim())
+      .map((x) => ({ a: str(x.a).trim(), b: str(x.b).trim(), type: RELATION_TYPES.includes(x.type) ? x.type : 'other', label: str(x.label).trim(), quote: str(x.quote).trim() }))
   }
 }
 
@@ -319,7 +368,43 @@ export function mergeRead(c: Continuity, chapterId: string, sig: string, ans: Re
     const other = x.other_chapter >= 1 && x.other_chapter <= chapterIds.length ? chapterIds[x.other_chapter - 1] : ''
     issues.push({ id: newId(), title: x.title, text: x.text, a: { chapterId, quote: x.quote }, ...(x.other_quote || other ? { b: { chapterId: other, quote: x.other_quote } } : {}), status: 'open', at })
   }
-  return { next: { read: { ...c.read, [chapterId]: { sig, at } }, facts, issues }, fills }
+  // ties between characters: this chapter's are read again; one already put on the map is never repeated
+  const links: Link[] = c.links.filter((l) => l.done || l.chapterId !== chapterId)
+  const have = new Set(links.map(linkKey))
+  for (const x of ans.relations) {
+    const l: Link = { id: newId(), a: x.a, b: x.b, type: x.type, label: x.label, chapterId, quote: x.quote }
+    if (foldText(l.a).text === foldText(l.b).text || have.has(linkKey(l))) continue
+    have.add(linkKey(l))
+    links.push(l)
+  }
+  return { next: { read: { ...c.read, [chapterId]: { sig, at } }, facts, issues, links }, fills }
+}
+
+/** The same two people (either way round) */
+const pairKey = (a: string, b: string): string => [a, b].sort().join('|')
+const linkKey = (l: Pick<Link, 'a' | 'b'>): string => pairKey(foldText(l.a).text, foldText(l.b).text)
+
+/**
+ * The ties Claude read that can go on the relationship map now: both people have a character page, and
+ * the map has nothing between them yet. Returns the new relations and the links used (marked done).
+ * A tie whose pair already has a relation on the map is marked done too (the writer's own one wins).
+ */
+export function linksToRelations(c: Continuity, pages: PageName[], existing: Relation[]): { add: Relation[]; done: string[] } {
+  const chars = pages.filter((p) => p.kind === 'character')
+  const taken = new Set(existing.map((r) => pairKey(r.a, r.b)))
+  const add: Relation[] = []
+  const done: string[] = []
+  for (const l of c.links) {
+    if (l.done) continue
+    const a = pageForName(chars, l.a)
+    const b = pageForName(chars, l.b)
+    if (!a || !b) continue // waits until both have a page
+    done.push(l.id)
+    if (a.id === b.id || taken.has(pairKey(a.id, b.id))) continue
+    taken.add(pairKey(a.id, b.id))
+    add.push({ id: newId(), a: a.id, b: b.id, type: l.type, label: l.label, note: '' })
+  }
+  return { add, done }
 }
 
 /** Facts of chapters that are no longer in the book are dropped */
@@ -328,7 +413,9 @@ export function pruneContinuity(c: Continuity, chapterIds: string[]): Continuity
   return {
     read: Object.fromEntries(Object.entries(c.read).filter(([id]) => ids.has(id))),
     facts: c.facts.filter((f) => ids.has(f.chapterId)),
-    issues: c.issues.filter((x) => ids.has(x.a.chapterId))
+    issues: c.issues.filter((x) => ids.has(x.a.chapterId)),
+    // links already put on the map stay, so a relation the writer deleted is not added again
+    links: c.links.filter((l) => l.done || ids.has(l.chapterId))
   }
 }
 

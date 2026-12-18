@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { mergeFields, chaptersToRead, emptyContinuity, factsText, issueLine, knownText, mergeRead, normalizeContinuity, parseAsk, parseRead, pruneContinuity, readMessage, textSig, askBookText, type PageInfo } from '../src/shared/continuity'
+import { mergeFields, linksToRelations, chaptersToRead, emptyContinuity, factsText, issueLine, knownText, mergeRead, normalizeContinuity, parseAsk, parseRead, pruneContinuity, readMessage, textSig, askBookText, type PageInfo } from '../src/shared/continuity'
 import { docParas, chapterPlain } from '../src/shared/booktext'
 import { createBook, addChapter, saveChapter, createMaterial } from '../src/main/project'
 import { handle } from '../src/main/mcp'
@@ -141,5 +141,33 @@ describe('Claude Desktop connection (MCP)', () => {
     expect((await call('search_book', { query: 'מכתב' })).content[0].text).toContain('פרק 2')
     expect((await call('read_background_page', { name: 'לנועה' })).content[0].text).toContain('נועה')
     expect((await call('read_chapter', { chapter: 9 })).isError).toBe(true)
+  })
+})
+
+describe('ties between characters (round 3.3)', () => {
+  const rel = (a: string, b: string, type = 'parent', label = 'סבתא') => JSON.stringify({ facts: [], issues: [], relations: [{ a, b, type, label, quote: 'x' }] })
+  it('waits for both pages, adds once, never over an existing pair, never again after done', () => {
+    let c = mergeRead(emptyContinuity(), 'c1', 's', parseRead(rel('סבתא רות', 'נועה')), pages, ['c1']).next
+    expect(c.links).toHaveLength(1)
+    // רות has no page yet: waits
+    let r = linksToRelations(c, pages, [])
+    expect(r.add).toEqual([])
+    expect(r.done).toEqual([])
+    const more = [...pages, { id: 'p2', kind: 'character' as const, names: ['סבתא רות', 'רות'], fields: [] }]
+    r = linksToRelations(c, more, [])
+    expect(r.add).toMatchObject([{ a: 'p2', b: 'p1', type: 'parent', label: 'סבתא' }])
+    c = { ...c, links: c.links.map((l) => ({ ...l, done: true })) }
+    // reading the chapter again does not bring the same tie back (the writer may have deleted it)
+    c = mergeRead(c, 'c1', 's2', parseRead(rel('נועה', 'סבתא רות')), more, ['c1']).next
+    expect(linksToRelations(c, more, []).add).toEqual([])
+    // a pair the writer already linked is left alone
+    const c2 = mergeRead(emptyContinuity(), 'c1', 's', parseRead(rel('רות', 'נועה', 'friend', '')), more, ['c1']).next
+    const r2 = linksToRelations(c2, more, [{ id: 'r', a: 'p1', b: 'p2', type: 'love', label: '', note: '' }])
+    expect(r2.add).toEqual([])
+    expect(r2.done).toHaveLength(1)
+  })
+  it('an older bible without ties is read again once', () => {
+    expect(normalizeContinuity({ read: { c1: { sig: 'x', at: 1 } }, facts: [], issues: [] }).read).toEqual({})
+    expect(normalizeContinuity({ read: { c1: { sig: 'x', at: 1 } }, facts: [], issues: [], links: [] }).read).toHaveProperty('c1')
   })
 })
